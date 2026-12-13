@@ -35,8 +35,7 @@ describe('shared steam', () => {
     expect(isAdult(base, ADULT_DESCRIPTOR_IDS)).toBe(false);
   });
 
-  it('normalizeGame and normalizeSteamApp agree on every field but trailer', () => {
-    // The ingest wrapper lives outside the app; compare against its documented shape.
+  it('normalizeSteamApp produces the full catalog shape', () => {
     const live = normalizeSteamApp(base)!;
     const { trailer, ...rest } = live;
     expect(trailer).toEqual({ thumbnail: 'https://x/t.jpg', mp4: 'https://x/max.mp4', hls: 'https://x/m.m3u8' });

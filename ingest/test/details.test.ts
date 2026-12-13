@@ -1,5 +1,5 @@
-import { normalizeSteamApp } from '../../shared/steam.js';
 import { describe, it, expect } from 'vitest';
+import { normalizeSteamApp } from '../../shared/steam.js';
 import type { HttpClient } from '../src/http.js';
 import {
   detailsUrl,
@@ -103,6 +103,12 @@ describe('details', () => {
     expect(Object.keys(out.movies![0]!).sort()).toEqual(['highlight', 'hls_h264', 'mp4', 'thumbnail']);
     expect(out.movies![0]).not.toHaveProperty('webm');
     expect(out.movies![0]!.mp4).toEqual({ max: 'https://x/max.mp4', '480': 'https://x/480.mp4' });
+  });
+  it('fetchAppDetails drops price_overview from the cached data', async () => {
+    const withPrice = { ...base, price_overview: { currency: 'USD', initial: 1000, final: 500, discount_percent: 50 } };
+    const { http } = fakeHttp({ '10': { success: true, data: withPrice } });
+    const out = (await fetchAppDetails(http, 10))!;
+    expect(out).not.toHaveProperty('price_overview');
   });
   it('fetchAppDetails devuelve null si success es false', async () => {
     const { http } = fakeHttp({ '10': { success: false } });
