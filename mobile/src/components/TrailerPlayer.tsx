@@ -24,7 +24,8 @@ export interface TrailerPlayerHandle {
   enterFullscreen(): Promise<void>;
 }
 
-const FULLSCREEN_OPTIONS = { enable: true, orientation: 'landscape' } as const;
+// Landscape in full screen; turning the phone back to portrait leaves it (the app itself stays portrait).
+const FULLSCREEN_OPTIONS = { enable: true, orientation: 'landscape', autoExitOnRotate: true } as const;
 
 /**
  * One player per mounted item (active ± 1). Neighbours load and render their first frame while

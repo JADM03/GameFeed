@@ -120,3 +120,8 @@ test('leaving full screen restores the speed and keeps a playing trailer playing
   expect(player.playbackRate).toBe(1.5);
   expect(player.playing).toBe(true);
 });
+
+test('full screen opens in landscape and leaves when the phone is turned back to portrait', async () => {
+  await render(<TrailerPlayer {...base} rate={1} />);
+  expect(videoViews[0].props.fullscreenOptions).toEqual({ enable: true, orientation: 'landscape', autoExitOnRotate: true });
+});

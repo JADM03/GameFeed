@@ -69,7 +69,7 @@ Que ver tráileres se sienta como una app de vídeo moderna:
 - **Dónde está:** en el feed, en la ficha y en el visor.
 
 ### 5.4 Pantalla completa
-- **Botón ⛶** junto al de sonido. Abre el reproductor nativo de pantalla completa de `expo-video`, que permite girar el móvil a horizontal. La app sigue en vertical.
+- **Botón ⛶** junto al de sonido. Abre el reproductor nativo de pantalla completa de `expo-video`, que permite girar el móvil a horizontal. La app sigue en vertical. Al volver a poner el móvil en vertical se sale de la pantalla completa (también con la ✕ de los controles, que aparecen al tocar el vídeo).
 - **Al salir** se sigue en el mismo tráiler y en el mismo segundo.
 - **Dónde está:** en el feed, en la ficha y en el visor.
 
