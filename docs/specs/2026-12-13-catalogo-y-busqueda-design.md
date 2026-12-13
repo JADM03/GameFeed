@@ -116,7 +116,7 @@ El autor eligió a, a y a.
 
 ### 7.6 App: juegos que no están en el catálogo
 
-- Al acercarse a uno en el feed (elemento activo o vecino), el móvil pide su ficha a `store.steampowered.com/api/appdetails` con la región y el idioma, y la convierte en un `CatalogGame` con la **misma normalización que la ingesta**. El código de normalización y el filtro de adultos se comparten entre ingesta y app (`shared/`), sin duplicarse.
+- Al acercarse a uno en el feed (elemento activo o vecino), el móvil pide su ficha a `store.steampowered.com/api/appdetails` con la región (para el precio) y siempre en inglés (para que etiquetas y géneros coincidan con el catálogo), y la convierte en un `CatalogGame` con la **misma normalización que la ingesta**. El código de normalización y el filtro de adultos se comparten entre ingesta y app (`shared/`), sin duplicarse.
 - Las fichas pedidas se guardan en memoria durante la sesión.
 - Su precio sale de la propia ficha (`price_overview`). Ser apto en la región sigue la misma regla que el catálogo: sin precio, solo es apto si es gratis o es un próximo lanzamiento.
 - Si es adulto (descriptores 3 o 4), no se muestra y se salta.
