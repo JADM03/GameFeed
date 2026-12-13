@@ -5,6 +5,7 @@ import type { IngestConfig } from '../src/config.js';
 import type { RegionPrices } from '../../shared/catalog.js';
 import { searchUrl } from '../src/steam/search.js';
 import { detailsUrl, type SteamAppData } from '../src/steam/details.js';
+import { itemsUrl, tagListUrl } from '../src/steam/tags.js';
 import { pricesUrl } from '../src/steam/prices.js';
 import { runIngest, CatalogTooSmallError, type IngestState } from '../src/build.js';
 
@@ -75,7 +76,7 @@ function fakeHttp(table: Table) {
   return { http, urls };
 }
 
-const emptyState = (): IngestState => ({ detailsCache: {}, history: {}, previousPrices: {} });
+const emptyState = (): IngestState => ({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {} });
 
 function addPopular(t: Table, top: number[], reviewed: number[]) {
   t[searchUrl('popular', 0, 100)] = html(top);
@@ -318,5 +319,41 @@ describe('runIngest', () => {
     const res = await runIngest(http, state, cfg, NOW);
     expect(res.catalog.games.map((g) => g.appid)).toEqual([1, 5]);
     expect(res.state.detailsCache['1']!.fetchedAt).toBe('2026-11-01T00:00:00Z');
+  });
+
+  const tagList = { response: { tags: [{ tagid: 1, name: 'Action' }, { tagid: 2, name: 'RPG' }] } };
+  const item = (appid: number, tagids: number[]) => ({
+    appid,
+    tagids,
+    tags: tagids.map((tagid, i) => ({ tagid, weight: i })),
+    content_descriptorids: [],
+  });
+
+  it('games carry cached tags and fresh ones are fetched in batches', async () => {
+    const t = baseTable();
+    t[tagListUrl('english')] = tagList;
+    t[itemsUrl([5])] = { response: { store_items: [item(5, [1, 2, 99])] } };
+    const state = emptyState();
+    state.tagsCache['1'] = { fetchedAt: '2026-11-30T00:00:00Z', tags: ['Indie'] };
+    const { http, urls } = fakeHttp(t);
+    const res = await runIngest(http, state, cfg, NOW);
+    const tagsOf = (id: number) => res.catalog.games.find((g) => g.appid === id)!.tags;
+    expect(tagsOf(1)).toEqual(['Indie']);
+    expect(tagsOf(5)).toEqual(['RPG', 'Action']);
+    expect(urls).not.toContain(itemsUrl([1, 5]));
+    expect(res.state.tagsCache['5']).toEqual({ fetchedAt: NOW.toISOString(), tags: ['RPG', 'Action'] });
+  });
+
+  it('a tags failure publishes games with empty tags', async () => {
+    const t = baseTable();
+    t[tagListUrl('english')] = new HttpError(503, 'x');
+    const state = emptyState();
+    state.tagsCache['1'] = { fetchedAt: '2026-11-01T00:00:00Z', tags: ['Stale'] };
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, state, cfg, NOW);
+    expect(res.catalog.games.map((g) => g.appid)).toEqual([1, 5]);
+    expect(res.catalog.games.find((g) => g.appid === 1)!.tags).toEqual(['Stale']);
+    expect(res.catalog.games.find((g) => g.appid === 5)!.tags).toEqual([]);
+    expect(res.state.tagsCache['1']!.fetchedAt).toBe('2026-11-01T00:00:00Z');
   });
 });

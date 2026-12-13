@@ -11,6 +11,7 @@ import { discoverAppIds } from './steam/search.js';
 import { fetchAppDetails, normalizeGame, type SteamAppData } from './steam/details.js';
 import { fetchRegionPrices, fetchSaleEndDates } from './steam/prices.js';
 import { isAdult, classifyQuality } from './filters.js';
+import { fetchItemTags, fetchTagNames, TAG_BATCH } from './steam/tags.js';
 import { mergeHistory, type PriceHistory } from './history.js';
 
 const DAY_MS = 86_400_000;
@@ -22,8 +23,14 @@ export interface CachedDetails {
   data: SteamAppData | null;
 }
 
+export interface CachedTags {
+  fetchedAt: string;
+  tags: string[];
+}
+
 export interface IngestState {
   detailsCache: Record<string, CachedDetails>;
+  tagsCache: Record<string, CachedTags>;
   history: Record<string, PriceHistory>;
   previousPrices: Record<string, RegionPrices>;
 }
@@ -74,6 +81,41 @@ function interleave(lists: Record<GameGroup, number[]>, max: number): Map<number
   const result = new Map<number, GameGroup[]>();
   for (const id of order) result.set(id, groupsOf.get(id)!);
   return result;
+}
+
+// Fills game.tags from the cache, fetching what is missing or expired. Any
+// failure leaves the affected games with their stale cache entry, or [].
+async function applyTags(
+  http: HttpClient,
+  games: CatalogGame[],
+  cache: Record<string, CachedTags>,
+  cfg: IngestConfig,
+  now: Date,
+): Promise<void> {
+  const key = process.env.STEAM_API_KEY || undefined;
+  const stale = games.filter((g) => {
+    const c = cache[String(g.appid)];
+    return !c || ageDays(c.fetchedAt, now) >= cfg.detailsTtlDays;
+  });
+  if (stale.length > 0) {
+    try {
+      const names = await fetchTagNames(http, cfg.lang, key);
+      if (Object.keys(names).length === 0) throw new Error('empty tag list');
+      for (let i = 0; i < stale.length; i += TAG_BATCH) {
+        const chunk = stale.slice(i, i + TAG_BATCH).map((g) => g.appid);
+        const items = await fetchItemTags(http, chunk, key);
+        for (const appid of chunk) {
+          const item = items[appid];
+          if (!item) continue; // not confirmed: keep any stale entry
+          const tags = item.tagids.flatMap((id) => (names[id] ? [names[id]] : []));
+          cache[String(appid)] = { fetchedAt: now.toISOString(), tags };
+        }
+      }
+    } catch (err) {
+      console.warn(`tags phase failed; using cached tags where available: ${errMsg(err)}`);
+    }
+  }
+  for (const g of games) g.tags = cache[String(g.appid)]?.tags ?? [];
 }
 
 export async function runIngest(
@@ -151,6 +193,10 @@ export async function runIngest(
   // 4. safeguard
   if (games.length < cfg.minCatalog) throw new CatalogTooSmallError(games.length);
 
+  // 4b. community tags, only for games that made it into the catalog
+  const tagsCache: Record<string, CachedTags> = { ...state.tagsCache };
+  await applyTags(http, games, tagsCache, cfg, now);
+
   // 5. prices per region
   const paidIds = games.filter((g) => !g.isFree).map((g) => g.appid);
   const prices: Record<string, RegionPrices> = {};
@@ -199,9 +245,15 @@ export async function runIngest(
     }
   }
 
+  for (const [key, entry] of Object.entries(tagsCache)) {
+    if (!inCatalog.has(key) && ageDays(entry.fetchedAt, now) > CACHE_PRUNE_DAYS) {
+      delete tagsCache[key];
+    }
+  }
+
   return {
     catalog: { version: 1, generatedAt: nowIso, games },
     prices,
-    state: { detailsCache, history, previousPrices: prices },
+    state: { detailsCache, tagsCache, history, previousPrices: prices },
   };
 }

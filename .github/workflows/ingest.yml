@@ -38,6 +38,8 @@ jobs:
 
       - name: Run ingest
         working-directory: ingest
+        env:
+          STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
         run: npx tsx src/main.ts --data ../data
 
       # The data branch is bot-owned and kept as a single commit: each run

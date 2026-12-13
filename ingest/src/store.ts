@@ -38,9 +38,11 @@ async function writeJson(path: string, value: unknown): Promise<void> {
 }
 
 export async function readState(dataDir: string, regions: string[]): Promise<IngestState> {
-  const state: IngestState = { detailsCache: {}, history: {}, previousPrices: {} };
+  const state: IngestState = { detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {} };
   state.detailsCache =
     (await readJson<IngestState['detailsCache']>(join(dataDir, 'state/details-cache.json'))) ?? {};
+  state.tagsCache =
+    (await readJson<IngestState['tagsCache']>(join(dataDir, 'state/tags-cache.json'))) ?? {};
   for (const cc of regions) {
     const prices = await readJson<RegionPrices>(join(dataDir, 'public/prices', `${cc}.json`));
     if (prices) state.previousPrices[cc] = prices;
@@ -55,6 +57,7 @@ export async function readState(dataDir: string, regions: string[]): Promise<Ing
 export async function writeOutputs(dataDir: string, result: IngestResult): Promise<void> {
   await writeAtomic(join(dataDir, '.nojekyll'), '');
   await writeJson(join(dataDir, 'state/details-cache.json'), result.state.detailsCache);
+  await writeJson(join(dataDir, 'state/tags-cache.json'), result.state.tagsCache);
   for (const [cc, history] of Object.entries(result.state.history)) {
     await writeJson(join(dataDir, 'state/history', `${cc}.json`), history);
   }

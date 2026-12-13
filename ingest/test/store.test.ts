@@ -29,6 +29,7 @@ function makeResult(): IngestResult {
     prices: { us },
     state: {
       detailsCache: { '10': { fetchedAt: '2026-12-01T00:00:00.000Z', data: null } },
+      tagsCache: { '10': { fetchedAt: '2026-12-01T00:00:00.000Z', tags: ['RPG'] } },
       history: { us: {} },
       previousPrices: { us },
     },
@@ -37,7 +38,7 @@ function makeResult(): IngestResult {
 
 describe('store', () => {
   it('readState devuelve estado vacío si no hay nada', async () => {
-    expect(await readState(tmp, ['us'])).toEqual({ detailsCache: {}, history: {}, previousPrices: {} });
+    expect(await readState(tmp, ['us'])).toEqual({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {} });
   });
 
   it('writeOutputs + readState hacen ida y vuelta', async () => {
@@ -46,6 +47,13 @@ describe('store', () => {
     expect(JSON.parse(await readFile(join(tmp, 'public/catalog.json'), 'utf8'))).toEqual(result.catalog);
     expect(await readState(tmp, ['us'])).toEqual({ ...result.state, previousPrices: result.prices });
     expect(existsSync(join(tmp, '.nojekyll'))).toBe(true);
+  });
+
+  it('reads and writes the tags cache', async () => {
+    const result = makeResult();
+    await writeOutputs(tmp, result);
+    expect(JSON.parse(await readFile(join(tmp, 'state/tags-cache.json'), 'utf8'))).toEqual(result.state.tagsCache);
+    expect((await readState(tmp, ['us'])).tagsCache).toEqual(result.state.tagsCache);
   });
 
   it('escribe state/* en JSON compacto', async () => {
