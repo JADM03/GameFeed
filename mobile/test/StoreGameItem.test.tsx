@@ -1,10 +1,10 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 import type { PriceEntry } from '@shared/catalog';
 import { StoreGameItem } from '../src/components/StoreGameItem';
 import type { StoreStub } from '../src/feed/entry';
 import { ViewTracker } from '../src/feed/viewTracker';
-import { fetchLiveGame, type LiveResult } from '../src/steam/storeApi';
+import { fetchLiveGame, type LiveOutcome } from '../src/steam/storeApi';
 import { game, prices as priceMap, renderWithSettings as render } from './helpers';
 import * as expoVideo from 'expo-video';
 
@@ -15,18 +15,22 @@ const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mo
 const prices = priceMap({});
 const stub: StoreStub = { kind: 'store', appid: 777, name: 'Store Game', headerImage: 'h777', tags: ['Co-op'] };
 const price: PriceEntry = { initial: 1999, final: 999, discountPercent: 50, formatted: '$9.99' };
-const live = (over: Partial<LiveResult['game']> = {}, p: PriceEntry | null = price): LiveResult => ({
-  game: { ...game({ appid: 777, name: 'Store Game', genres: ['Indie'] }), tags: ['Co-op'], ...over } as LiveResult['game'],
+type OkGame = Extract<LiveOutcome, { kind: 'ok' }>['game'];
+const live = (over: Partial<OkGame> = {}, p: PriceEntry | null = price): LiveOutcome => ({
+  kind: 'ok',
+  game: { ...game({ appid: 777, name: 'Store Game', genres: ['Indie'] }), tags: ['Co-op'], ...over } as OkGame,
   price: p, currency: 'USD',
 });
+const tapped: StoreStub = { ...stub, tapped: true };
 
 function makeProps() {
   const tracker = new ViewTracker();
   return {
     stub, prices, height: 800, active: true, near: true, muted: true, paused: false, userPaused: false,
-    onToggleMute: jest.fn(), onTogglePause: jest.fn(), onInfo: jest.fn(), onResolved: jest.fn(), tracker, platform: 'native' as const,
+    onToggleMute: jest.fn(), onTogglePause: jest.fn(), onInfo: jest.fn(), onResolved: jest.fn(), onDrop: jest.fn(), tracker, platform: 'native' as const,
   };
 }
+const coverCount = (uri: string) => JSON.stringify(screen.toJSON()).split(`"uri":"${uri}"`).length - 1;
 beforeEach(() => { resetPlayers(); fetchLive.mockReset(); });
 
 test('fetches details only when active or near', async () => {
@@ -61,19 +65,57 @@ test('shows the no-trailer page with View on Steam', async () => {
   open.mockRestore();
 });
 
-test('a game that is not sold in the region says so and still links to Steam', async () => {
+test('a game that is not sold in the region says so and still links to Steam (the tapped game)', async () => {
   fetchLive.mockResolvedValue(live({}, null));
-  await render(<StoreGameItem {...makeProps()} />);
+  const props = { ...makeProps(), stub: tapped };
+  await render(<StoreGameItem {...props} />);
   expect(await screen.findByText('Not available in your region')).toBeTruthy();
   expect(screen.getByText('Store Game')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'View on Steam' })).toBeTruthy();
+  expect(props.onDrop).not.toHaveBeenCalled();
 });
 
-test('a failed fetch shows the page as not available', async () => {
-  fetchLive.mockResolvedValue(null);
-  await render(<StoreGameItem {...makeProps()} />);
+test('a failed fetch shows the page as not available (the tapped game)', async () => {
+  fetchLive.mockResolvedValue({ kind: 'failed' });
+  const props = { ...makeProps(), stub: tapped };
+  await render(<StoreGameItem {...props} />);
   expect(await screen.findByText('Not available')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'View on Steam' })).toBeTruthy();
+  expect(props.onDrop).not.toHaveBeenCalled();
+});
+
+test('a failed or unavailable game that was not tapped is dropped silently', async () => {
+  fetchLive.mockResolvedValue({ kind: 'failed' });
+  const failed = makeProps();
+  const view = await render(<StoreGameItem {...failed} />);
+  await waitFor(() => expect(failed.onDrop).toHaveBeenCalledWith(777));
+  expect(screen.queryByText('Not available')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View on Steam' })).toBeNull();
+  await view.unmount();
+  fetchLive.mockResolvedValue(live({}, null));
+  const away = makeProps();
+  await render(<StoreGameItem {...away} />);
+  await waitFor(() => expect(away.onDrop).toHaveBeenCalledWith(777));
+  expect(screen.queryByText('Not available in your region')).toBeNull();
+});
+
+test('an adult game is dropped and its name and cover never show, even when tapped', async () => {
+  fetchLive.mockResolvedValue({ kind: 'adult' });
+  const props = { ...makeProps(), stub: tapped };
+  await render(<StoreGameItem {...props} />);
+  await waitFor(() => expect(props.onDrop).toHaveBeenCalledWith(777));
+  expect(screen.queryByText('Store Game')).toBeNull();
+  expect(screen.queryByText('Not available')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'View on Steam' })).toBeNull();
+  expect(coverCount('h777')).toBe(0);
+});
+
+test('the page uses the cover of the loaded details', async () => {
+  fetchLive.mockResolvedValue(live({ trailer: null, headerImage: 'big777' }));
+  await render(<StoreGameItem {...makeProps()} />);
+  await screen.findByText('$9.99');
+  expect(coverCount('big777')).toBeGreaterThan(0);
+  expect(coverCount('h777')).toBe(0);
 });
 
 test('a store game can be saved and added to the cart', async () => {

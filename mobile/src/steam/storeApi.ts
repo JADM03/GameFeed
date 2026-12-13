@@ -4,10 +4,18 @@ import type { RegionCode } from '@shared/regions';
 import { ADULT_DESCRIPTOR_IDS, isAdult, normalizeSteamApp } from '@shared/steam';
 import type { LiveGame, SteamAppData } from '@shared/steam';
 
-export interface StoreHit { appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[] }
+export interface StoreHit { appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[]; free: boolean }
 export type StoreLang = 'english' | 'spanish';
 export interface StoreOpts { fetchFn?: typeof fetch; signal?: AbortSignal }
 export interface LiveResult { game: LiveGame & { tags: string[] }; price: PriceEntry | null; currency: string | null }
+/** What a store page came to: the game, a game that is never shown (adult), or nothing usable (unavailable, not a game, network). */
+export type LiveOutcome = ({ kind: 'ok' } & LiveResult) | { kind: 'adult' } | { kind: 'failed' };
+
+/**
+ * Tags and genres are English whatever the interface language: the catalog's are English, and similarity,
+ * signals and Not interested compare against them (spec 7.2). Only prices follow the region.
+ */
+const DATA_LANG: StoreLang = 'english';
 
 /** Each store request is aborted after this long. */
 export const STORE_TIMEOUT_MS = 8_000;
@@ -35,23 +43,24 @@ async function getJson<T>(url: string, opts: StoreOpts | undefined): Promise<T> 
   }
 }
 
-interface ItemInfo { tagids: number[]; descriptors: number[]; isGame: boolean }
+interface ItemInfo { tagids: number[]; descriptors: number[]; isGame: boolean; isFree: boolean }
 interface GetItemsResponse {
   response?: {
     store_items?: {
       appid?: number;
       type?: number | string;
       tagids?: number[];
+      is_free?: boolean;
       tags?: { tagid?: number; weight?: number }[];
       content_descriptorids?: number[];
     }[];
   };
 }
 
-function getItemsUrl(appids: number[], lang: StoreLang, region: RegionCode): string {
+function getItemsUrl(appids: number[], region: RegionCode): string {
   const input = {
     ids: appids.map((appid) => ({ appid })),
-    context: { language: lang, country_code: region.toUpperCase() },
+    context: { language: DATA_LANG, country_code: region.toUpperCase() },
     data_request: { include_tag_count: MAX_TAGS },
   };
   return `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`;
@@ -67,10 +76,10 @@ function orderedTagIds(item: NonNullable<NonNullable<GetItemsResponse['response'
 
 /** appid -> tag ids and descriptors for the items GetItems confirmed; null when the call fails. */
 async function getItems(
-  appids: number[], region: RegionCode, lang: StoreLang, opts?: StoreOpts,
+  appids: number[], region: RegionCode, opts?: StoreOpts,
 ): Promise<Map<number, ItemInfo> | null> {
   try {
-    const body = await getJson<GetItemsResponse>(getItemsUrl(appids, lang, region), opts);
+    const body = await getJson<GetItemsResponse>(getItemsUrl(appids, region), opts);
     const out = new Map<number, ItemInfo>();
     for (const item of body?.response?.store_items ?? []) {
       if (typeof item?.appid !== 'number') continue;
@@ -81,6 +90,7 @@ async function getItems(
         descriptors: Array.isArray(item.content_descriptorids) ? item.content_descriptorids : [],
         // GetItems store_items carry a numeric `type` (0 = game); the shape is unverified live, so
         // an absent type counts as a game and the appdetails check stays the authority elsewhere
+        isFree: item.is_free === true,
         isGame: item.type === undefined || item.type === 0 || item.type === 'game',
       });
     }
@@ -90,21 +100,21 @@ async function getItems(
   }
 }
 
-const tagNameMemo = new Map<StoreLang, Promise<Map<number, string>>>();
-const liveMemo = new Map<string, Promise<LiveResult | null>>();
+let tagNameMemo: Promise<Map<number, string>> | null = null;
+const liveMemo = new Map<string, Promise<LiveOutcome>>();
 
 /** Forgets every memoized tag list and live game (tests, or after a language change). */
 export function clearStoreMemo(): void {
-  tagNameMemo.clear();
+  tagNameMemo = null;
   liveMemo.clear();
 }
 
-function loadTagNames(lang: StoreLang, opts?: StoreOpts): Promise<Map<number, string>> {
-  let p = tagNameMemo.get(lang);
+function loadTagNames(opts?: StoreOpts): Promise<Map<number, string>> {
+  let p = tagNameMemo;
   if (!p) {
     // UNVERIFIED live: this public endpoint must be checked on a device. If it fails or is empty
     // the hits are still returned, with no tags.
-    p = getJson<{ tagid?: number; name?: string }[]>(`https://store.steampowered.com/tagdata/populartags/${lang}`, opts)
+    p = getJson<{ tagid?: number; name?: string }[]>(`https://store.steampowered.com/tagdata/populartags/${DATA_LANG}`, opts)
       .then((list) => {
         const names = new Map<number, string>();
         for (const t of Array.isArray(list) ? list : []) {
@@ -112,20 +122,20 @@ function loadTagNames(lang: StoreLang, opts?: StoreOpts): Promise<Map<number, st
         }
         return names;
       });
-    tagNameMemo.set(lang, p);
+    tagNameMemo = p;
     // do not keep a failure: the next call tries again
-    p.catch(() => { if (tagNameMemo.get(lang) === p) tagNameMemo.delete(lang); });
+    p.catch(() => { if (tagNameMemo === p) tagNameMemo = null; });
   }
   return p;
 }
 
 async function tagNamesFor(
-  infos: Iterable<ItemInfo>, lang: StoreLang, opts?: StoreOpts,
+  infos: Iterable<ItemInfo>, opts?: StoreOpts,
 ): Promise<Map<number, string> | null> {
   let any = false;
   for (const i of infos) if (i.tagids.length > 0) { any = true; break; }
   if (!any) return new Map();
-  try { return await loadTagNames(lang, opts); } catch { return null; }
+  try { return await loadTagNames(opts); } catch { return null; }
 }
 
 const namesOf = (info: ItemInfo, names: Map<number, string>): string[] =>
@@ -162,48 +172,49 @@ function priceFromSearch(p: SearchItem['price']): PriceEntry | null {
 }
 
 async function loadLive(
-  appid: number, region: RegionCode, lang: StoreLang, opts: StoreOpts | undefined, skipItems: boolean,
-): Promise<LiveResult | null> {
+  appid: number, region: RegionCode, opts: StoreOpts | undefined, skipItems: boolean,
+): Promise<LiveOutcome> {
   try {
-    const url = `https://store.steampowered.com/api/appdetails?appids=${appid}&cc=${region.toUpperCase()}&l=${lang}`;
+    const url = `https://store.steampowered.com/api/appdetails?appids=${appid}&cc=${region.toUpperCase()}&l=${DATA_LANG}`;
     const body = await getJson<Record<string, { success?: boolean; data?: SteamAppData } | undefined>>(url, opts);
     const entry = body?.[String(appid)];
-    if (!entry?.success || !entry.data) return null;
+    if (!entry?.success || !entry.data) return { kind: 'failed' };
     const data = entry.data;
-    if (isAdult(data, ADULT_DESCRIPTOR_IDS)) return null;
+    if (isAdult(data, ADULT_DESCRIPTOR_IDS)) return { kind: 'adult' };
     const game = normalizeSteamApp(data);
-    if (!game) return null;
+    if (!game) return { kind: 'failed' };
     let tags = game.genres.slice(0, MAX_TAGS);
-    const items = skipItems ? null : await getItems([appid], region, lang, opts);
+    const items = skipItems ? null : await getItems([appid], region, opts);
     const info = items?.get(appid);
     if (info) {
-      if (isAdultId(info.descriptors)) return null;
-      const names = await tagNamesFor([info], lang, opts);
+      if (isAdultId(info.descriptors)) return { kind: 'adult' };
+      const names = await tagNamesFor([info], opts);
       const named = names ? namesOf(info, names) : [];
       if (named.length > 0) tags = named;
     }
-    return { game: { ...game, tags }, price: priceFromOverview(data.price_overview), currency: data.price_overview?.currency ?? null };
+    return { kind: 'ok', game: { ...game, tags }, price: priceFromOverview(data.price_overview), currency: data.price_overview?.currency ?? null };
   } catch {
-    return null;
+    return { kind: 'failed' };
   }
 }
 
+/** `lang` is kept for callers; tags and genres are always English, see DATA_LANG. */
 export function fetchLiveGame(
-  appid: number, region: RegionCode, lang: StoreLang, opts?: StoreOpts,
-): Promise<LiveResult | null> {
-  return memoLive(appid, region, lang, opts, false);
+  appid: number, region: RegionCode, _lang: StoreLang, opts?: StoreOpts,
+): Promise<LiveOutcome> {
+  return memoLive(appid, region, opts, false);
 }
 
 function memoLive(
-  appid: number, region: RegionCode, lang: StoreLang, opts: StoreOpts | undefined, skipItems: boolean,
-): Promise<LiveResult | null> {
-  const key = `${appid}:${region}:${lang}${skipItems ? ':lite' : ""}`;
+  appid: number, region: RegionCode, opts: StoreOpts | undefined, skipItems: boolean,
+): Promise<LiveOutcome> {
+  const key = `${appid}:${region}${skipItems ? ':lite' : ''}`;
   const hit = liveMemo.get(key);
   if (hit) return hit;
-  const p = loadLive(appid, region, lang, opts, skipItems);
+  const p = loadLive(appid, region, opts, skipItems);
   liveMemo.set(key, p);
   // failures are not remembered, so a retry can succeed
-  void p.then((r) => { if (r === null && liveMemo.get(key) === p) liveMemo.delete(key); });
+  void p.then((r) => { if (r.kind === 'failed' && liveMemo.get(key) === p) liveMemo.delete(key); });
   return p;
 }
 
@@ -225,34 +236,40 @@ export async function searchStore(
     return [];
   }
   if (items.length === 0) return [];
-  const toHit = (i: SearchItem, tags: string[], price: PriceEntry | null, currency: string | null): StoreHit => ({
+  const toHit = (i: SearchItem, tags: string[], price: PriceEntry | null, currency: string | null, free: boolean): StoreHit => ({
     appid: i.id as number,
     name: i.name as string,
     image: i.tiny_image ?? `https://cdn.cloudflare.steamstatic.com/steam/apps/${i.id}/header.jpg`,
     price,
     currency,
     tags,
+    free,
   });
   const searchCurrency = (i: SearchItem) => i.price?.currency ?? null;
 
-  const confirmed = await getItems(items.map((i) => i.id as number), region, lang, opts);
+  const confirmed = await getItems(items.map((i) => i.id as number), region, opts);
   if (opts?.signal?.aborted) return [];
   if (confirmed) {
     const kept = items.filter((i) => {
       const info = confirmed.get(i.id as number);
       return !!info && info.isGame && !isAdultId(info.descriptors);
     });
-    const names = await tagNamesFor(kept.map((i) => confirmed.get(i.id as number)!), lang, opts);
-    return kept.map((i) =>
-      toHit(i, names ? namesOf(confirmed.get(i.id as number)!, names) : [], priceFromSearch(i.price), searchCurrency(i)));
+    const names = await tagNamesFor(kept.map((i) => confirmed.get(i.id as number)!), opts);
+    return kept.map((i) => {
+      const info = confirmed.get(i.id as number)!;
+      const price = priceFromSearch(i.price);
+      return toHit(i, names ? namesOf(info, names) : [], price, searchCurrency(i), price === null && info.isFree);
+    });
   }
 
   // GetItems is unavailable: confirm each hit through appdetails instead
-  const live = await Promise.all(items.map((i) => memoLive(i.id as number, region, lang, opts, true)));
+  const live = await Promise.all(items.map((i) => memoLive(i.id as number, region, opts, true)));
   const out: StoreHit[] = [];
   items.forEach((i, n) => {
     const r = live[n];
-    if (r) out.push(toHit(i, r.game.tags, r.price ?? priceFromSearch(i.price), r.currency ?? searchCurrency(i)));
+    if (r.kind !== 'ok') return;
+    const price = r.price ?? priceFromSearch(i.price);
+    out.push(toHit(i, r.game.tags, price, r.currency ?? searchCurrency(i), price === null && r.game.isFree));
   });
   return out;
 }

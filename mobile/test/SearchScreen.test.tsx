@@ -1,13 +1,14 @@
-import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import type { CatalogGame } from '@shared/catalog';
 import { en as copy } from '../src/i18n/strings';
 import { game } from './helpers';
 import { searchStore } from '../src/steam/storeApi';
 import { renderApp } from './routerHarness';
+import { clearSearchMemo } from '../src/search/searchMemo';
 
 jest.mock('../src/steam/storeApi', () => ({ searchStore: jest.fn().mockResolvedValue([]) }));
 const mockSearch = searchStore as jest.MockedFunction<typeof searchStore>;
-beforeEach(() => mockSearch.mockReset().mockResolvedValue([]));
+beforeEach(() => { mockSearch.mockReset().mockResolvedValue([]); clearSearchMemo(); });
 
 const games: CatalogGame[] = [
   game({ appid: 10, name: 'Zelda Quest', genres: ['Role Playing'], isFree: true }),
@@ -63,7 +64,7 @@ test('the back button leaves the search', async () => {
   expect(screen).toHavePathname('/');
 });
 
-const steamHit = { appid: 900, name: 'Questline Online', image: 'https://img/900.jpg', price: { initial: 1999, final: 999, discountPercent: 50, formatted: '$9.99' }, currency: 'USD', tags: ['RPG'] };
+const steamHit = { appid: 900, name: 'Questline Online', image: 'https://img/900.jpg', price: { initial: 1999, final: 999, discountPercent: 50, formatted: '$9.99' }, currency: 'USD', tags: ['RPG'], free: false };
 
 test('shows On Steam hits below catalog games', async () => {
   mockSearch.mockResolvedValue([steamHit]);
@@ -116,4 +117,12 @@ test('works with the catalog alone when the store fails', async () => {
   await act(async () => {});
   expect(screen.queryByText(copy.onSteam)).toBeNull();
   expect(screen.getByRole('button', { name: 'Zelda Quest' })).toBeTruthy();
+});
+
+test('a free store hit says Free instead of showing no price', async () => {
+  mockSearch.mockResolvedValue([{ ...steamHit, price: null, currency: null, free: true }]);
+  const { input } = await openSearch();
+  await fireEvent.changeText(input, 'quest');
+  const row = await screen.findByRole('button', { name: 'Questline Online' });
+  expect(within(row).getByText(copy.free)).toBeTruthy();
 });

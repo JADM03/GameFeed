@@ -49,12 +49,22 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
   // Games hidden elsewhere leave the list as it is shown, without rebuilding it or losing the position. Only the
   // games you answer in this session stay behind you; older hidden ones never show.
   const hiddenNow = useRef(new Set<number>());
+  // Search: a game that was already hidden when the feed opened still shows if it leads the list (you tapped it).
+  const hiddenAtOpen = useRef<Set<number> | null>(null);
+  if (loaded && hiddenAtOpen.current === null) {
+    const leading = new Set((source === 'search' ? search?.leading ?? [] : []).map((e) => e.appid));
+    hiddenAtOpen.current = new Set(profile.hidden.filter((id) => leading.has(id)));
+  }
+  // Store games that must not show: adult ones, and in a query the failed or unsellable ones.
+  const [dropped, setDropped] = useState<ReadonlySet<number>>(new Set());
+  const onDrop = useCallback((appid: number) => setDropped((d) => (d.has(appid) ? d : new Set(d).add(appid))), []);
   const items = useMemo(() => {
-    if (profile.hidden.length === 0) return built;
+    if (profile.hidden.length === 0 && dropped.size === 0) return built;
     const hidden = new Set(profile.hidden);
     hiddenNow.current.forEach((id) => hidden.delete(id));
-    return built.filter((g) => !hidden.has(g.appid));
-  }, [built, profile.hidden]);
+    hiddenAtOpen.current?.forEach((id) => hidden.delete(id));
+    return built.filter((g) => !hidden.has(g.appid) && !dropped.has(g.appid));
+  }, [built, profile.hidden, dropped]);
   // Genres of store games, known once their details arrive: until then watching them counts for nothing.
   const storeGenres = useRef(new Map<number, string[]>());
   const onResolved = useCallback((appid: number, genres: string[]) => { storeGenres.current.set(appid, genres); }, []);
@@ -140,6 +150,7 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
           onInterested={discover ? onInterested : undefined}
           isInterested={discover ? isInterested : undefined}
           onResolved={onResolved}
+          onDrop={onDrop}
           ref={listRef}
           listKey={source === 'search' ? 'search' : filterKey(filter)}
         />

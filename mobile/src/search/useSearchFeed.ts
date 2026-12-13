@@ -7,8 +7,9 @@ import type { Profile } from '../feed/profile';
 import { search } from '../feed/search';
 import type { SimilarOrigin } from '../feed/similar';
 import { useSettings } from '../settings/SettingsProvider';
-import { fetchLiveGame, searchStore, type StoreHit } from '../steam/storeApi';
+import { fetchLiveGame, type StoreHit } from '../steam/storeApi';
 import { hitFor, rememberHits } from './hitCache';
+import { searchStoreMemo } from './searchMemo';
 import { storeLang } from './useStoreSearch';
 
 export type SearchFeedParams = { mode: 'game'; appid: number } | { mode: 'query'; q: string };
@@ -25,7 +26,7 @@ const paramsKey = (p: SearchFeedParams) => (p.mode === 'game' ? `game:${p.appid}
 const stubOfHit = (h: StoreHit): StoreStub => ({ kind: 'store', appid: h.appid, name: h.name, headerImage: h.image, tags: h.tags });
 
 function originOf(e: FeedEntry): SimilarOrigin {
-  return 'kind' in e ? { appid: e.appid, tags: e.tags, genres: [] } : { appid: e.appid, tags: e.tags, genres: e.genres };
+  return 'kind' in e ? { appid: e.appid, tags: e.tags ?? [], genres: [] } : { appid: e.appid, tags: e.tags ?? [], genres: e.genres ?? [] };
 }
 
 /**
@@ -65,18 +66,20 @@ export function useSearchFeed(
       started = true;
       setRemote({ key, entries, origins });
     };
-    const timer = params.mode === 'query' ? setTimeout(() => finish([]), STORE_WAIT_MS) : null;
+    // Catalog matches do not wait for a slow store; with no match there is nothing to show yet, so the spinner stays
+    // until the store answers (its requests have their own timeouts).
+    const timer = params.mode === 'query' && (local?.length ?? 0) > 0 ? setTimeout(() => finish([]), STORE_WAIT_MS) : null;
     const run = async (): Promise<{ entries: FeedEntry[]; origins?: SimilarOrigin[] }> => {
       if (params.mode === 'game') {
         const live = await fetchLiveGame(params.appid, settings.region, lang, { signal: ctrl.signal });
-        if (!live) {
-          // Null can mean an adult game: nothing of it is shown, only what it is similar to.
+        if (live.kind !== 'ok') {
+          // An adult or unloadable game: nothing of it is shown, only what it is similar to.
           const known = hitFor(params.appid);
           return { entries: [], origins: known ? [{ appid: known.appid, tags: known.tags, genres: [] }] : undefined };
         }
-        return { entries: [{ kind: 'store', appid: params.appid, name: live.game.name, headerImage: live.game.headerImage, tags: live.game.tags }] };
+        return { entries: [{ kind: 'store', appid: params.appid, name: live.game.name, headerImage: live.game.headerImage, tags: live.game.tags, tapped: true }] };
       }
-      const hits = await searchStore(params.q, settings.region, lang, { signal: ctrl.signal });
+      const hits = await searchStoreMemo(params.q, settings.region, lang, { signal: ctrl.signal });
       rememberHits(hits);
       const inCatalog = new Set(data.catalog.games.map((g) => g.appid));
       const room = Math.max(0, QUERY_LIMIT - (local?.length ?? 0));

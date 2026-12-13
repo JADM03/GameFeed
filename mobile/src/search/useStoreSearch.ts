@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import type { RegionCode } from '@shared/regions';
 import type { Language } from '../i18n/strings';
 import { rememberHits } from './hitCache';
-import { searchStore, type StoreHit, type StoreLang, type StoreOpts } from '../steam/storeApi';
+import { searchStoreMemo } from './searchMemo';
+import type { StoreHit, StoreLang, StoreOpts } from '../steam/storeApi';
 
 /** Pause after the last keystroke before the store is asked. */
 export const STORE_SEARCH_DELAY_MS = 300;
@@ -15,8 +16,9 @@ export interface StoreSearchDeps {
 export const storeLang = (language: Language): StoreLang => (language === 'es' ? 'spanish' : 'english');
 
 /**
- * Live Steam results for the typed query. Waits for a pause, needs 2 non-blank characters, aborts and
- * discards superseded requests, hides games already in the catalog and yields no hits on any error.
+ * Live Steam results for the typed query. Waits for a pause, needs 2 non-blank characters, discards
+ * superseded requests, hides games already in the catalog and yields no hits on any error. While a new term
+ * loads, the previous term's hits stay on screen; they are replaced as soon as the new answer arrives.
  */
 export function useStoreSearch(
   query: string,
@@ -28,10 +30,13 @@ export function useStoreSearch(
   const [state, setState] = useState<{ term: string; hits: StoreHit[] }>({ term: '', hits: [] });
   const term = query.trim();
   const active = term.length >= MIN_CHARS;
-  const search = deps?.search ?? searchStore;
+  const search = deps?.search ?? searchStoreMemo;
 
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      setState((s) => (s.term === '' ? s : { term: '', hits: [] }));
+      return;
+    }
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       search(term, region, storeLang(language), { signal: ctrl.signal })
@@ -44,5 +49,5 @@ export function useStoreSearch(
 
   if (!active) return { hits: [], loading: false };
   const current = state.term === term;
-  return { hits: current ? state.hits.filter((h) => !catalogIds.has(h.appid)) : [], loading: !current };
+  return { hits: state.hits.filter((h) => !catalogIds.has(h.appid)), loading: !current };
 }

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { StoreHit } from '../src/steam/storeApi';
 import { useStoreSearch } from '../src/search/useStoreSearch';
 
-const hit = (appid: number, name = `Game ${appid}`): StoreHit => ({ appid, name, image: '', price: null, currency: null, tags: [] });
+const hit = (appid: number, name = `Game ${appid}`): StoreHit => ({ appid, name, image: '', price: null, currency: null, tags: [], free: false });
 const none: ReadonlySet<number> = new Set();
 
 beforeEach(() => jest.useFakeTimers());
@@ -74,5 +74,34 @@ test('clears hits when the query becomes too short', async () => {
   await act(async () => { jest.advanceTimersByTime(300); });
   expect(result.current.hits).toHaveLength(1);
   await rerender({ q: 'g' });
+  expect(result.current.hits).toEqual([]);
+});
+
+test('the previous term keeps its hits while the new term loads, and only the new ones show once they arrive', async () => {
+  let answerNew!: (h: StoreHit[]) => void;
+  const search = jest.fn()
+    .mockResolvedValueOnce([hit(1, 'Hades')])
+    .mockImplementationOnce(() => new Promise<StoreHit[]>((r) => { answerNew = r; }));
+  const { result, rerender } = await setup(search);
+  await rerender({ q: 'hade' });
+  await act(async () => { jest.advanceTimersByTime(300); });
+  expect(result.current.hits.map((h) => h.appid)).toEqual([1]);
+  await rerender({ q: 'hades 2' });
+  expect(result.current.hits.map((h) => h.appid)).toEqual([1]);
+  expect(result.current.loading).toBe(true);
+  await act(async () => { jest.advanceTimersByTime(300); });
+  expect(result.current.hits.map((h) => h.appid)).toEqual([1]);
+  await act(async () => { answerNew([hit(2, 'Hades II')]); });
+  expect(result.current.hits.map((h) => h.appid)).toEqual([2]);
+  expect(result.current.loading).toBe(false);
+});
+
+test('hits of an older term do not come back after the query was cleared', async () => {
+  const search = jest.fn().mockResolvedValue([hit(1)]);
+  const { result, rerender } = await setup(search);
+  await rerender({ q: 'hade' });
+  await act(async () => { jest.advanceTimersByTime(300); });
+  await rerender({ q: '' });
+  await rerender({ q: 'zz' });
   expect(result.current.hits).toEqual([]);
 });

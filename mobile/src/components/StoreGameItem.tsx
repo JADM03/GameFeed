@@ -10,7 +10,7 @@ import type { Platform } from '../feed/eligibility';
 import type { ViewTracker } from '../feed/viewTracker';
 import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
-import { fetchLiveGame, isLiveEligible, type LiveResult } from '../steam/storeApi';
+import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
 import { PriceLine } from './GameOverlay';
 import { SaveButton } from './SaveButton';
 import { TrailerItem, type TrailerItemProps } from './TrailerItem';
@@ -21,18 +21,24 @@ export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mou
   near: boolean;
   /** Told once the store answered, with the game's genres, so the view can count for For you. */
   onResolved?(appid: number, genres: string[]): void;
+  /**
+   * The page must not stay in the feed: an adult game (never shown), or, unless it is the tapped game, one that
+   * failed or is not sold in the region. The view removes it, like a hidden game.
+   */
+  onDrop?(appid: number): void;
 }
 
-type Loaded = { appid: number; result: LiveResult | null };
+type Loaded = { appid: number; result: LiveOutcome };
+type LiveOk = Extract<LiveOutcome, { kind: 'ok' }>;
 
 /** A live store game becomes a catalog-shaped game; it only exists in this session. Without a trailer it keeps its cover. */
-function toCatalogGame(live: LiveResult['game']): CatalogGame {
+function toCatalogGame(live: LiveOk['game']): CatalogGame {
   return { ...live, groups: [], quality: 'ok', trailer: live.trailer ?? { thumbnail: live.headerImage } };
 }
 
 const openSteam = (appid: number) => { void Linking.openURL(`https://store.steampowered.com/app/${appid}`); };
 
-function StoreGameItemImpl({ stub, near, onResolved, onInfo: _onInfo, onNotInterested, prices, height, active, tracker, platform, ...rest }: StoreGameItemProps) {
+function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, onNotInterested, prices, height, active, tracker, platform, ...rest }: StoreGameItemProps) {
   const copy = useCopy();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
@@ -45,20 +51,29 @@ function StoreGameItemImpl({ stub, near, onResolved, onInfo: _onInfo, onNotInter
     if (!wanted || done) return;
     let cancelled = false;
     fetchLiveGame(stub.appid, settings.region, storeLang(settings.language))
-      .catch((): LiveResult | null => null)
+      .catch((): LiveOutcome => ({ kind: 'failed' }))
       .then((result) => {
         if (cancelled) return;
         setLoaded({ appid: stub.appid, result });
-        if (result) onResolved?.(stub.appid, result.game.genres);
+        if (result.kind === 'ok') onResolved?.(stub.appid, result.game.genres);
       });
     return () => { cancelled = true; };
     // onResolved only reports; a new function must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wanted, done, stub.appid, settings.region, settings.language]);
 
-  const result = done ? loaded.result : null;
+  const outcome = done ? loaded.result : null;
+  const result = outcome?.kind === 'ok' ? outcome : null;
   const eligible = result !== null && isLiveEligible(result.game, result.price);
   const playable = eligible && result.game.trailer !== null;
+
+  // Adult games never show. Failed or unsellable ones show their «not available» page only when they were tapped.
+  const dropped = outcome !== null && (outcome.kind === 'adult' || (!stub.tapped && !eligible));
+  useEffect(() => {
+    if (dropped) onDrop?.(stub.appid);
+    // onDrop only reports.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dropped, stub.appid]);
 
   // A page without a trailer is not a view of a trailer: it never counts as a like or a skip.
   const unplayable = done && !playable;
@@ -80,13 +95,17 @@ function StoreGameItemImpl({ stub, near, onResolved, onInfo: _onInfo, onNotInter
   }
 
   const price: PriceEntry | undefined = result?.price ?? undefined;
+  if (dropped) return <View testID="store-dropped" style={[styles.item, { height }]} />;
+
   const status = !done ? null : result === null ? copy.notAvailable : !eligible ? copy.notAvailableRegion : null;
   const inCart = game ? cart.has(game.appid) : false;
+  // The details' cover replaces the search result's tiny one once they are loaded.
+  const cover = result?.game.headerImage || stub.headerImage;
   return (
     <View testID="store-page" style={[styles.item, { height }]}>
-      <Image source={{ uri: stub.headerImage }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={25} transition={0} />
+      <Image source={{ uri: cover }} style={StyleSheet.absoluteFill} contentFit="cover" blurRadius={25} transition={0} />
       <View style={styles.shade} />
-      <Image source={{ uri: stub.headerImage }} style={styles.cover} contentFit="contain" transition={0} />
+      <Image source={{ uri: cover }} style={styles.cover} contentFit="contain" transition={0} />
       <View style={[styles.info, { paddingBottom: insets.bottom + 32 }]}>
         <Text style={styles.name} numberOfLines={2}>{stub.name}</Text>
         {game && eligible && <PriceLine game={game} price={price} currency={result?.currency ?? merged.currency} />}

@@ -72,6 +72,21 @@ describe('searchStore', () => {
     expect(out.map((h) => h.appid)).toEqual([1]);
   });
 
+  it('marks a free hit so it can say Free instead of showing no price', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1, { price: undefined }), hit(2)])),
+      items: () => res(itemsBody([{ appid: 1, tagids: [1], is_free: true }, { appid: 2, tagids: [1] }])),
+    });
+    const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => [h.appid, h.free])).toEqual([[1, true], [2, false]]);
+    const g = fakeFetch({
+      search: () => res(searchBody([hit(3, { price: undefined })])),
+      items: () => res({}, false),
+      details: (id) => res({ [id]: { success: true, data: detail(id, { is_free: true, price_overview: undefined }) } }),
+    });
+    expect((await searchStore('y', 'us', 'english', { fetchFn: g.fn }))[0]!.free).toBe(true);
+  });
+
   it('checks hits through appdetails when GetItems fails', async () => {
     const f = fakeFetch({
       search: () => res(searchBody([hit(1), hit(2)])),
@@ -123,40 +138,75 @@ describe('fetchLiveGame', () => {
       items: () => res(itemsBody([{ appid: 7, tags: [{ tagid: 3, weight: 1 }, { tagid: 1, weight: 4 }] }])),
     });
     const out = await fetchLiveGame(7, 'es', 'spanish', { fetchFn: f.fn });
-    expect(out!.game).toMatchObject({ appid: 7, name: 'Game 7', tags: ['Action', 'RPG'], releaseDate: '2020-01-01', trailer: null });
-    expect(out!.price).toEqual({ initial: 1999, final: 999, discountPercent: 50, formatted: formatMoney(999, 'USD') });
+    if (out.kind !== 'ok') throw new Error('expected ok');
+    expect(out.game).toMatchObject({ appid: 7, name: 'Game 7', tags: ['Action', 'RPG'], releaseDate: '2020-01-01', trailer: null });
+    expect(out.price).toEqual({ initial: 1999, final: 999, discountPercent: 50, formatted: formatMoney(999, 'USD') });
     const url = f.calls.find((u) => u.includes('/api/appdetails'))!;
     expect(url).toContain('cc=ES');
-    expect(url).toContain('l=spanish');
+  });
+
+  it('tags and genres stay English whatever the interface language', async () => {
+    const f = fakeFetch({
+      details: (id) => res({ [id]: { success: true, data: detail(id) } }),
+      items: () => res(itemsBody([{ appid: 7, tags: [{ tagid: 3, weight: 1 }, { tagid: 1, weight: 4 }] }])),
+    });
+    const out = await fetchLiveGame(7, 'es', 'spanish', { fetchFn: f.fn });
+    if (out.kind !== 'ok') throw new Error('expected ok');
+    expect(out.game.tags).toEqual(['Action', 'RPG']);
+    expect(f.calls.find((u) => u.includes('/api/appdetails'))!).toContain('l=english');
+    expect(f.calls.find((u) => u.includes('populartags'))!).toMatch(/populartags\/english$/);
+    expect(decodeURIComponent(f.calls.find((u) => u.includes('GetItems'))!)).toContain('"language":"english"');
+  });
+
+  it('the search fallback also asks appdetails in English', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1)])),
+      items: () => res({}, false),
+      details: (id) => res({ [id]: { success: true, data: detail(id) } }),
+    });
+    const out = await searchStore('x', 'es', 'spanish', { fetchFn: f.fn });
+    expect(out[0]!.tags).toEqual(['Action', 'Adventure']);
+    expect(f.calls.find((u) => u.includes('/api/appdetails'))!).toContain('l=english');
+  });
+
+  it('search hits get English tag names in a Spanish interface', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1)])),
+      items: () => res(itemsBody([{ appid: 1, tagids: [1] }])),
+    });
+    const out = await searchStore('x', 'es', 'spanish', { fetchFn: f.fn });
+    expect(out[0]!.tags).toEqual(['Action']);
+    expect(f.calls.find((u) => u.includes('populartags'))!).toMatch(/populartags\/english$/);
   });
 
   it('fetchLiveGame falls back to genres for tags', async () => {
     const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id) } }) });
     const out = await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn });
-    expect(out!.game.tags).toEqual(['Action', 'Adventure']);
+    if (out.kind !== 'ok') throw new Error('expected ok');
+    expect(out.game.tags).toEqual(['Action', 'Adventure']);
   });
 
-  it('fetchLiveGame returns null for adult', async () => {
+  it('fetchLiveGame reports adult', async () => {
     const f = fakeFetch({
       details: (id) => res({ [id]: { success: true, data: detail(id, { content_descriptors: { ids: [3] } }) } }),
       items: () => res(itemsBody([{ appid: 7, tagids: [1] }])),
     });
-    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toBeNull();
+    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
   });
 
-  it('fetchLiveGame returns null when GetItems reports an adult descriptor', async () => {
+  it('fetchLiveGame reports adult when GetItems reports an adult descriptor', async () => {
     const f = fakeFetch({
       details: (id) => res({ [id]: { success: true, data: detail(id) } }),
       items: () => res(itemsBody([{ appid: 7, tagids: [1], content_descriptorids: [4] }])),
     });
-    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toBeNull();
+    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
   });
 
-  it('fetchLiveGame returns null for non-games and failures', async () => {
+  it('fetchLiveGame reports failed for non-games and failures', async () => {
     const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id, { type: 'dlc' }) } }) });
-    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toBeNull();
+    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'failed' });
     const g = fakeFetch({ details: () => res({}, false) });
-    expect(await fetchLiveGame(8, 'us', 'english', { fetchFn: g.fn })).toBeNull();
+    expect(await fetchLiveGame(8, 'us', 'english', { fetchFn: g.fn })).toEqual({ kind: 'failed' });
   });
 
   it('fetchLiveGame memoizes per appid and region', async () => {
