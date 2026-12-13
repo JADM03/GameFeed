@@ -1,6 +1,6 @@
 # Paquete 2 — Catálogo de 5.000 juegos y búsqueda en vivo
 
-**Estado:** PROPUESTO (2026-12-13), pendiente de la aprobación del autor
+**Estado:** APROBADO (2026-12-13)
 **Rama:** `app-catalog`, que sale de `app-playback`.
 
 ## 1. Intención
