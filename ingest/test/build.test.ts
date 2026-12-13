@@ -24,6 +24,7 @@ const cfg: IngestConfig = {
   priceBatch: 50,
   adultDescriptorIds: [3, 4],
   detailsDeadlineMinutes: 75,
+  fullPriceRefreshUtcHour: 0,
   maxConsecutiveDetailFailures: 10,
   http: { minIntervalMs: 0, maxRetries: 0, baseBackoffMs: 0 },
 };
@@ -397,5 +398,102 @@ describe('runIngest', () => {
     expect(logged).toContain('tags phase failed');
     expect(logged).not.toContain('sekret');
     vi.unstubAllEnvs();
+  });
+
+  describe('price refresh budget', () => {
+    const DAY = new Date('2026-12-01T12:00:00Z');
+    const prev = (cc: string, prices: RegionPrices['prices']): RegionPrices => ({
+      version: 1, region: cc, currency: 'USD', generatedAt: '2026-12-01T06:00:00Z', prices,
+    });
+    const entry = (final: number, discountPercent = 0) => ({
+      initial: discountPercent ? final * 2 : final, final, discountPercent, formatted: `$${final}`,
+    });
+
+    // 1 and 5 are in the sale group; 6, 7, 8 are plain popular games.
+    function table(): Table {
+      const t = baseTable();
+      addPopular(t, [6, 7, 8], []);
+      for (const id of [6, 7, 8]) t[detailsUrl(id)] = { [id]: { success: true, data: game(id) } };
+      return t;
+    }
+
+    function priceHttp(t: Table) {
+      const requested: Record<string, number[]> = {};
+      const inner = fakeHttp(t).http;
+      const http: HttpClient = {
+        ...inner,
+        async getJson<T>(url: string): Promise<T> {
+          const m = /appdetails\?appids=([\d,]+)&cc=(\w+)&filters=price_overview/.exec(url);
+          if (!m) return inner.getJson<T>(url);
+          const ids = m[1]!.split(',').map(Number);
+          (requested[m[2]!] ??= []).push(...ids);
+          return Object.fromEntries(ids.map((id) => [String(id), priceOf(id * 100)])) as T;
+        },
+      };
+      return { http, requested };
+    }
+
+    function stateWithPrevious(): IngestState {
+      const state = emptyState();
+      for (const cc of ['us', 'gb']) {
+        state.previousPrices[cc] = prev(cc, {
+          '1': entry(900), '5': entry(450), '6': entry(300, 50), '7': entry(700),
+        });
+      }
+      return state;
+    }
+
+    const sorted = (ids: number[] | undefined) => [...(ids ?? [])].sort((a, b) => a - b);
+
+    it('a daytime run refreshes only sale, new, previously discounted and unpriced games', async () => {
+      const { http, requested } = priceHttp(table());
+      const res = await runIngest(http, stateWithPrevious(), cfg, DAY);
+      for (const cc of ['us', 'gb']) {
+        expect(sorted(requested[cc])).toEqual([1, 5, 6, 8]);
+        expect(res.prices[cc]!.prices['7']).toEqual(entry(700));
+        expect(res.prices[cc]!.prices['8']!.final).toBe(800);
+        expect(res.prices[cc]!.prices['6']!.final).toBe(600);
+      }
+    });
+
+    it('a region without a previous file gets a full refresh', async () => {
+      const state = stateWithPrevious();
+      state.previousPrices = { us: state.previousPrices.us! };
+      const { http, requested } = priceHttp(table());
+      await runIngest(http, state, cfg, DAY);
+      expect(sorted(requested.gb)).toEqual([1, 5, 6, 7, 8]);
+      expect(sorted(requested.us)).toEqual([1, 5, 6, 8]);
+    });
+
+    it('the first run of the day refreshes every paid game', async () => {
+      const { http, requested } = priceHttp(table());
+      await runIngest(http, stateWithPrevious(), cfg, new Date('2026-12-01T05:17:00Z'));
+      expect(sorted(requested.us)).toEqual([1, 5, 6, 7, 8]);
+      const later = priceHttp(table());
+      await runIngest(later.http, stateWithPrevious(), cfg, new Date('2026-12-01T06:17:00Z'));
+      expect(later.requested.us).not.toContain(7);
+    });
+
+    it('reused prices leave the price history unchanged', async () => {
+      const state = stateWithPrevious();
+      const before = { lastFinal: 700, lowestFinal: 650, lowestAt: '2026-10-01T00:00:00Z', updatedAt: '2026-12-01T06:00:00Z' };
+      state.history.us = { '7': before };
+      const { http } = priceHttp(table());
+      const res = await runIngest(http, state, cfg, DAY);
+      const after = res.state.history.us!['7']!;
+      expect(after.lastFinal).toBe(700);
+      expect(after.lowestFinal).toBe(650);
+      expect(after.lowestAt).toBe(before.lowestAt);
+    });
+
+    it('logs the duration of each phase', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const { http } = priceHttp(table());
+      await runIngest(http, stateWithPrevious(), cfg, DAY);
+      const lines = log.mock.calls.map((c) => String(c[0]));
+      for (const phase of ['discovery', 'details', 'tags', 'prices']) {
+        expect(lines.some((l) => l.startsWith(phase) && /\d+(\.\d+)?s/.test(l))).toBe(true);
+      }
+    });
   });
 });

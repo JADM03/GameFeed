@@ -122,6 +122,30 @@ async function applyTags(
   for (const g of games) g.tags = cache[String(g.appid)]?.tags ?? [];
 }
 
+// Phase timing uses its own timer so the injectable details clock is untouched.
+function logPhase(name: string, startedAt: number): void {
+  console.log(`${name}: ${((performance.now() - startedAt) / 1000).toFixed(1)}s`);
+}
+
+// Which paid games need a fresh price in one region. Everything is refreshed
+// on the first run of the day or when the region has no previous file;
+// otherwise only sale/new games, games on sale before, and games never priced.
+function idsToRefresh(
+  games: CatalogGame[],
+  previous: RegionPrices | undefined,
+  full: boolean,
+): number[] {
+  const paid = games.filter((g) => !g.isFree);
+  if (full || !previous) return paid.map((g) => g.appid);
+  return paid
+    .filter((g) => {
+      if (g.groups.includes('sale') || g.groups.includes('new')) return true;
+      const old = previous.prices[String(g.appid)];
+      return !old || old.discountPercent > 0 || old.final < old.initial;
+    })
+    .map((g) => g.appid);
+}
+
 export async function runIngest(
   http: HttpClient,
   state: IngestState,
@@ -132,9 +156,12 @@ export async function runIngest(
   const nowIso = now.toISOString();
 
   // 1. discovery
+  let phaseStart = performance.now();
   const lists = {} as Record<GameGroup, number[]>;
   for (const g of GROUPS) lists[g] = await discoverAppIds(http, g, cfg.pool[g]);
   const selected = interleave(lists, cfg.maxCatalog);
+  logPhase('discovery', phaseStart);
+  phaseStart = performance.now();
 
   // 2-3. details, filters, normalization
   const detailsCache: Record<string, CachedDetails> = { ...state.detailsCache };
@@ -194,22 +221,34 @@ export async function runIngest(
 
   if (skipped > 0) console.warn(`${skipped} uncached apps skipped this run`);
 
+  logPhase('details', phaseStart);
+
   // 4. safeguard
   if (games.length < cfg.minCatalog) throw new CatalogTooSmallError(games.length);
 
   // 4b. community tags, only for games that made it into the catalog
   const tagsCache: Record<string, CachedTags> = { ...state.tagsCache };
+  phaseStart = performance.now();
   await applyTags(http, games, tagsCache, cfg, now);
+  logPhase('tags', phaseStart);
 
   // 5. prices per region
-  const paidIds = games.filter((g) => !g.isFree).map((g) => g.appid);
+  phaseStart = performance.now();
+  const utcHour = now.getUTCHours();
+  const fullRefresh =
+    utcHour >= cfg.fullPriceRefreshUtcHour && utcHour < cfg.fullPriceRefreshUtcHour + 6;
+  const paidIds = new Set(games.filter((g) => !g.isFree).map((g) => String(g.appid)));
   const prices: Record<string, RegionPrices> = {};
   const history: Record<string, PriceHistory> = { ...state.history };
   for (const cc of cfg.regions) {
     const previous = state.previousPrices[cc];
     let fresh: RegionPrices | null = null;
     try {
-      const fetched = await fetchRegionPrices(http, paidIds, cc, cfg.priceBatch);
+      const ids = idsToRefresh(games, previous, fullRefresh);
+      const fetched =
+        ids.length === 0 && previous
+          ? { currency: previous.currency, prices: {} as Record<string, PriceEntry> }
+          : await fetchRegionPrices(http, ids, cc, cfg.priceBatch);
       if (fetched.currency !== null) {
         let ends: Record<string, string> = {};
         try {
@@ -218,6 +257,12 @@ export async function runIngest(
           console.warn(`sale end dates for ${cc} failed: ${errMsg(err)}`);
         }
         const merged: Record<string, PriceEntry> = {};
+        if (previous) {
+          const refreshed = new Set(ids.map(String));
+          for (const [id, entry] of Object.entries(previous.prices)) {
+            if (paidIds.has(id) && !refreshed.has(id)) merged[id] = entry;
+          }
+        }
         for (const [id, entry] of Object.entries(fetched.prices)) {
           const end = ends[id];
           merged[id] = end ? { ...entry, saleEndsAt: end } : entry;
@@ -240,6 +285,8 @@ export async function runIngest(
       prices[cc] = previous;
     }
   }
+
+  logPhase('prices', phaseStart);
 
   // 6. prune old cache entries no longer in the catalog
   const inCatalog = new Set(games.map((g) => String(g.appid)));
