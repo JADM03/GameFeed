@@ -30,7 +30,7 @@ export const CONFIG: IngestConfig = {
   detailsTtlDays: 7,
   priceBatch: 50,
   adultDescriptorIds: [3, 4],
-  detailsDeadlineMinutes: 75,
+  detailsDeadlineMinutes: 60,
   maxConsecutiveDetailFailures: 10,
   http: { minIntervalMs: 1600, maxRetries: 4, baseBackoffMs: 5000 },
 };

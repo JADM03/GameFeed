@@ -260,8 +260,9 @@ describe('runIngest', () => {
     expect(groupsOf(20)).toEqual(['popular']);
     expect(groupsOf(21)).toEqual(['popular']);
     // maxCatalog caps the merged list, popular last in the interleave
-    const capped = await runIngest(fakeHttp(t).http, emptyState(), { ...cfg, maxCatalog: 3 }, NOW);
-    expect(capped.catalog.games.length).toBeLessThanOrEqual(3);
+    // round-robin order is 1, 2, 4, 21, 3 (5, 20 and 22 are cut); 2, 4 and 3 are not publishable
+    const capped = await runIngest(fakeHttp(t).http, emptyState(), { ...cfg, maxCatalog: 5 }, NOW);
+    expect(capped.catalog.games.map((g) => g.appid)).toEqual([1, 21]);
   });
 
   it('a deadline-limited run still publishes the cached games', async () => {
@@ -291,5 +292,31 @@ describe('runIngest', () => {
     const res = await runIngest(http, state, config, NOW, clock);
     expect(res.catalog.games.map((g) => g.appid)).toEqual(cached);
     expect(urls).not.toContain(detailsUrl(101));
+  });
+
+  it('a deadline-limited run publishes games whose cache entries are older than the TTL', async () => {
+    const t = baseTable();
+    const state = emptyState();
+    state.detailsCache['1'] = { fetchedAt: '2026-11-01T00:00:00Z', data: game(1) };
+    state.detailsCache['5'] = { fetchedAt: '2026-11-01T00:00:00Z', data: game(5) };
+    const { http, urls } = fakeHttp(t);
+    let calls = 0;
+    const clock = () => (calls++ === 0 ? 0 : 76 * 60_000);
+    const res = await runIngest(http, state, cfg, NOW, clock);
+    expect(res.catalog.games.map((g) => g.appid)).toEqual([1, 5]);
+    expect(urls).not.toContain(detailsUrl(1));
+    expect(urls).not.toContain(detailsUrl(5));
+    expect(state.detailsCache['1']!.fetchedAt).toBe('2026-11-01T00:00:00Z');
+  });
+
+  it('a fetch failure on a stale entry publishes the stale data', async () => {
+    const t = baseTable();
+    t[detailsUrl(1)] = new HttpError(503, 'x');
+    const state = emptyState();
+    state.detailsCache['1'] = { fetchedAt: '2026-11-01T00:00:00Z', data: game(1) };
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, state, cfg, NOW);
+    expect(res.catalog.games.map((g) => g.appid)).toEqual([1, 5]);
+    expect(res.state.detailsCache['1']!.fetchedAt).toBe('2026-11-01T00:00:00Z');
   });
 });

@@ -103,7 +103,8 @@ export async function runIngest(
       const key = String(appid);
       const cached = detailsCache[key];
       let data: SteamAppData | null;
-      if (cached && ageDays(cached.fetchedAt, now) < cfg.detailsTtlDays) {
+      const fresh = cached && ageDays(cached.fetchedAt, now) < cfg.detailsTtlDays;
+      if (fresh) {
         data = cached.data;
       } else {
         if (!stopFetching && clock() - start > deadlineMs) {
@@ -111,21 +112,28 @@ export async function runIngest(
           console.warn(`details deadline of ${cfg.detailsDeadlineMinutes} min reached; remaining uncached apps wait for the next run`);
         }
         if (stopFetching) {
-          skipped++;
-          continue;
-        }
-        try {
-          data = await fetchAppDetails(http, appid);
-        } catch (err) {
-          consecutiveFailures++;
-          if (consecutiveFailures >= cfg.maxConsecutiveDetailFailures) {
-            stopFetching = true;
-            console.warn(`${consecutiveFailures} consecutive details failures; skipping remaining uncached apps this run`);
+          // A stale entry still beats dropping a known game.
+          if (!cached) {
+            skipped++;
+            continue;
           }
-          throw err;
+          data = cached.data;
+        } else {
+          try {
+            data = await fetchAppDetails(http, appid);
+            consecutiveFailures = 0;
+            detailsCache[key] = { fetchedAt: nowIso, data };
+          } catch (err) {
+            consecutiveFailures++;
+            if (consecutiveFailures >= cfg.maxConsecutiveDetailFailures) {
+              stopFetching = true;
+              console.warn(`${consecutiveFailures} consecutive details failures; skipping remaining uncached apps this run`);
+            }
+            if (!cached) throw err;
+            console.warn(`using stale details for app ${appid}: ${errMsg(err)}`);
+            data = cached.data;
+          }
         }
-        consecutiveFailures = 0;
-        detailsCache[key] = { fetchedAt: nowIso, data };
       }
       if (!data || isAdult(data, cfg.adultDescriptorIds)) continue;
       const details = normalizeGame(data);
