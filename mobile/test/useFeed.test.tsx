@@ -63,3 +63,20 @@ test('the discover source builds batches with buildDiscoverBatch and loads more'
   await act(async () => { while (result.current.loadMore()); });
   expect(result.current.loadMore()).toBe(false);
 });
+
+test("source 'search' opens with the leading entries, then similar games in batches of 20 until they run out", async () => {
+  const origin = catalog.find((g) => g.genres.includes('RPG'))!;
+  const stub = { kind: 'store' as const, appid: 9001, name: 'Store', headerImage: '', tags: [] };
+  const args = { data, profile: emptyProfile(), filter: { kind: 'all' } as FeedFilter, platform: 'native' as Platform, rng: seeded(3), source: 'search' as const,
+    search: { leading: [stub, origin], origins: [{ appid: origin.appid, tags: [], genres: origin.genres }] } };
+  const { result } = await renderHook(() => useFeed(args));
+  expect(result.current.items.slice(0, 2)).toEqual([stub, origin]);
+  // 50 RPG games, one of them is the origin.
+  expect(result.current.items).toHaveLength(2 + 20);
+  await act(async () => { expect(result.current.loadMore()).toBe(true); });
+  expect(result.current.items).toHaveLength(2 + 40);
+  await act(async () => { expect(result.current.loadMore()).toBe(true); });
+  expect(result.current.items).toHaveLength(2 + 49);
+  await act(async () => { expect(result.current.loadMore()).toBe(false); });
+  expect(new Set(result.current.items.map((e) => e.appid)).size).toBe(result.current.items.length);
+});

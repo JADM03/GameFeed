@@ -1,15 +1,17 @@
-import type { CatalogGame } from '@shared/catalog';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { isStub, type FeedEntry } from './entry';
 import type { SignalKind } from './profile';
 import { signalsForView } from './signals';
 import type { ViewTracker } from './viewTracker';
 
 interface Args {
   tracker: ViewTracker;
-  items: CatalogGame[];
+  items: FeedEntry[];
   paused: boolean;
   record(kind: SignalKind, genres: string[]): void;
   markSeen(appid: number): void;
+  /** Genres a store game turned out to have; a store game is only counted once they are known. */
+  genresOf?(appid: number): string[] | undefined;
 }
 
 interface ViewSession {
@@ -27,7 +29,7 @@ interface ViewSession {
  * Owns the active index and the view being measured. Changing the active item finishes the
  * current view, turns it into profile signals and marks it seen, then starts the next view.
  */
-export function useViewSession({ tracker, items, paused, record, markSeen }: Args): ViewSession {
+export function useViewSession({ tracker, items, paused, record, markSeen, genresOf }: Args): ViewSession {
   const [active, setActive] = useState(0);
   // Bumped by reset() so the first item of the new list is started even if it is the same game.
   const [generation, setGeneration] = useState(0);
@@ -35,8 +37,8 @@ export function useViewSession({ tracker, items, paused, record, markSeen }: Arg
   useEffect(() => { if (paused) tracker.pause(); else tracker.resume(); }, [paused, tracker]);
 
   // The game whose view the tracker is measuring.
-  const viewing = useRef<CatalogGame | null>(null);
-  const startView = useCallback((game: CatalogGame) => {
+  const viewing = useRef<FeedEntry | null>(null);
+  const startView = useCallback((game: FeedEntry) => {
     viewing.current = game;
     tracker.start(game.appid);
   }, [tracker]);
@@ -46,10 +48,11 @@ export function useViewSession({ tracker, items, paused, record, markSeen }: Arg
     const game = viewing.current;
     viewing.current = null;
     if (done && game && done.appid === game.appid) {
-      for (const kind of signalsForView(done.stats)) record(kind, game.genres);
+      const genres = isStub(game) ? genresOf?.(game.appid) : game.genres;
+      if (genres) for (const kind of signalsForView(done.stats)) record(kind, genres);
       markSeen(done.appid);
     }
-  }, [tracker, record, markSeen]);
+  }, [tracker, record, markSeen, genresOf]);
 
   const first = items[0];
   useEffect(() => {

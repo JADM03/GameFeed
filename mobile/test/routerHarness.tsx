@@ -5,6 +5,7 @@ import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import CategoryScreen from '../app/category/[key]';
 import Index from '../app/index';
 import SearchScreen from '../app/search';
+import SearchFeedScreen from '../app/search-feed';
 import GameDetails from '../app/game/[appid]';
 import FolderGrid from '../app/saved/[folder]/index';
 import FolderViewer from '../app/saved/[folder]/[appid]';
@@ -59,7 +60,7 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
     );
   }
   return renderRouter(
-    { _layout: Layout, index: Index, search: SearchScreen, 'category/[key]': CategoryScreen, 'search-feed': () => null, 'game/[appid]': GameDetails, 'saved/[folder]/index': FolderGrid, 'saved/[folder]/[appid]': FolderViewer },
+    { _layout: Layout, index: Index, search: SearchScreen, 'category/[key]': CategoryScreen, 'search-feed': SearchFeedScreen, 'game/[appid]': GameDetails, 'saved/[folder]/index': FolderGrid, 'saved/[folder]/[appid]': FolderViewer },
     { initialUrl },
   );
 }

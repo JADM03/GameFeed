@@ -7,10 +7,12 @@ import { useCart } from '../cart/CartProvider';
 import type { Platform } from '../feed/eligibility';
 import { activeIndexFor, alignedPageFor, isMounted } from '../feed/pager';
 import type { ViewTracker } from '../feed/viewTracker';
+import { isStub, type FeedEntry } from '../feed/entry';
+import { StoreGameItem } from './StoreGameItem';
 import { TrailerItem } from './TrailerItem';
 
 interface Props {
-  items: CatalogGame[];
+  items: FeedEntry[];
   prices: RegionPrices;
   platform: Platform;
   active: number;
@@ -27,6 +29,8 @@ interface Props {
   onNotInterested?(game: CatalogGame): void;
   onInterested?(game: CatalogGame): void;
   isInterested?(appid: number): boolean;
+  /** A store game's details arrived (see StoreGameItem). */
+  onResolved?(appid: number, genres: string[]): void;
   /** A new key scrolls the list back to the top (used when the filter replaces the items). */
   listKey: string;
 }
@@ -43,7 +47,7 @@ const STALE_SCROLL_MS = 300;
 const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
-export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, listKey }, ref) {
+export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, onResolved, listKey }, ref) {
   const { add } = useCart();
   const [height, setHeight] = useState(0);
   const [scrubbing, setScrubbing] = useState(false);
@@ -82,7 +86,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
 
   // The list stays mounted when the filter replaces the items (remounting it destroyed every
   // cell and player at once and left the screen black); it only jumps back to the top.
-  const listRef = useRef<FlashListRef<CatalogGame>>(null);
+  const listRef = useRef<FlashListRef<FeedEntry>>(null);
   const shownKey = useRef(listKey);
   useLayoutEffect(() => {
     if (shownKey.current === listKey) return;
@@ -106,7 +110,8 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   const prefetched = useRef(new Set<string>());
   useEffect(() => {
     const urls = items.slice(active, active + PREFETCH_AHEAD)
-      .map((g) => g.trailer.thumbnail)
+      .map((g) => (isStub(g) ? g.headerImage : g.trailer.thumbnail))
+      .filter((url) => url !== '')
       .filter((url) => !prefetched.current.has(url));
     if (urls.length === 0) return;
     urls.forEach((url) => prefetched.current.add(url));
@@ -125,7 +130,29 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
 
   const onAddToCart = useCallback((g: CatalogGame) => add(g, prices.prices[String(g.appid)], prices.currency), [add, prices]);
 
-  const renderItem = useCallback(({ item, index }: ListRenderItemInfo<CatalogGame>) => (
+  const renderItem = useCallback(({ item, index }: ListRenderItemInfo<FeedEntry>) => isStub(item) ? (
+    <StoreGameItem
+      stub={item}
+      prices={prices}
+      height={height}
+      near={isMounted(index, active)}
+      active={index === active}
+      muted={muted}
+      paused={paused}
+      userPaused={userPaused}
+      onToggleMute={onToggleMute}
+      onTogglePause={onTogglePause}
+      onInfo={onInfo}
+      onNotInterested={onNotInterested}
+      onInterested={onInterested}
+      interested={isInterested?.(item.appid)}
+      onScrubbingChange={setScrubbing}
+      onZoomChange={setZoomed}
+      onResolved={onResolved}
+      tracker={tracker}
+      platform={platform}
+    />
+  ) : (
     <TrailerItem
       game={item}
       prices={prices}
@@ -147,7 +174,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, userPaused, onAddToCart, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, tracker, platform]);
+  ), [prices, height, active, muted, paused, userPaused, onAddToCart, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, onResolved, tracker, platform]);
 
   return (
     <View style={styles.container} onLayout={onLayout} testID="feed-list">
@@ -175,7 +202,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
 });
 
 // A long session can recycle games into later batches, so the position is part of the key.
-const keyFor = (item: CatalogGame, index: number) => `${item.appid}:${index}`;
+const keyFor = (item: FeedEntry, index: number) => `${item.appid}:${index}`;
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#000' },

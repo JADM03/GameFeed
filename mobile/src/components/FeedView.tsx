@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform as RNPlatform, StyleSheet, View } from 'react-native';
 import type { CatalogGame } from '@shared/catalog';
 import type { CatalogData } from '../data/catalogClient';
+import type { FeedEntry } from '../feed/entry';
 import { FEED_CONFIG } from '../feed/config';
 import type { Platform } from '../feed/eligibility';
 import { filterKey, type FeedFilter } from '../feed/filters';
 import { useMute } from '../feed/MuteProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
-import { useFeed, type FeedSource } from '../feed/useFeed';
+import { useFeed, type FeedSource, type SearchSeed } from '../feed/useFeed';
 import { useSaved } from '../saved/SavedProvider';
 import { INTERESTED } from '../saved/saved';
 import { useToast } from './Toast';
@@ -27,10 +28,12 @@ interface Props {
   emptyMessage: string;
   /** 'discover' ranks the least liked games, adds answer buttons and keeps hidden games in the list. */
   source?: FeedSource;
+  /** Source 'search': what opens the list and what the similar games are based on. */
+  search?: SearchSeed;
 }
 
 /** The vertical trailer feed for one filter: ranking, view tracking, mute, tap-to-pause. */
-export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' }: Props) {
+export function FeedView({ data, filter, focused, emptyMessage, source = 'feed', search }: Props) {
   const discover = source === 'discover';
   const copy = useCopy();
   const toast = useToast();
@@ -40,7 +43,9 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
   const { profile, loaded, record, markSeen, hide } = useProfile();
   const activeRef = useRef(0);
   const isPristine = useCallback(() => activeRef.current === 0, []);
-  const { items: built, loadMore } = useFeed({ data, profile, filter, platform, source, loaded, isPristine });
+  // The overload for a source known only at run time returns catalog games, which is what every source but 'search' yields;
+  // widening it to entries keeps the search stubs that the list may hold.
+  const { items: built, loadMore }: { items: FeedEntry[]; loadMore(): boolean } = useFeed({ data, profile, filter, platform, source, search, loaded, isPristine });
   // Games hidden elsewhere leave the list as it is shown, without rebuilding it or losing the position. Only the
   // games you answer in this session stay behind you; older hidden ones never show.
   const hiddenNow = useRef(new Set<number>());
@@ -50,12 +55,16 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
     hiddenNow.current.forEach((id) => hidden.delete(id));
     return built.filter((g) => !hidden.has(g.appid));
   }, [built, profile.hidden]);
+  // Genres of store games, known once their details arrive: until then watching them counts for nothing.
+  const storeGenres = useRef(new Map<number, string[]>());
+  const onResolved = useCallback((appid: number, genres: string[]) => { storeGenres.current.set(appid, genres); }, []);
+  const genresOf = useCallback((appid: number) => storeGenres.current.get(appid), []);
   const { muted, toggleMute } = useMute();
   const [tracker] = useState(() => new ViewTracker());
   const paused = usePlaybackPaused(focused);
   // A tap pauses the trailer; it stays paused when the system pause ends, and a new item starts playing.
   const [userPaused, setUserPaused] = useState(false);
-  const { active, onActiveChange: changeActive } = useViewSession({ tracker, items, paused: paused || userPaused, record, markSeen });
+  const { active, onActiveChange: changeActive } = useViewSession({ tracker, items, paused: paused || userPaused, record, markSeen, genresOf });
   activeRef.current = active;
   // Same update as the index change, so the pause icon never shows for a render on the new item.
   const onActiveChange = useCallback((index: number) => {
@@ -130,8 +139,9 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed' 
           onNotInterested={onNotInterested}
           onInterested={discover ? onInterested : undefined}
           isInterested={discover ? isInterested : undefined}
+          onResolved={onResolved}
           ref={listRef}
-          listKey={filterKey(filter)}
+          listKey={source === 'search' ? 'search' : filterKey(filter)}
         />
       ) : (
         <EmptyState message={emptyMessage} />

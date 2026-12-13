@@ -6,6 +6,7 @@ import { useProfile } from '../src/feed/ProfileProvider';
 import { catalog, prices } from './fixtures';
 import { renderWithSettings as render } from './helpers';
 
+jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchLiveGame: jest.fn().mockResolvedValue(null) }));
 jest.mock('expo-router', () => ({
   useIsFocused: () => true,
   useRouter: () => ({ push: jest.fn() }),
@@ -43,4 +44,16 @@ test('discover leaves the empty state when new data arrives after the list ran o
   expect(screen.getByText('empty')).toBeTruthy();
   await view.rerender(<MuteProvider><FeedView source="discover" data={{ ...one }} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
   expect(screen.queryByText('empty')).toBeNull();
+});
+
+test('a store stub hidden with not interested leaves the list like a catalog game', async () => {
+  const stub = { kind: 'store' as const, appid: 9001, name: 'Store Stub', headerImage: 'h', tags: ['RPG'] };
+  const search = { leading: [stub, catalog[0]], origins: [] };
+  await render(<MuteProvider><Probe /><FeedView source="search" search={search} data={data} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
+  await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+  expect(screen.getByText('Store Stub')).toBeTruthy();
+  expect(screen.getByText(catalog[0].name)).toBeTruthy();
+  await act(async () => { profileApi.hide(9001); });
+  expect(screen.queryByText('Store Stub')).toBeNull();
+  expect(screen.getByText(catalog[0].name)).toBeTruthy();
 });

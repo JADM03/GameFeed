@@ -1,0 +1,88 @@
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { Linking } from 'react-native';
+import type { PriceEntry } from '@shared/catalog';
+import { StoreGameItem } from '../src/components/StoreGameItem';
+import type { StoreStub } from '../src/feed/entry';
+import { ViewTracker } from '../src/feed/viewTracker';
+import { fetchLiveGame, type LiveResult } from '../src/steam/storeApi';
+import { game, prices as priceMap, renderWithSettings as render } from './helpers';
+import * as expoVideo from 'expo-video';
+
+jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchLiveGame: jest.fn() }));
+const fetchLive = fetchLiveGame as jest.MockedFunction<typeof fetchLiveGame>;
+const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+
+const prices = priceMap({});
+const stub: StoreStub = { kind: 'store', appid: 777, name: 'Store Game', headerImage: 'h777', tags: ['Co-op'] };
+const price: PriceEntry = { initial: 1999, final: 999, discountPercent: 50, formatted: '$9.99' };
+const live = (over: Partial<LiveResult['game']> = {}, p: PriceEntry | null = price): LiveResult => ({
+  game: { ...game({ appid: 777, name: 'Store Game', genres: ['Indie'] }), tags: ['Co-op'], ...over } as LiveResult['game'],
+  price: p, currency: 'USD',
+});
+
+function makeProps() {
+  const tracker = new ViewTracker();
+  return {
+    stub, prices, height: 800, active: true, near: true, muted: true, paused: false, userPaused: false,
+    onToggleMute: jest.fn(), onTogglePause: jest.fn(), onInfo: jest.fn(), onResolved: jest.fn(), tracker, platform: 'native' as const,
+  };
+}
+beforeEach(() => { resetPlayers(); fetchLive.mockReset(); });
+
+test('fetches details only when active or near', async () => {
+  fetchLive.mockResolvedValue(live());
+  const props = makeProps();
+  await render(<StoreGameItem {...props} active={false} near={false} />);
+  expect(fetchLive).not.toHaveBeenCalled();
+  await screen.rerender(<StoreGameItem {...props} active={false} near />);
+  expect(fetchLive).toHaveBeenCalledTimes(1);
+  expect(fetchLive.mock.calls[0].slice(0, 3)).toEqual([777, 'us', 'english']);
+});
+
+test('plays the trailer with the live price', async () => {
+  fetchLive.mockResolvedValue(live());
+  const props = makeProps();
+  await render(<StoreGameItem {...props} />);
+  expect(await screen.findByText('$9.99')).toBeTruthy();
+  expect(screen.getByText('Store Game')).toBeTruthy();
+  expect(players.length).toBeGreaterThan(0);
+  expect(props.onResolved).toHaveBeenCalledWith(777, ['Indie']);
+});
+
+test('shows the no-trailer page with View on Steam', async () => {
+  fetchLive.mockResolvedValue(live({ trailer: null }));
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  await render(<StoreGameItem {...makeProps()} />);
+  expect(await screen.findByText('$9.99')).toBeTruthy();
+  expect(screen.getByText('Store Game')).toBeTruthy();
+  expect(players).toHaveLength(0);
+  await fireEvent.press(screen.getByRole('button', { name: 'View on Steam' }));
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/777');
+  open.mockRestore();
+});
+
+test('a game that is not sold in the region says so and still links to Steam', async () => {
+  fetchLive.mockResolvedValue(live({}, null));
+  await render(<StoreGameItem {...makeProps()} />);
+  expect(await screen.findByText('Not available in your region')).toBeTruthy();
+  expect(screen.getByText('Store Game')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'View on Steam' })).toBeTruthy();
+});
+
+test('a failed fetch shows the page as not available', async () => {
+  fetchLive.mockResolvedValue(null);
+  await render(<StoreGameItem {...makeProps()} />);
+  expect(await screen.findByText('Not available')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'View on Steam' })).toBeTruthy();
+});
+
+test('a store game can be saved and added to the cart', async () => {
+  fetchLive.mockResolvedValue(live({ trailer: null }));
+  await render(<StoreGameItem {...makeProps()} />);
+  await screen.findByText('$9.99');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await act(async () => {});
+  expect(screen.getByRole('button', { name: 'Saved' })).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Add to cart' }));
+  expect(screen.getByRole('button', { name: 'In cart' })).toBeTruthy();
+});
