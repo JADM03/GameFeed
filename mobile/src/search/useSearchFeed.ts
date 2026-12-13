@@ -8,6 +8,7 @@ import { search } from '../feed/search';
 import type { SimilarOrigin } from '../feed/similar';
 import { useSettings } from '../settings/SettingsProvider';
 import { fetchLiveGame, searchStore, type StoreHit } from '../steam/storeApi';
+import { hitFor, rememberHits } from './hitCache';
 import { storeLang } from './useStoreSearch';
 
 export type SearchFeedParams = { mode: 'game'; appid: number } | { mode: 'query'; q: string };
@@ -16,6 +17,8 @@ export type SearchFeedParams = { mode: 'game'; appid: number } | { mode: 'query'
 const QUERY_LIMIT = 20;
 /** The first entries describe what the user is after; the rest of a long list would dilute it. */
 const MAX_ORIGINS = 5;
+/** Catalog matches do not wait longer than this for the store. */
+export const STORE_WAIT_MS = 2500;
 
 const paramsKey = (p: SearchFeedParams) => (p.mode === 'game' ? `game:${p.appid}` : `query:${p.q}`);
 
@@ -36,7 +39,7 @@ export function useSearchFeed(
   void profile; // hidden games are applied to the similar list by useFeed
   const { settings } = useSettings();
   const key = paramsKey(params);
-  const [remote, setRemote] = useState<{ key: string; entries: FeedEntry[] } | null>(null);
+  const [remote, setRemote] = useState<{ key: string; entries: FeedEntry[]; origins?: SimilarOrigin[] } | null>(null);
 
   const local = useMemo<CatalogGame[] | null>(() => {
     if (params.mode === 'game') {
@@ -55,25 +58,39 @@ export function useSearchFeed(
     if (!needsStore) return;
     const ctrl = new AbortController();
     const lang = storeLang(settings.language);
-    const run = async (): Promise<FeedEntry[]> => {
+    // Once the feed has started (an answer or the wait ran out), a later store answer is dropped: the list never reshuffles.
+    let started = false;
+    const finish = (entries: FeedEntry[], origins?: SimilarOrigin[]) => {
+      if (started || ctrl.signal.aborted) return;
+      started = true;
+      setRemote({ key, entries, origins });
+    };
+    const timer = params.mode === 'query' ? setTimeout(() => finish([]), STORE_WAIT_MS) : null;
+    const run = async (): Promise<{ entries: FeedEntry[]; origins?: SimilarOrigin[] }> => {
       if (params.mode === 'game') {
         const live = await fetchLiveGame(params.appid, settings.region, lang, { signal: ctrl.signal });
-        if (!live) return [];
-        return [{ kind: 'store', appid: params.appid, name: live.game.name, headerImage: live.game.headerImage, tags: live.game.tags }];
+        if (!live) {
+          // Null can mean an adult game: nothing of it is shown, only what it is similar to.
+          const known = hitFor(params.appid);
+          return { entries: [], origins: known ? [{ appid: known.appid, tags: known.tags, genres: [] }] : undefined };
+        }
+        return { entries: [{ kind: 'store', appid: params.appid, name: live.game.name, headerImage: live.game.headerImage, tags: live.game.tags }] };
       }
       const hits = await searchStore(params.q, settings.region, lang, { signal: ctrl.signal });
+      rememberHits(hits);
       const inCatalog = new Set(data.catalog.games.map((g) => g.appid));
       const room = Math.max(0, QUERY_LIMIT - (local?.length ?? 0));
-      return hits.filter((h) => !inCatalog.has(h.appid)).slice(0, room).map(stubOfHit);
+      return { entries: hits.filter((h) => !inCatalog.has(h.appid)).slice(0, room).map(stubOfHit) };
     };
-    run().catch((): FeedEntry[] => []).then((entries) => { if (!ctrl.signal.aborted) setRemote({ key, entries }); });
-    return () => ctrl.abort();
+    run().catch((): { entries: FeedEntry[]; origins?: SimilarOrigin[] } => ({ entries: [] })).then((r) => finish(r.entries, r.origins));
+    return () => { ctrl.abort(); if (timer) clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, needsStore, settings.region, settings.language]);
 
   const fetched = needsStore && remote?.key === key ? remote.entries : null;
   const ready = !needsStore || fetched !== null;
   const leading = useMemo<FeedEntry[]>(() => [...(local ?? []), ...(fetched ?? [])], [local, fetched]);
-  const origins = useMemo(() => leading.slice(0, MAX_ORIGINS).map(originOf), [leading]);
+  const extraOrigins = needsStore && remote?.key === key ? remote.origins : undefined;
+  const origins = useMemo(() => extraOrigins ?? leading.slice(0, MAX_ORIGINS).map(originOf), [extraOrigins, leading]);
   return { leading, origins, ready };
 }

@@ -25,12 +25,14 @@ export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mou
 
 type Loaded = { appid: number; result: LiveResult | null };
 
-/** A live store game becomes a catalog-shaped game; it only exists in this session. */
+/** A live store game becomes a catalog-shaped game; it only exists in this session. Without a trailer it keeps its cover. */
 function toCatalogGame(live: LiveResult['game']): CatalogGame {
-  return { ...live, groups: [], quality: 'ok' } as CatalogGame;
+  return { ...live, groups: [], quality: 'ok', trailer: live.trailer ?? { thumbnail: live.headerImage } };
 }
 
-function StoreGameItemImpl({ stub, near, onResolved, prices, height, active, tracker, platform, ...rest }: StoreGameItemProps) {
+const openSteam = (appid: number) => { void Linking.openURL(`https://store.steampowered.com/app/${appid}`); };
+
+function StoreGameItemImpl({ stub, near, onResolved, onInfo: _onInfo, onNotInterested, prices, height, active, tracker, platform, ...rest }: StoreGameItemProps) {
   const copy = useCopy();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
@@ -74,7 +76,7 @@ function StoreGameItemImpl({ stub, near, onResolved, prices, height, active, tra
   }, [cart, result, prices.currency]);
 
   if (playable && game) {
-    return <TrailerItem {...rest} game={game} prices={merged} height={height} mounted={near || active} active={active} onAddToCart={addToCart} tracker={tracker} platform={platform as Platform} />;
+    return <TrailerItem {...rest} game={game} onInfo={openSteam} onNotInterested={onNotInterested} prices={merged} height={height} mounted={near || active} active={active} onAddToCart={addToCart} tracker={tracker} platform={platform as Platform} />;
   }
 
   const price: PriceEntry | undefined = result?.price ?? undefined;
@@ -91,7 +93,7 @@ function StoreGameItemImpl({ stub, near, onResolved, prices, height, active, tra
         {status !== null && <Text style={styles.status}>{status}</Text>}
         <Pressable
           style={styles.steam}
-          onPress={() => { void Linking.openURL(`https://store.steampowered.com/app/${stub.appid}`); }}
+          onPress={() => openSteam(stub.appid)}
           accessibilityRole="button"
           accessibilityLabel={copy.viewOnSteam}
         >
@@ -99,9 +101,15 @@ function StoreGameItemImpl({ stub, near, onResolved, prices, height, active, tra
           <Text style={styles.steamText}>{copy.viewOnSteam}</Text>
         </Pressable>
       </View>
-      {game && eligible && (
+      {game && (
         <View style={[styles.actions, { bottom: insets.bottom + 32 }]}>
-          <SaveButton game={game} />
+          {onNotInterested && (
+            <Pressable style={styles.action} onPress={() => onNotInterested(game)} accessibilityRole="button" accessibilityLabel={copy.notInterested} hitSlop={8}>
+              <Ionicons name="close-circle-outline" size={30} color="#fff" />
+            </Pressable>
+          )}
+          {eligible && <SaveButton game={game} />}
+          {eligible && (
           <Pressable
             style={styles.action}
             onPress={() => { if (!inCart) addToCart(game); }}
@@ -110,7 +118,7 @@ function StoreGameItemImpl({ stub, near, onResolved, prices, height, active, tra
             hitSlop={8}
           >
             <Ionicons name={inCart ? 'cart' : 'cart-outline'} size={26} color={inCart ? '#a4d007' : '#fff'} />
-          </Pressable>
+          </Pressable>)}
         </View>
       )}
     </View>

@@ -5,6 +5,7 @@ import { fetchLiveGame, searchStore, type LiveResult, type StoreHit } from '../s
 import { catalog, seeded } from './fixtures';
 import { game, memoryStore } from './helpers';
 import { renderApp } from './routerHarness';
+import { clearHits, rememberHits } from '../src/search/hitCache';
 
 jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchLiveGame: jest.fn(), searchStore: jest.fn() }));
 const fetchLive = fetchLiveGame as jest.MockedFunction<typeof fetchLiveGame>;
@@ -15,6 +16,7 @@ beforeEach(() => {
   random = jest.spyOn(Math, 'random').mockImplementation(seeded(7));
   fetchLive.mockReset();
   searchLive.mockReset().mockResolvedValue([]);
+  clearHits();
 });
 afterEach(() => random.mockRestore());
 
@@ -73,6 +75,19 @@ test('unavailable tapped game still opens its page and similar games follow', as
   expect(shown.slice(1).every((n) => /^Game 50\d\d$/.test(n))).toBe(true);
 });
 
+test('a tapped store game that cannot load (failure or adult) shows none of its data and similar catalog games follow', async () => {
+  rememberHits([hit(9001, 'Store Secret')]);
+  fetchLive.mockResolvedValue(null);
+  const { list } = await openFeed('/search-feed?mode=game&appid=9001');
+  await act(async () => {});
+  const shown = names(within(list));
+  expect(shown.length).toBeGreaterThan(1);
+  expect(shown.every((n) => /^Game 50\d\d$/.test(n))).toBe(true);
+  expect(screen.queryByText('Store Secret', all)).toBeNull();
+  expect(screen.queryByText(copy.notAvailable, all)).toBeNull();
+  expect(screen.getByText(copy.similarGames)).toBeTruthy();
+});
+
 test('a tapped game the store cannot describe leaves the empty message', async () => {
   fetchLive.mockResolvedValue(null);
   await renderApp('/search-feed?mode=game&appid=9001');
@@ -120,4 +135,22 @@ test('for you keeps its position after visiting the search feed', async () => {
   await act(async () => { router.back(); });
   expect(screen).toHavePathname('/');
   expect(names(within(await screen.findByTestId('feed-list')))).toEqual(before);
+});
+
+test('mode query does not wait for a slow store and does not reshuffle once started', async () => {
+  jest.useFakeTimers();
+  try {
+    let answer: (h: StoreHit[]) => void = () => {};
+    searchLive.mockReturnValue(new Promise<StoreHit[]>((r) => { answer = r; }));
+    fetchLive.mockImplementation(async (appid) => liveGame(appid, 'Store Late', price));
+    await renderApp('/search-feed?mode=query&q=Game%205003');
+    const list = await screen.findByTestId('feed-list', { timeout: 100 }).catch(() => null);
+    expect(list).toBeNull();
+    await act(async () => { jest.advanceTimersByTime(2600); });
+    const started = await screen.findByTestId('feed-list');
+    await fireEvent(started, 'layout', layout);
+    expect(names(within(started))[0]).toBe('Game 5003');
+    await act(async () => { answer([hit(9001, 'Store Late')]); });
+    expect(names(within(started))).not.toContain('Store Late');
+  } finally { jest.useRealTimers(); }
 });

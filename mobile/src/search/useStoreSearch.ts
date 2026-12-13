@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RegionCode } from '@shared/regions';
 import type { Language } from '../i18n/strings';
+import { rememberHits } from './hitCache';
 import { searchStore, type StoreHit, type StoreLang, type StoreOpts } from '../steam/storeApi';
 
 /** Pause after the last keystroke before the store is asked. */
@@ -35,7 +36,7 @@ export function useStoreSearch(
     const timer = setTimeout(() => {
       search(term, region, storeLang(language), { signal: ctrl.signal })
         .catch((): StoreHit[] => [])
-        .then((hits) => { if (!ctrl.signal.aborted) setState({ term, hits }); });
+        .then((hits) => { if (ctrl.signal.aborted) return; rememberHits(hits); setState({ term, hits }); });
     }, STORE_SEARCH_DELAY_MS);
     return () => { clearTimeout(timer); ctrl.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

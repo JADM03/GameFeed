@@ -86,3 +86,24 @@ test('a store game can be saved and added to the cart', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Add to cart' }));
   expect(screen.getByRole('button', { name: 'In cart' })).toBeTruthy();
 });
+
+test('the info button of a store game with a trailer opens its Steam page', async () => {
+  fetchLive.mockResolvedValue(live({ trailer: { hls: 'h', mp4: 'm', thumbnail: 't' } }));
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  const props = makeProps();
+  await render(<StoreGameItem {...props} />);
+  await screen.findByText('$9.99');
+  await fireEvent.press(screen.getByRole('button', { name: 'Game details' }));
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/777');
+  expect(props.onInfo).not.toHaveBeenCalled();
+  open.mockRestore();
+});
+
+test('the no-trailer page offers Not interested for the resolved game', async () => {
+  fetchLive.mockResolvedValue(live({ trailer: null }));
+  const onNotInterested = jest.fn();
+  await render(<StoreGameItem {...makeProps()} onNotInterested={onNotInterested} />);
+  await screen.findByText('$9.99');
+  await fireEvent.press(screen.getByRole('button', { name: 'Not interested' }));
+  expect(onNotInterested).toHaveBeenCalledWith(expect.objectContaining({ appid: 777, name: 'Store Game' }));
+});

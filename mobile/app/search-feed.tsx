@@ -30,7 +30,7 @@ function SearchFeedBody({ params, data, header }: { params: SearchFeedParams; da
   const { profile } = useProfile();
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const { leading, origins, ready } = useSearchFeed(params, data, profile, platform);
-  const title = params.mode === 'query' ? params.q : leading.find((e) => e.appid === params.appid)?.name ?? '';
+  const title = params.mode === 'query' ? params.q : leading.find((e) => e.appid === params.appid)?.name ?? (origins.length > 0 ? copy.similarGames : '');
 
   if (!ready) return <View style={styles.center}><ActivityIndicator color="#fff" size="large" />{header(title)}</View>;
   return (
