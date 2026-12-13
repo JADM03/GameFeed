@@ -1,6 +1,6 @@
 # Paquete 2 — Catálogo de 5.000 juegos y búsqueda en vivo
 
-**Estado:** PROPUESTO (2026-12-13)
+**Estado:** PROPUESTO (2026-12-13), pendiente de la aprobación del autor
 **Rama:** `app-catalog`, que sale de `app-playback`.
 
 ## 1. Intención
@@ -66,7 +66,13 @@ El autor eligió a, a y a.
 ### 7.1 Ingesta: 5.000 juegos
 
 - `maxCatalog` sube a **5.000**. Al pool se añade el grupo `popular` (más vendidos y mejor valorados con muchas reseñas). Los tamaños de cada grupo los decide el constructor para llegar a 5.000 tras los filtros. Hoy son nuevos 700, ofertas 600 y próximos 300.
-- `GameGroup` gana `'popular'`. La app ya trata los grupos que no conoce sin romperse, pero el constructor debe comprobarlo, sobre todo en los chips y filtros.
+- `GameGroup` gana `'popular'`.
+
+### 7.1b App: categoría «Populares» y peso en «Para ti» (decisión del autor)
+
+- Nueva categoría **«Populares»** (en inglés «Popular») en el menú de búsqueda, junto a Nuevos, Ofertas y Próximos. Es un filtro nuevo con su regla (juegos del grupo `popular`), su ruta de feed de categoría, sus textos en inglés y español y su mensaje de lista vacía.
+- En **«Para ti»** los juegos que *solo* están en el grupo `popular` entran con **algo menos de peso** que los nuevos, las ofertas y los próximos. Un clásico debe aparecer de vez en cuando, más si encaja con los gustos del usuario, pero sin desplazar las novedades. El constructor decide la fórmula (un factor sobre la puntuación o una cuota por lote), con un test que compruebe que en un lote típico predominan los no populares cuando el perfil es neutro.
+- En Descubrir, la búsqueda y la categoría «Populares» entran con peso normal.
 - **Llenado gradual.** Con 1,6 s por ficha, los 3.500 juegos nuevos no caben en una pasada: el límite de 75 min para fichas ya hace que los que faltan esperen a la siguiente. El catálogo crecerá en dos o tres pasadas (unas 12–18 h). Es aceptable y no requiere cambios, salvo comprobar que el mínimo de seguridad (`minCatalog`) no salte durante el llenado.
 - **Presupuesto de tiempo.** Los precios de 5.000 juegos en 13 regiones, en lotes de 50, son unas 1.300 llamadas (~35 min). Junto con fichas, etiquetas y fechas de fin de oferta, la pasada no debe pasar de ~100 min. Las palancas, a elección del constructor y medidas en una pasada real:
   - lotes de precios más grandes, si Steam los admite;
@@ -142,6 +148,7 @@ El autor eligió a, a y a.
 - Lo visto en el feed de búsqueda influye en «Para ti».
 - Al buscar valen las dos formas: tocar un resultado (A) y pulsar «Buscar» (B).
 - Los juegos añadidos son los más vendidos y los mejor valorados con muchas reseñas.
+- Habrá categoría «Populares», y en «Para ti» los populares tendrán algo menos de peso (7.1b).
 - Enfoques 1a, 2a y 3a (sección 6).
 
 ## 10. A criterio del constructor
