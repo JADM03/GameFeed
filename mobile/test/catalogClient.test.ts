@@ -1,5 +1,5 @@
 import { CatalogFormatError, fetchFresh, loadCached } from '../src/data/catalogClient';
-import { catalog, fakeFetch, memoryStore, pricesEs, pricesUs } from './helpers';
+import { catalog, fakeFetch, game, memoryStore, pricesEs, pricesUs } from './helpers';
 
 test('fetchFresh returns and caches catalog and region prices', async () => {
   const store = memoryStore();
@@ -63,4 +63,13 @@ test('the timeout is injectable and cleared once the response arrives', async ()
   } finally {
     jest.useRealTimers();
   }
+});
+test('games of a catalog published without tags get an empty tag list, fresh and cached', async () => {
+  const tagless = { ...catalog, games: [1, 2].map((appid) => { const { tags: _tags, ...rest } = game({ appid }); return rest; }) };
+  const store = memoryStore();
+  const fresh = await fetchFresh(fakeFetch({ '/catalog.json': tagless, '/prices/es.json': pricesEs }), store, 'es');
+  expect(fresh.catalog.games.length).toBeGreaterThan(0);
+  expect(fresh.catalog.games.every((g) => Array.isArray(g.tags))).toBe(true);
+  const cached = await loadCached(store, 'es');
+  expect(cached!.catalog.games.every((g) => Array.isArray(g.tags))).toBe(true);
 });

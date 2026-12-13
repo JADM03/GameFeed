@@ -26,6 +26,12 @@ function isPrices(v: unknown): v is RegionPrices {
     && !!p.prices && typeof p.prices === 'object' && !Array.isArray(p.prices);
 }
 
+/** Catalogs published before tags existed have none: every game gets an empty list so nothing downstream breaks. */
+function withTags(catalog: Catalog): Catalog {
+  if (catalog.games.every((g) => Array.isArray(g.tags))) return catalog;
+  return { ...catalog, games: catalog.games.map((g) => (Array.isArray(g.tags) ? g : { ...g, tags: [] })) };
+}
+
 async function readJson(store: KeyValueStore, key: string): Promise<unknown> {
   const raw = await store.getItem(key);
   if (raw === null) return undefined;
@@ -45,7 +51,7 @@ export async function loadCached(store: KeyValueStore, region: RegionCode): Prom
     const prices = await readJson(store, pricesKey(r));
     if (prices === undefined) continue;
     if (!isPrices(prices)) { await discard(store, regions); return null; }
-    return { catalog, prices, region: r, fromCache: true };
+    return { catalog: withTags(catalog), prices, region: r, fromCache: true };
   }
   return null;
 }
@@ -99,5 +105,5 @@ export async function fetchFresh(
     // Caching is best-effort; never leave a mismatched catalog/prices pair behind.
     await Promise.all([CATALOG_KEY, pricesKey(actual)].map((k) => store.removeItem(k).catch(() => {})));
   }
-  return { catalog, prices, region: actual, fromCache: false };
+  return { catalog: withTags(catalog), prices, region: actual, fromCache: false };
 }

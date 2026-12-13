@@ -59,3 +59,9 @@ test('shuffles only near-equal scores', () => {
   expect(orders.size).toBeGreaterThan(1);
   expect(run({ games: [...peers, top], rng: seeded(5) })).toEqual(run({ games: [...peers, top], rng: seeded(5) }));
 });
+
+test('games and origins without tags (an older catalog) do not break the ranking', () => {
+  const old = { ...game({ appid: 2, genres: ['RPG'] }), tags: undefined } as unknown as ReturnType<typeof game>;
+  const r = run({ origins: [{ appid: 1, tags: undefined, genres: ['RPG'] } as unknown as SimilarOrigin], games: [old] });
+  expect(r.map((g) => g.appid)).toEqual([2]);
+});
