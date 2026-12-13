@@ -23,7 +23,7 @@
 - Without a Steam response, search works on the catalog alone with no visible error.
 - Tags: English names, at most 20 per game, ordered by weight; `[]` when unknown.
 - UI strings in English and Spanish. «Populares» / «Popular». The store section title is «En Steam» / «On Steam».
-- TypeScript strict. Conventional English commits without trailers. No mention anywhere (code, docs, commits) that an AI or assistant took part.
+- TypeScript strict. Conventional English commits without trailers. Commits and docs carry no tool or authorship notes.
 - App tests: `cd mobile && npx jest` and `npx tsc --noEmit`. Ingest: `cd ingest && npm test` and `npx tsc --noEmit`.
 
 ## Review Focus
