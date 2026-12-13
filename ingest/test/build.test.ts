@@ -409,17 +409,20 @@ describe('runIngest', () => {
       initial: discountPercent ? final * 2 : final, final, discountPercent, formatted: `$${final}`,
     });
 
-    // 1 and 5 are in the sale group; 6, 7, 8 are plain popular games.
+    // 1 and 5 are in the sale group; 9 is only in the new group;
+    // 6, 7, 8 are plain popular games.
     function table(): Table {
       const t = baseTable();
+      t[searchUrl('new', 0, 100)] = html([1, 2, 3, 9]);
       addPopular(t, [6, 7, 8], []);
-      for (const id of [6, 7, 8]) t[detailsUrl(id)] = { [id]: { success: true, data: game(id) } };
+      for (const id of [6, 7, 8, 9]) t[detailsUrl(id)] = { [id]: { success: true, data: game(id) } };
       return t;
     }
 
-    function priceHttp(t: Table) {
+    function priceHttp(t: Table, failCc?: string) {
       const requested: Record<string, number[]> = {};
-      const inner = fakeHttp(t).http;
+      const fake = fakeHttp(t);
+      const inner = fake.http;
       const http: HttpClient = {
         ...inner,
         async getJson<T>(url: string): Promise<T> {
@@ -427,17 +430,19 @@ describe('runIngest', () => {
           if (!m) return inner.getJson<T>(url);
           const ids = m[1]!.split(',').map(Number);
           (requested[m[2]!] ??= []).push(...ids);
-          return Object.fromEntries(ids.map((id) => [String(id), priceOf(id * 100)])) as T;
+          if (m[2] === failCc) throw new HttpError(503, 'x');
+          // game 7 would be cheaper if it were requested
+          return Object.fromEntries(ids.map((id) => [String(id), priceOf(id === 7 ? 500 : id * 100)])) as T;
         },
       };
-      return { http, requested };
+      return { http, requested, urls: fake.urls };
     }
 
     function stateWithPrevious(): IngestState {
       const state = emptyState();
       for (const cc of ['us', 'gb']) {
         state.previousPrices[cc] = prev(cc, {
-          '1': entry(900), '5': entry(450), '6': entry(300, 50), '7': entry(700),
+          '1': entry(900), '5': entry(450), '6': entry(300, 50), '7': entry(700), '9': entry(900),
         });
       }
       return state;
@@ -449,7 +454,7 @@ describe('runIngest', () => {
       const { http, requested } = priceHttp(table());
       const res = await runIngest(http, stateWithPrevious(), cfg, DAY);
       for (const cc of ['us', 'gb']) {
-        expect(sorted(requested[cc])).toEqual([1, 5, 6, 8]);
+        expect(sorted(requested[cc])).toEqual([1, 5, 6, 8, 9]);
         expect(res.prices[cc]!.prices['7']).toEqual(entry(700));
         expect(res.prices[cc]!.prices['8']!.final).toBe(800);
         expect(res.prices[cc]!.prices['6']!.final).toBe(600);
@@ -461,14 +466,14 @@ describe('runIngest', () => {
       state.previousPrices = { us: state.previousPrices.us! };
       const { http, requested } = priceHttp(table());
       await runIngest(http, state, cfg, DAY);
-      expect(sorted(requested.gb)).toEqual([1, 5, 6, 7, 8]);
-      expect(sorted(requested.us)).toEqual([1, 5, 6, 8]);
+      expect(sorted(requested.gb)).toEqual([1, 5, 6, 7, 8, 9]);
+      expect(sorted(requested.us)).toEqual([1, 5, 6, 8, 9]);
     });
 
     it('the first run of the day refreshes every paid game', async () => {
       const { http, requested } = priceHttp(table());
       await runIngest(http, stateWithPrevious(), cfg, new Date('2026-12-01T05:17:00Z'));
-      expect(sorted(requested.us)).toEqual([1, 5, 6, 7, 8]);
+      expect(sorted(requested.us)).toEqual([1, 5, 6, 7, 8, 9]);
       const later = priceHttp(table());
       await runIngest(later.http, stateWithPrevious(), cfg, new Date('2026-12-01T06:17:00Z'));
       expect(later.requested.us).not.toContain(7);
@@ -478,12 +483,52 @@ describe('runIngest', () => {
       const state = stateWithPrevious();
       const before = { lastFinal: 700, lowestFinal: 650, lowestAt: '2026-10-01T00:00:00Z', updatedAt: '2026-12-01T06:00:00Z' };
       state.history.us = { '7': before };
-      const { http } = priceHttp(table());
+      const { http, requested } = priceHttp(table());
       const res = await runIngest(http, state, cfg, DAY);
+      expect(requested.us).not.toContain(7);
       const after = res.state.history.us!['7']!;
       expect(after.lastFinal).toBe(700);
       expect(after.lowestFinal).toBe(650);
       expect(after.lowestAt).toBe(before.lowestAt);
+    });
+
+    it('refreshes a game whose previous final is below its initial even at 0 percent', async () => {
+      const state = stateWithPrevious();
+      state.previousPrices.us!.prices['7'] = { initial: 800, final: 700, discountPercent: 0, formatted: '$700' };
+      const { http, requested } = priceHttp(table());
+      const res = await runIngest(http, state, cfg, DAY);
+      expect(requested.us).toContain(7);
+      expect(res.prices.us!.prices['7']!.final).toBe(500);
+    });
+
+    it('a daytime run with nothing to refresh makes no price requests and keeps the currency', async () => {
+      const t = table();
+      t[searchUrl('new', 0, 100)] = html([]);
+      t[searchUrl('sale', 0, 100)] = html([]);
+      addPopular(t, [7], []);
+      const state = emptyState();
+      for (const cc of ['us', 'gb']) {
+        state.previousPrices[cc] = { ...prev(cc, { '7': entry(700) }), currency: cc === 'gb' ? 'GBP' : 'USD' };
+      }
+      const { http, requested, urls } = priceHttp(t);
+      const res = await runIngest(http, state, cfg, DAY);
+      expect(requested).toEqual({});
+      expect(urls.some((u) => u.includes('featuredcategories'))).toBe(false);
+      expect(res.prices.gb!.currency).toBe('GBP');
+      expect(res.prices.gb!.prices).toEqual({ '7': entry(700) });
+      expect(res.prices.us!.prices).toEqual({ '7': entry(700) });
+    });
+
+    it('a daytime run keeps the previous file and history of a region whose fetch fails', async () => {
+      const state = stateWithPrevious();
+      state.history.gb = { '7': { lastFinal: 700, lowestFinal: 650, lowestAt: '2026-10-01T00:00:00Z', updatedAt: '2026-12-01T06:00:00Z' } };
+      const historyBefore = structuredClone(state.history.gb);
+      const previousGb = state.previousPrices.gb;
+      const { http } = priceHttp(table(), 'gb');
+      const res = await runIngest(http, state, cfg, DAY);
+      expect(res.prices.gb).toEqual(previousGb);
+      expect(res.state.history.gb).toEqual(historyBefore);
+      expect(res.prices.us!.prices['8']).toBeDefined();
     });
 
     it('logs the duration of each phase', async () => {

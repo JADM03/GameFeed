@@ -252,7 +252,8 @@ export async function runIngest(
       if (fetched.currency !== null) {
         let ends: Record<string, string> = {};
         try {
-          ends = await fetchSaleEndDates(http, cc);
+          // Nothing refreshed: the reused entries keep their end dates.
+          if (ids.length > 0) ends = await fetchSaleEndDates(http, cc);
         } catch (err) {
           console.warn(`sale end dates for ${cc} failed: ${errMsg(err)}`);
         }
