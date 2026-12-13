@@ -59,7 +59,7 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
     );
   }
   return renderRouter(
-    { _layout: Layout, index: Index, search: SearchScreen, 'category/[key]': CategoryScreen, 'game/[appid]': GameDetails, 'saved/[folder]/index': FolderGrid, 'saved/[folder]/[appid]': FolderViewer },
+    { _layout: Layout, index: Index, search: SearchScreen, 'category/[key]': CategoryScreen, 'search-feed': () => null, 'game/[appid]': GameDetails, 'saved/[folder]/index': FolderGrid, 'saved/[folder]/[appid]': FolderViewer },
     { initialUrl },
   );
 }

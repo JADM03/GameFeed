@@ -9,7 +9,9 @@ import { useCatalog } from '../src/data/CatalogDataProvider';
 import type { Platform } from '../src/feed/eligibility';
 import { buildCategories, filterKey, type FeedFilter } from '../src/feed/filters';
 import { search } from '../src/feed/search';
-import { useCopy } from '../src/settings/SettingsProvider';
+import { formatMoney } from '../src/format';
+import { useStoreSearch } from '../src/search/useStoreSearch';
+import { useCopy, useSettings } from '../src/settings/SettingsProvider';
 
 /** Route for a category; the genre name is escaped because it can hold spaces and symbols. */
 function categoryHref(f: FeedFilter): string {
@@ -20,6 +22,7 @@ export default function SearchScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
+  const { settings } = useSettings();
   const catalog = useCatalog();
   const [query, setQuery] = useState('');
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -32,8 +35,16 @@ export default function SearchScreen() {
     return search(query, { games: data.catalog.games, prices: data.prices, platform, categories: buildCategories(data.catalog.games), label });
   }, [data, query, copy]);
 
+  const catalogIds = useMemo(() => new Set(data?.catalog.games.map((g) => g.appid) ?? []), [data]);
+  const store = useStoreSearch(query, catalogIds, settings.region, settings.language);
+  const openGame = (appid: number) => router.push(`/search-feed?mode=game&appid=${appid}`);
+  const submit = () => {
+    const q = query.trim();
+    if (q !== '') router.push(`/search-feed?mode=query&q=${encodeURIComponent(q)}`);
+  };
+
   const blank = query.trim() === '';
-  const empty = !blank && result.categories.length === 0 && result.games.length === 0;
+  const empty = !blank && result.categories.length === 0 && result.games.length === 0 && store.hits.length === 0 && !store.loading;
 
   let body;
   if (catalog.status === 'loading') body = <ActivityIndicator color="#fff" size="large" style={styles.spinner} />;
@@ -52,11 +63,21 @@ export default function SearchScreen() {
           );
         })}
         {data && result.games.map((g) => (
-          <Pressable key={g.appid} style={styles.game} onPress={() => router.push(`/game/${g.appid}`)} accessibilityRole="button" accessibilityLabel={g.name}>
+          <Pressable key={g.appid} style={styles.game} onPress={() => openGame(g.appid)} accessibilityRole="button" accessibilityLabel={g.name}>
             <Image source={{ uri: g.trailer.thumbnail || g.headerImage }} style={styles.thumb} contentFit="cover" />
             <View style={styles.gameInfo}>
               <Text style={styles.gameName} numberOfLines={2}>{g.name}</Text>
               <PriceLine game={g} price={data.prices.prices[String(g.appid)]} currency={data.prices.currency} />
+            </View>
+          </Pressable>
+        ))}
+        {store.hits.length > 0 && <Text style={styles.section}>{copy.onSteam}</Text>}
+        {store.hits.map((h) => (
+          <Pressable key={h.appid} style={styles.game} onPress={() => openGame(h.appid)} accessibilityRole="button" accessibilityLabel={h.name}>
+            <Image source={{ uri: h.image }} style={styles.thumb} contentFit="cover" />
+            <View style={styles.gameInfo}>
+              <Text style={styles.gameName} numberOfLines={2}>{h.name}</Text>
+              {h.price && <Text style={styles.hitPrice}>{h.price.formatted || formatMoney(h.price.final, h.currency ?? 'USD')}</Text>}
             </View>
           </Pressable>
         ))}
@@ -79,6 +100,7 @@ export default function SearchScreen() {
           autoFocus
           autoCorrect={false}
           returnKeyType="search"
+          onSubmitEditing={submit}
           selectionColor="#a4d007"
         />
       </View>
@@ -102,5 +124,6 @@ const styles = StyleSheet.create({
   game: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)' },
   thumb: { width: 96, height: 54, borderRadius: 6, backgroundColor: '#222' },
   gameInfo: { flex: 1, gap: 4 },
+  hitPrice: { color: '#fff', fontSize: 14, fontWeight: '700' },
   gameName: { color: '#fff', fontSize: 15, fontWeight: '600' },
 });
