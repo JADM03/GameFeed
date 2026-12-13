@@ -103,12 +103,16 @@ async function applyTags(
       if (Object.keys(names).length === 0) throw new Error('empty tag list');
       for (let i = 0; i < stale.length; i += TAG_BATCH) {
         const chunk = stale.slice(i, i + TAG_BATCH).map((g) => g.appid);
-        const items = await fetchItemTags(http, chunk, key);
-        for (const appid of chunk) {
-          const item = items[appid];
-          if (!item) continue; // not confirmed: keep any stale entry
-          const tags = item.tagids.flatMap((id) => (names[id] ? [names[id]] : []));
-          cache[String(appid)] = { fetchedAt: now.toISOString(), tags };
+        try {
+          const items = await fetchItemTags(http, chunk, key);
+          for (const appid of chunk) {
+            const item = items[appid];
+            if (!item) continue; // not confirmed: keep any stale entry
+            const tags = item.tagids.flatMap((id) => (names[id] ? [names[id]] : []));
+            cache[String(appid)] = { fetchedAt: now.toISOString(), tags };
+          }
+        } catch (err) {
+          console.warn(`tags batch of ${chunk.length} failed; keeping cached tags: ${errMsg(err)}`);
         }
       }
     } catch (err) {

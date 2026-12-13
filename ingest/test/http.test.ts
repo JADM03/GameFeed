@@ -104,3 +104,18 @@ describe('http client', () => {
     expect(calls()).toBe(2);
   });
 });
+
+describe('key redaction', () => {
+  const opts = { minIntervalMs: 0, maxRetries: 0, baseBackoffMs: 0, sleep: async () => {} };
+  it('hides the key in HttpError for 503 and invalid JSON', async () => {
+    const url = 'https://x/y?a=1&key=sekret&b=2';
+    for (const body of [new Response('no', { status: 503 }), new Response('<html>', { status: 200 })]) {
+      const http = createHttpClient({ ...opts, fetchImpl: (async () => body) as typeof fetch });
+      const err = (await http.getJson(url).catch((e) => e)) as HttpError;
+      expect(err).toBeInstanceOf(HttpError);
+      expect(err.message).not.toContain('sekret');
+      expect(err.url).not.toContain('sekret');
+      expect(err.url).toBe('https://x/y?a=1&key=***&b=2');
+    }
+  });
+});

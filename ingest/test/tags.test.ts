@@ -62,4 +62,13 @@ describe('tags', () => {
     expect(itemsUrl([1])).not.toContain('key=');
     expect(itemsUrl([1], 'abc')).toMatch(/&key=abc$/);
   });
+
+  it('leaves items without tag fields unconfirmed', async () => {
+    const { http } = fake(() => ({
+      response: { store_items: [{ appid: 1 }, { appid: 2, tagids: [] }] },
+    }));
+    const out = await fetchItemTags(http, [1, 2]);
+    expect(out[1]).toBeUndefined();
+    expect(out[2].tagids).toEqual([]);
+  });
 });

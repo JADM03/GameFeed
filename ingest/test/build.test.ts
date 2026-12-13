@@ -356,4 +356,46 @@ describe('runIngest', () => {
     expect(res.catalog.games.find((g) => g.appid === 5)!.tags).toEqual([]);
     expect(res.state.tagsCache['1']!.fetchedAt).toBe('2026-11-01T00:00:00Z');
   });
+
+  it('a failed tags batch is skipped and later batches still get tags', async () => {
+    const t: Table = {};
+    const ids = Array.from({ length: 60 }, (_, k) => k + 1);
+    t[searchUrl('new', 0, 100)] = html(ids);
+    t[searchUrl('new', 100, 100)] = html([]);
+    for (const g of ['sale', 'upcoming'] as const) {
+      t[searchUrl(g, 0, 100)] = html([]);
+      t[searchUrl(g, 100, 100)] = html([]);
+    }
+    addPopular(t, [], []);
+    for (const id of ids) t[detailsUrl(id)] = { [id]: { success: true, data: game(id) } };
+    for (const cc of ['us', 'gb']) {
+      t[pricesUrl(ids, cc)] = Object.fromEntries(ids.map((id) => [String(id), priceOf(1)]));
+      t[`https://store.steampowered.com/api/featuredcategories?cc=${cc}&l=english`] = {};
+    }
+    t[tagListUrl('english')] = tagList;
+    t[itemsUrl(ids.slice(0, 50))] = new HttpError(503, 'x');
+    t[itemsUrl(ids.slice(50))] = { response: { store_items: ids.slice(50).map((id) => item(id, [2])) } };
+    const state = emptyState();
+    state.tagsCache['1'] = { fetchedAt: '2026-11-01T00:00:00Z', tags: ['Stale'] };
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, state, { ...cfg, maxCatalog: 100, pool: { new: 100, sale: 0, upcoming: 0, popular: 0 } }, NOW);
+    const tagsOf = (id: number) => res.catalog.games.find((g) => g.appid === id)!.tags;
+    expect(tagsOf(1)).toEqual(['Stale']);
+    expect(tagsOf(2)).toEqual([]);
+    expect(tagsOf(55)).toEqual(['RPG']);
+  });
+
+  it('never logs the api key', async () => {
+    vi.stubEnv('STEAM_API_KEY', 'sekret');
+    for (const failure of [new HttpError(503, `${tagListUrl('english', 'sekret')}`), new Error('x')]) {
+      const t = baseTable();
+      t[tagListUrl('english', 'sekret')] = failure;
+      const { http } = fakeHttp(t);
+      await runIngest(http, emptyState(), cfg, NOW);
+    }
+    const logged = JSON.stringify((console.warn as ReturnType<typeof vi.fn>).mock.calls);
+    expect(logged).toContain('tags phase failed');
+    expect(logged).not.toContain('sekret');
+    vi.unstubAllEnvs();
+  });
 });

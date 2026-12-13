@@ -12,9 +12,16 @@ export interface HttpOptions {
   now?: () => number;
 }
 
+// Keeps API keys out of error messages, logs and stored urls.
+export function redactUrl(url: string): string {
+  return url.replace(/([?&]key=)[^&]*/g, '$1***');
+}
+
 export class HttpError extends Error {
-  constructor(public status: number, public url: string) {
-    super(`HTTP ${status} for ${url}`);
+  public url: string;
+  constructor(public status: number, url: string) {
+    super(`HTTP ${status} for ${redactUrl(url)}`);
+    this.url = redactUrl(url);
     this.name = 'HttpError';
   }
 }
@@ -78,7 +85,7 @@ export function createHttpClient(opts: HttpOptions): HttpClient {
         } catch {
           if (attempt >= opts.maxRetries) {
             const err = new HttpError(200, url);
-            err.message = `Invalid JSON from ${url}`;
+            err.message = `Invalid JSON from ${redactUrl(url)}`;
             throw err;
           }
           await sleep(opts.baseBackoffMs * 2 ** attempt);

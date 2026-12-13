@@ -78,6 +78,8 @@ export async function fetchItemTags(
     const res = await http.getJson<GetItemsResponse>(itemsUrl(chunk, key));
     for (const item of res?.response?.store_items ?? []) {
       if (typeof item?.appid !== 'number') continue;
+      // neither field present: Steam gave no tag data, so leave it unconfirmed
+      if (item.tags === undefined && item.tagids === undefined) continue;
       out[item.appid] = {
         tagids: orderedTagIds(item).slice(0, TAGS_PER_GAME),
         descriptors: Array.isArray(item.content_descriptorids) ? item.content_descriptorids : [],
