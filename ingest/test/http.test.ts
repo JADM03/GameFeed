@@ -118,4 +118,14 @@ describe('key redaction', () => {
       expect(err.url).toBe('https://x/y?a=1&key=***&b=2');
     }
   });
+  it('hides the key in network errors', async () => {
+    const fetchImpl = (async () => {
+      throw new Error('connect failed for https://x/?key=SECRET');
+    }) as typeof fetch;
+    const http = createHttpClient({ ...opts, maxRetries: 1, fetchImpl });
+    const err = (await http.getJson('https://x/?key=SECRET').catch((e) => e)) as Error;
+    expect(err.message).toContain('key=***');
+    expect(err.message).not.toContain('SECRET');
+    expect(err.cause).toBeUndefined();
+  });
 });

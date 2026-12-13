@@ -60,7 +60,10 @@ export function createHttpClient(opts: HttpOptions): HttpClient {
       try {
         res = await fetchImpl(url, { headers: { 'User-Agent': USER_AGENT } });
       } catch (err) {
-        if (attempt >= opts.maxRetries) throw err;
+        if (attempt >= opts.maxRetries) {
+          const msg = err instanceof Error ? err.message : String(err);
+          throw new Error(redactUrl(msg));
+        }
       }
       if (res) {
         if (res.ok) return res;
