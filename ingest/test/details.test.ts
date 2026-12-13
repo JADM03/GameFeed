@@ -1,3 +1,4 @@
+import { normalizeSteamApp } from '../../shared/steam.js';
 import { describe, it, expect } from 'vitest';
 import type { HttpClient } from '../src/http.js';
 import {
@@ -40,11 +41,18 @@ function fakeHttp(body: unknown) {
 }
 
 describe('details', () => {
+  it('normalizeGame and normalizeSteamApp agree on every field but trailer', () => {
+    const { trailer: a, ...fromGame } = normalizeGame(base)!;
+    const { trailer: b, ...fromApp } = normalizeSteamApp(base)!;
+    expect(fromGame).toEqual(fromApp);
+    expect(a).toEqual(b);
+  });
   it('normaliza un juego con tráiler mp4', () => {
     expect(normalizeGame(base)).toMatchObject({
       appid: 10,
       name: 'Foo',
       genres: ['Action', 'Indie'],
+      tags: [],
       trailer: { mp4: 'https://x/max.mp4', thumbnail: 'https://x/t.jpg' },
       reviewCount: 42,
       releaseDate: '2026-11-20',

@@ -5,7 +5,7 @@ import type {
   PriceEntry,
   RegionPrices,
 } from '../../shared/catalog.js';
-import type { IngestConfig } from './config.js';
+import type { DiscoveryGroup, IngestConfig } from './config.js';
 import type { HttpClient } from './http.js';
 import { discoverAppIds } from './steam/search.js';
 import { fetchAppDetails, normalizeGame, type SteamAppData } from './steam/details.js';
@@ -15,7 +15,7 @@ import { mergeHistory, type PriceHistory } from './history.js';
 
 const DAY_MS = 86_400_000;
 const CACHE_PRUNE_DAYS = 30;
-const GROUPS: GameGroup[] = ['new', 'sale', 'upcoming'];
+const GROUPS: DiscoveryGroup[] = ['new', 'sale', 'upcoming'];
 
 export interface CachedDetails {
   fetchedAt: string;
@@ -50,7 +50,7 @@ function ageDays(iso: string, now: Date): number {
 }
 
 // Merges the per-group id lists, interleaving groups, and records each id's groups.
-function interleave(lists: Record<GameGroup, number[]>, max: number): Map<number, GameGroup[]> {
+function interleave(lists: Record<DiscoveryGroup, number[]>, max: number): Map<number, GameGroup[]> {
   const groupsOf = new Map<number, GameGroup[]>();
   for (const g of GROUPS) {
     for (const id of lists[g]) {
@@ -86,7 +86,7 @@ export async function runIngest(
   const nowIso = now.toISOString();
 
   // 1. discovery
-  const lists = {} as Record<GameGroup, number[]>;
+  const lists = {} as Record<DiscoveryGroup, number[]>;
   for (const g of GROUPS) lists[g] = await discoverAppIds(http, g, cfg.pool[g]);
   const selected = interleave(lists, cfg.maxCatalog);
 

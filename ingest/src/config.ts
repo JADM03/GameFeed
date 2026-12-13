@@ -1,11 +1,14 @@
 import type { GameGroup } from '../../shared/catalog.js';
+
+// Groups with a Steam discovery source; 'popular' is assigned later.
+export type DiscoveryGroup = Exclude<GameGroup, 'popular'>;
 import { SUPPORTED_REGIONS } from '../../shared/regions.js';
 
 export interface IngestConfig {
   regions: string[];
   baseCc: string;
   lang: string;
-  pool: Record<GameGroup, number>;
+  pool: Record<DiscoveryGroup, number>;
   maxCatalog: number;
   minCatalog: number;
   minReviews: number;

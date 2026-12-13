@@ -1,10 +1,9 @@
-import type { GameGroup } from '../../../shared/catalog.js';
 import type { HttpClient } from '../http.js';
-import { CONFIG } from '../config.js';
+import { CONFIG, type DiscoveryGroup } from '../config.js';
 
 const PAGE_SIZE = 100;
 
-const GROUP_PARAM: Record<GameGroup, string> = {
+const GROUP_PARAM: Record<DiscoveryGroup, string> = {
   new: 'sort_by=Released_DESC',
   sale: 'specials=1',
   upcoming: 'filter=comingsoon',
@@ -17,7 +16,7 @@ interface SearchResponse {
   start: number;
 }
 
-export function searchUrl(group: GameGroup, start: number, count: number): string {
+export function searchUrl(group: DiscoveryGroup, start: number, count: number): string {
   return (
     'https://store.steampowered.com/search/results/?infinite=1&category1=998' +
     `&cc=${CONFIG.baseCc}&l=${CONFIG.lang}&start=${start}&count=${count}&${GROUP_PARAM[group]}`
@@ -34,7 +33,7 @@ export function parseSearchAppIds(resultsHtml: string): number[] {
 
 export async function discoverAppIds(
   http: HttpClient,
-  group: GameGroup,
+  group: DiscoveryGroup,
   limit: number,
 ): Promise<number[]> {
   const found = new Set<number>();

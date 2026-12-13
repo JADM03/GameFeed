@@ -1,9 +1,10 @@
-export type GameGroup = 'new' | 'sale' | 'upcoming';
+export type GameGroup = 'new' | 'sale' | 'upcoming' | 'popular';
 export type Quality = 'ok' | 'new-unreviewed';
 export interface Trailer { hls?: string; mp4?: string; thumbnail: string }
 export interface CatalogGame {
   appid: number; name: string; headerImage: string;
   genres: string[]; categories: string[];
+  tags: string[];               // English community tags, max 20, by weight; [] when unknown
   releaseDate: string | null;   // ISO yyyy-mm-dd o null
   releaseDateRaw: string;
   // Upcoming games normally have no price entry: a missing price for a comingSoon

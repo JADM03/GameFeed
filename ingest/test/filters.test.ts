@@ -18,6 +18,7 @@ const g: GameDetails = {
   headerImage: 'h',
   genres: [],
   categories: [],
+  tags: [],
   releaseDate: '2026-11-01',
   releaseDateRaw: '1 Nov, 2026',
   comingSoon: false,

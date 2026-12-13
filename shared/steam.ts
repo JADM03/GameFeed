@@ -1,0 +1,95 @@
+import type { CatalogGame, Trailer } from './catalog.js';
+
+export interface SteamAppData {
+  type: string;
+  name: string;
+  steam_appid: number;
+  is_free: boolean;
+  header_image: string;
+  genres?: { description: string }[];
+  categories?: { description: string }[];
+  release_date: { coming_soon: boolean; date: string };
+  recommendations?: { total: number };
+  content_descriptors?: { ids: number[] | null };
+  required_age?: number | string;
+  movies?: {
+    highlight?: boolean;
+    thumbnail: string;
+    mp4?: Record<string, string>;
+    hls_h264?: string;
+  }[];
+  price_overview?: {
+    currency: string;
+    initial: number;
+    final: number;
+    discount_percent: number;
+    final_formatted: string;
+  };
+}
+
+export const ADULT_DESCRIPTOR_IDS = [3, 4] as const;
+
+export type LiveGame = Omit<CatalogGame, 'groups' | 'quality' | 'trailer'> & { trailer: Trailer | null };
+
+export function isAdult(data: SteamAppData, adultIds: readonly number[]): boolean {
+  const ids = data.content_descriptors?.ids ?? [];
+  return ids.some((id) => adultIds.includes(id));
+}
+
+const MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
+
+export function parseSteamDate(raw: string): string | null {
+  const text = raw.trim();
+  // Plain indexing: array destructuring would need a Babel runtime helper, which
+  // is not resolvable from this directory under Jest.
+  let day: string, mon: string, year: string;
+  let m = /^(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(\d{4})$/.exec(text);
+  if (m) {
+    day = m[1]!; mon = m[2]!; year = m[3]!;
+  } else {
+    m = /^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})$/.exec(text);
+    if (!m) return null;
+    mon = m[1]!; day = m[2]!; year = m[3]!;
+  }
+  const month = MONTHS[mon.slice(0, 3).toLowerCase()];
+  if (!month) return null;
+  const d = Number(day);
+  const y = Number(year);
+  const daysInMonth = new Date(Date.UTC(y, month, 0)).getUTCDate();
+  if (d < 1 || d > daysInMonth) return null;
+  const pad = (n: number, w: number) => String(n).padStart(w, '0');
+  return `${pad(y, 4)}-${pad(month, 2)}-${pad(d, 2)}`;
+}
+
+function pickTrailer(movies: SteamAppData['movies']): Trailer | null {
+  if (!movies || movies.length === 0) return null;
+  const movie = movies.find((mv) => mv.highlight === true) ?? movies[0]!;
+  const mp4 = movie.mp4?.max ?? movie.mp4?.['480'];
+  const hls = movie.hls_h264;
+  if (!mp4 && !hls) return null;
+  const trailer: Trailer = { thumbnail: movie.thumbnail };
+  if (mp4) trailer.mp4 = mp4;
+  if (hls) trailer.hls = hls;
+  return trailer;
+}
+
+export function normalizeSteamApp(data: SteamAppData): LiveGame | null {
+  if (data.type !== 'game') return null;
+  return {
+    appid: data.steam_appid,
+    name: data.name,
+    headerImage: data.header_image,
+    genres: (data.genres ?? []).map((x) => x.description),
+    categories: (data.categories ?? []).map((x) => x.description),
+    tags: [],
+    releaseDate: parseSteamDate(data.release_date.date),
+    releaseDateRaw: data.release_date.date,
+    comingSoon: data.release_date.coming_soon,
+    reviewCount: data.recommendations?.total ?? 0,
+    isFree: data.is_free,
+    trailer: pickTrailer(data.movies),
+  };
+}

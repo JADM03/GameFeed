@@ -1,13 +1,10 @@
 import type { GameGroup, Quality } from '../../shared/catalog.js';
 import type { IngestConfig } from './config.js';
-import type { GameDetails, SteamAppData } from './steam/details.js';
+import type { GameDetails } from './steam/details.js';
 
 const DAY_MS = 86_400_000;
 
-export function isAdult(data: SteamAppData, adultIds: number[]): boolean {
-  const ids = data.content_descriptors?.ids ?? [];
-  return ids.some((id) => adultIds.includes(id));
-}
+export { isAdult } from '../../shared/steam.js';
 
 export function classifyQuality(
   game: GameDetails,
