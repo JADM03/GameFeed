@@ -1,3 +1,4 @@
+import { formatMoney } from '../src/format';
 import { searchStore, fetchLiveGame, isLiveEligible, clearStoreMemo } from '../src/steam/storeApi';
 
 type Json = unknown;
@@ -80,7 +81,7 @@ describe('searchStore', () => {
     const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
     expect(out.map((h) => h.appid)).toEqual([1]);
     expect(out[0]!.tags).toEqual(['Action', 'Adventure']);
-    expect(out[0]!.price).toMatchObject({ final: 999, formatted: '$9.99' });
+    expect(out[0]!.price).toMatchObject({ final: 999, formatted: formatMoney(999, 'USD') });
   });
 
   it('drops hits that neither service confirms', async () => {
@@ -123,7 +124,7 @@ describe('fetchLiveGame', () => {
     });
     const out = await fetchLiveGame(7, 'es', 'spanish', { fetchFn: f.fn });
     expect(out!.game).toMatchObject({ appid: 7, name: 'Game 7', tags: ['Action', 'RPG'], releaseDate: '2020-01-01', trailer: null });
-    expect(out!.price).toEqual({ initial: 1999, final: 999, discountPercent: 50, formatted: '$9.99' });
+    expect(out!.price).toEqual({ initial: 1999, final: 999, discountPercent: 50, formatted: formatMoney(999, 'USD') });
     const url = f.calls.find((u) => u.includes('/api/appdetails'))!;
     expect(url).toContain('cc=ES');
     expect(url).toContain('l=spanish');
@@ -178,5 +179,79 @@ describe('isLiveEligible', () => {
     expect(isLiveEligible({ ...(base as object), comingSoon: true } as never, null)).toBe(true);
     expect(isLiveEligible(base, price)).toBe(true);
     expect(isLiveEligible(base, null)).toBe(false);
+  });
+});
+
+describe('fix round 1', () => {
+  const eurHit = (id: number) => hit(id, { price: { currency: 'EUR', initial: 2000, final: 1500 } });
+  const eurDetail = (id: number, extra: Record<string, unknown> = {}) => detail(id, {
+    price_overview: { currency: 'EUR', initial: 2000, final: 1500, discount_percent: 25, final_formatted: '15,00EUR' },
+    ...extra,
+  });
+
+  it('formats non-USD search prices with the shared formatter (GetItems path)', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([eurHit(1)])),
+      items: () => res(itemsBody([{ appid: 1, tagids: [1] }])),
+    });
+    const [h] = await searchStore('x', 'es', 'english', { fetchFn: f.fn });
+    expect(h!.price!.formatted).toBe(formatMoney(1500, 'EUR'));
+    expect(h!.currency).toBe('EUR');
+  });
+
+  it('formats non-USD prices with the shared formatter (appdetails path)', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([eurHit(1)])),
+      items: () => res({}, false),
+      details: (id) => res({ [id]: { success: true, data: eurDetail(id) } }),
+    });
+    const [h] = await searchStore('x', 'es', 'english', { fetchFn: f.fn });
+    expect(h!.price!.formatted).toBe(formatMoney(1500, 'EUR'));
+    expect(h!.currency).toBe('EUR');
+  });
+
+  it.each([
+    ['fails', () => res({}, false)],
+    ['is empty', () => res([])],
+  ])('still returns hits with no tags when the tag-name endpoint %s', async (_n, tags) => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1)])),
+      items: () => res(itemsBody([{ appid: 1, tagids: [1, 2] }])),
+      tags,
+    });
+    const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => [h.appid, h.tags])).toEqual([[1, []]]);
+  });
+
+  it('returns nothing and skips appdetails when aborted after GetItems fails', async () => {
+    const ctrl = new AbortController();
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1)])),
+      items: () => { ctrl.abort(); return res({}, false); },
+      details: (id) => res({ [id]: { success: true, data: detail(id) } }),
+    });
+    expect(await searchStore('x', 'us', 'english', { fetchFn: f.fn, signal: ctrl.signal })).toEqual([]);
+    expect(f.calls.some((u) => u.includes('/api/appdetails'))).toBe(false);
+  });
+
+  it('drops hits GetItems reports as non-games', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1), hit(2), hit(3)])),
+      items: () => res(itemsBody([
+        { appid: 1, type: 0, tagids: [1] }, { appid: 2, type: 4, tagids: [1] }, { appid: 3, type: 2, tagids: [1] },
+      ])),
+    });
+    const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => h.appid)).toEqual([1]);
+  });
+
+  it('drops non-games on the appdetails fallback path', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1), hit(2)])),
+      items: () => res({}, false),
+      details: (id) => res({ [id]: { success: true, data: detail(id, id === 2 ? { type: 'dlc' } : {}) } }),
+    });
+    const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => h.appid)).toEqual([1]);
   });
 });
