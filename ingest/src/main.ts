@@ -18,7 +18,7 @@ async function main(): Promise<void> {
       ? CONFIG
       : {
           ...CONFIG,
-          pool: { new: args.limit, sale: args.limit, upcoming: args.limit },
+          pool: { new: args.limit, sale: args.limit, upcoming: args.limit, popular: args.limit },
           minCatalog: 1,
           regions: ['us', 'es'],
         };
