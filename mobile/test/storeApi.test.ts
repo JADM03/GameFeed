@@ -1,0 +1,182 @@
+import { searchStore, fetchLiveGame, isLiveEligible, clearStoreMemo } from '../src/steam/storeApi';
+
+type Json = unknown;
+const res = (body: Json, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body }) as unknown as Response;
+
+const searchBody = (items: Json[]) => ({ total: items.length, items });
+const hit = (id: number, extra: Record<string, unknown> = {}) => ({
+  type: 'app', id, name: `Game ${id}`, tiny_image: `https://img/${id}.jpg`,
+  price: { currency: 'USD', initial: 1999, final: 999 }, ...extra,
+});
+const itemsBody = (items: Json[]) => ({ response: { store_items: items } });
+const tagNames = [
+  { tagid: 1, name: 'Action' }, { tagid: 2, name: 'Indie' }, { tagid: 3, name: 'RPG' },
+];
+const detail = (id: number, extra: Record<string, unknown> = {}) => ({
+  type: 'game', name: `Game ${id}`, steam_appid: id, is_free: false, header_image: `https://h/${id}.jpg`,
+  genres: [{ description: 'Action' }, { description: 'Adventure' }], categories: [],
+  release_date: { coming_soon: false, date: '1 Jan, 2020' },
+  price_overview: { currency: 'USD', initial: 1999, final: 999, discount_percent: 50, final_formatted: '$9.99' },
+  ...extra,
+});
+
+interface Routes {
+  search?: () => Response | Promise<Response>;
+  items?: () => Response | Promise<Response>;
+  details?: (id: number) => Response | Promise<Response>;
+  tags?: () => Response | Promise<Response>;
+}
+function fakeFetch(r: Routes) {
+  const calls: string[] = [];
+  const fn = jest.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    calls.push(url);
+    if (url.includes('/api/storesearch/')) return r.search!();
+    if (url.includes('GetItems')) return r.items ? r.items() : res({}, false);
+    if (url.includes('/api/appdetails')) {
+      const id = Number(/appids=(\d+)/.exec(url)![1]);
+      return r.details!(id);
+    }
+    if (url.includes('populartags')) return r.tags ? r.tags() : res(tagNames);
+    throw new Error('unexpected ' + url);
+  });
+  return { fn: fn as unknown as typeof fetch, calls, mock: fn };
+}
+
+beforeEach(() => clearStoreMemo());
+
+describe('searchStore', () => {
+  it('filters adult and unconfirmed results', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1), hit(2), hit(3)])),
+      items: () => res(itemsBody([
+        { appid: 1, tags: [{ tagid: 2, weight: 5 }, { tagid: 1, weight: 9 }], content_descriptorids: [] },
+        { appid: 2, tagids: [1], content_descriptorids: [1, 3] },
+      ])),
+    });
+    const out = await searchStore('game', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => h.appid)).toEqual([1]);
+    expect(out[0]).toMatchObject({ name: 'Game 1', image: 'https://img/1.jpg', tags: ['Action', 'Indie'] });
+    expect(out[0]!.price).toMatchObject({ initial: 1999, final: 999, discountPercent: 50 });
+    expect(f.calls.filter((u) => u.includes('GetItems'))).toHaveLength(1);
+    expect(f.calls.some((u) => u.includes('key='))).toBe(false);
+  });
+
+  it('keeps only apps', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1), hit(2, { type: 'sub' }), hit(3, { type: 'bundle' })])),
+      items: () => res(itemsBody([{ appid: 1, tagids: [3] }, { appid: 2, tagids: [3] }, { appid: 3, tagids: [3] }])),
+    });
+    const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => h.appid)).toEqual([1]);
+  });
+
+  it('checks hits through appdetails when GetItems fails', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1), hit(2)])),
+      items: () => res({}, false),
+      details: (id) => res({ [id]: { success: true, data: id === 1 ? detail(1) : detail(2, { content_descriptors: { ids: [4] } }) } }),
+    });
+    const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => h.appid)).toEqual([1]);
+    expect(out[0]!.tags).toEqual(['Action', 'Adventure']);
+    expect(out[0]!.price).toMatchObject({ final: 999, formatted: '$9.99' });
+  });
+
+  it('drops hits that neither service confirms', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1), hit(2)])),
+      items: () => { throw new Error('network'); },
+      details: (id) => (id === 1 ? res({ 1: { success: false } }) : res({}, false)),
+    });
+    expect(await searchStore('x', 'us', 'english', { fetchFn: f.fn })).toEqual([]);
+  });
+
+  it('returns nothing when the search itself fails', async () => {
+    const f = fakeFetch({ search: () => res({}, false) });
+    expect(await searchStore('x', 'us', 'english', { fetchFn: f.fn })).toEqual([]);
+  });
+
+  it('a request times out after 8 s', async () => {
+    jest.useFakeTimers();
+    try {
+      const fn = jest.fn((_u: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      }));
+      const p = searchStore('x', 'us', 'english', { fetchFn: fn as unknown as typeof fetch });
+      await jest.advanceTimersByTimeAsync(7_999);
+      expect(fn.mock.calls[0]![1]!.signal!.aborted).toBe(false);
+      await jest.advanceTimersByTimeAsync(2);
+      expect(fn.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+      expect(await p).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe('fetchLiveGame', () => {
+  it('fetchLiveGame builds a LiveGame with price and tags', async () => {
+    const f = fakeFetch({
+      details: (id) => res({ [id]: { success: true, data: detail(id) } }),
+      items: () => res(itemsBody([{ appid: 7, tags: [{ tagid: 3, weight: 1 }, { tagid: 1, weight: 4 }] }])),
+    });
+    const out = await fetchLiveGame(7, 'es', 'spanish', { fetchFn: f.fn });
+    expect(out!.game).toMatchObject({ appid: 7, name: 'Game 7', tags: ['Action', 'RPG'], releaseDate: '2020-01-01', trailer: null });
+    expect(out!.price).toEqual({ initial: 1999, final: 999, discountPercent: 50, formatted: '$9.99' });
+    const url = f.calls.find((u) => u.includes('/api/appdetails'))!;
+    expect(url).toContain('cc=ES');
+    expect(url).toContain('l=spanish');
+  });
+
+  it('fetchLiveGame falls back to genres for tags', async () => {
+    const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id) } }) });
+    const out = await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn });
+    expect(out!.game.tags).toEqual(['Action', 'Adventure']);
+  });
+
+  it('fetchLiveGame returns null for adult', async () => {
+    const f = fakeFetch({
+      details: (id) => res({ [id]: { success: true, data: detail(id, { content_descriptors: { ids: [3] } }) } }),
+      items: () => res(itemsBody([{ appid: 7, tagids: [1] }])),
+    });
+    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toBeNull();
+  });
+
+  it('fetchLiveGame returns null when GetItems reports an adult descriptor', async () => {
+    const f = fakeFetch({
+      details: (id) => res({ [id]: { success: true, data: detail(id) } }),
+      items: () => res(itemsBody([{ appid: 7, tagids: [1], content_descriptorids: [4] }])),
+    });
+    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toBeNull();
+  });
+
+  it('fetchLiveGame returns null for non-games and failures', async () => {
+    const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id, { type: 'dlc' }) } }) });
+    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toBeNull();
+    const g = fakeFetch({ details: () => res({}, false) });
+    expect(await fetchLiveGame(8, 'us', 'english', { fetchFn: g.fn })).toBeNull();
+  });
+
+  it('fetchLiveGame memoizes per appid and region', async () => {
+    const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id) } }) });
+    const a = await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn });
+    const b = await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn });
+    expect(b).toBe(a);
+    const count = () => f.calls.filter((u) => u.includes('/api/appdetails')).length;
+    expect(count()).toBe(1);
+    await fetchLiveGame(7, 'es', 'english', { fetchFn: f.fn });
+    expect(count()).toBe(2);
+  });
+});
+
+describe('isLiveEligible', () => {
+  const base = { isFree: false, comingSoon: false } as never;
+  const price = { initial: 1, final: 1, discountPercent: 0, formatted: '$1' };
+  it('accepts free, upcoming or priced games only', () => {
+    expect(isLiveEligible({ ...(base as object), isFree: true } as never, null)).toBe(true);
+    expect(isLiveEligible({ ...(base as object), comingSoon: true } as never, null)).toBe(true);
+    expect(isLiveEligible(base, price)).toBe(true);
+    expect(isLiveEligible(base, null)).toBe(false);
+  });
+});
