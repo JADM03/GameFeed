@@ -2,7 +2,7 @@ import { buildCategories, filterKey, parseFilterKey, type FeedFilter } from '../
 import { normalize, search } from '../src/feed/search';
 import { game, prices } from './helpers';
 
-const label = (f: FeedFilter) => (f.kind === 'genre' ? f.genre : { all: 'For you', sale: 'Ofertas', new: 'Nuevos', upcoming: 'Próximamente' }[f.kind]);
+const label = (f: FeedFilter) => (f.kind === 'genre' ? f.genre : { all: 'For you', sale: 'Ofertas', new: 'Nuevos', upcoming: 'Próximamente', popular: 'Populares' }[f.kind]);
 const free = (appid: number, name: string, extra: object = {}) => game({ appid, name, isFree: true, ...extra });
 
 function run(q: string, games = [free(1, 'Alpha')], extra: Partial<Parameters<typeof search>[1]> = {}) {
@@ -13,8 +13,8 @@ function run(q: string, games = [free(1, 'Alpha')], extra: Partial<Parameters<ty
 test('empty or blank query returns all categories and no games', () => {
   const r = run('   ');
   expect(r.games).toEqual([]);
-  expect(r.categories.map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'genre:Acción', 'genre:RPG']);
-  expect(run('').categories).toHaveLength(5);
+  expect(r.categories.map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'popular', 'genre:Acción', 'genre:RPG']);
+  expect(run('').categories).toHaveLength(6);
 });
 
 test('matches without accents or case: "ACCIÓN" and "accion" find the Acción label and the same games', () => {
@@ -52,7 +52,7 @@ test('only games eligible for the region and platform are returned; it searches 
 });
 
 test('parseFilterKey inverts filterKey for every kind; unknown keys give null', () => {
-  const all: FeedFilter[] = [{ kind: 'sale' }, { kind: 'new' }, { kind: 'upcoming' }, { kind: 'genre', genre: 'Action' }, { kind: 'genre', genre: 'A:b' }];
+  const all: FeedFilter[] = [{ kind: 'sale' }, { kind: 'new' }, { kind: 'upcoming' }, { kind: 'popular' }, { kind: 'genre', genre: 'Action' }, { kind: 'genre', genre: 'A:b' }];
   for (const f of all) expect(parseFilterKey(filterKey(f))).toEqual(f);
   expect(parseFilterKey('all')).toBeNull();
   expect(parseFilterKey('nope')).toBeNull();
@@ -61,5 +61,5 @@ test('parseFilterKey inverts filterKey for every kind; unknown keys give null', 
 });
 
 test('buildCategories is buildChips without "all"', () => {
-  expect(buildCategories([game({ genres: ['RPG'] })]).map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'genre:RPG']);
+  expect(buildCategories([game({ genres: ['RPG'] })]).map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'popular', 'genre:RPG']);
 });

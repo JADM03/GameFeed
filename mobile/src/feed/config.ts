@@ -1,6 +1,8 @@
 export const FEED_CONFIG = {
   batchSize: 20,
   mix: { new: 0.4, sale: 0.4, upcoming: 0.2 },
+  /** Share of a For you batch that games whose only group is 'popular' may take. */
+  popularShare: 0.2,
   exploreShare: 0.2,
   unreviewedShare: 0.1,
   coldStartSignals: 8,

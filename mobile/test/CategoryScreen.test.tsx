@@ -21,6 +21,11 @@ test('shows the category title and a back button', async () => {
   expect(screen.getByRole('button', { name: copy.back })).toBeTruthy();
 });
 
+test('opens the popular category with its title', async () => {
+  await renderApp('/category/popular');
+  expect(await screen.findByText(copy.chips.popular)).toBeTruthy();
+});
+
 test('a genre shows its own name as the title', async () => {
   await renderApp('/category/genre:RPG');
   expect(await screen.findByText('RPG')).toBeTruthy();

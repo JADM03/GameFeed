@@ -172,3 +172,30 @@ test('hidden games never appear in a batch, even when filtered', () => {
   const allRpg = catalog.filter((g) => g.genres.includes('RPG')).map((g) => g.appid);
   expect(buildBatch({ ...base, profile: { ...emptyProfile(), hidden: allRpg }, filter: { kind: 'genre', genre: 'RPG' } })).toEqual([]);
 });
+
+describe('popular share', () => {
+  const popularOnly = Array.from({ length: 80 }, (_, i) => game({ appid: 9000 + i, name: `Game ${9000 + i}`, genres: ['Action'], groups: ['popular'] }));
+  const popularSale = Array.from({ length: 80 }, (_, i) => game({ appid: 9500 + i, name: `Game ${9500 + i}`, genres: ['Action'], groups: ['popular', 'sale'] }));
+  const withPrices = (games: typeof popularOnly) => priceMap(Object.fromEntries(games.map((g) => [g.appid, { initial: 2000, final: 2000, discountPercent: g.groups.includes('sale') ? 50 : 0, formatted: '20,00€' }])));
+  const isPopularOnly = (g: { groups: string[] }) => g.groups.length === 1 && g.groups[0] === 'popular';
+
+  test('for you caps popular-only games at 20% of a batch with a neutral profile', () => {
+    const games = [...catalog, ...popularOnly];
+    const pr = { ...prices, prices: { ...prices.prices, ...withPrices(popularOnly).prices } };
+    for (const seed of SEEDS) {
+      const b = buildBatch({ ...base, games, prices: pr, rng: seeded(seed), profile: emptyProfile() });
+      expect(b).toHaveLength(20);
+      expect(b.filter(isPopularOnly).length).toBeLessThanOrEqual(4);
+    }
+  });
+  test('the popular category is not capped', () => {
+    const b = buildBatch({ ...base, games: popularOnly, prices: withPrices(popularOnly), filter: { kind: 'popular' }, rng: seeded(3) });
+    expect(b).toHaveLength(20);
+    expect(b.filter(isPopularOnly)).toHaveLength(20);
+  });
+  test('a game that is popular and on sale is not capped', () => {
+    const pr = withPrices(popularSale);
+    const b = buildBatch({ ...base, games: popularSale, prices: pr, rng: seeded(3) });
+    expect(b).toHaveLength(20);
+  });
+});

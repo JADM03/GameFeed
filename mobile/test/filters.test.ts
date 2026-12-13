@@ -1,4 +1,4 @@
-import { matchesFilter, filterKey, buildChips, isNewRelease } from '../src/feed/filters';
+import { matchesFilter, filterKey, buildChips, buildCategories, parseFilterKey, isNewRelease } from '../src/feed/filters';
 import { game, prices } from './helpers';
 
 const p = prices({});
@@ -16,7 +16,7 @@ test('buildChips: fixed chips, then Indie, then top genres by frequency', () => 
     ...Array.from({ length: 5 }, (_, i) => game({ appid: i, genres: ['Action', 'Indie'] })),
     ...Array.from({ length: 3 }, (_, i) => game({ appid: 10 + i, genres: ['RPG', 'Early Access', 'Free To Play'] })),
   ];
-  expect(buildChips(games).map(filterKey)).toEqual(['all', 'sale', 'new', 'upcoming', 'genre:Indie', 'genre:Action', 'genre:RPG']);
+  expect(buildChips(games).map(filterKey)).toEqual(['all', 'sale', 'new', 'upcoming', 'popular', 'genre:Indie', 'genre:Action', 'genre:RPG']);
 });
 test('"new" means released: a stale "new" group with comingSoon does not count', () => {
   const released = game({ appid: 1, groups: ['new'] });
@@ -27,4 +27,12 @@ test('"new" means released: a stale "new" group with comingSoon does not count',
   expect(matchesFilter(released, { kind: 'new' }, p)).toBe(true);
   expect(matchesFilter(unreleased, { kind: 'new' }, p)).toBe(false);
   expect(matchesFilter(unreleased, { kind: 'upcoming' }, p)).toBe(true);
+});
+test('popular filter matches the popular group and round-trips its key', () => {
+  expect(matchesFilter(game({ groups: ['popular'] }), { kind: 'popular' }, p)).toBe(true);
+  expect(matchesFilter(game({ groups: ['popular', 'sale'] }), { kind: 'popular' }, p)).toBe(true);
+  expect(matchesFilter(game({ groups: ['new'] }), { kind: 'popular' }, p)).toBe(false);
+  expect(filterKey({ kind: 'popular' })).toBe('popular');
+  expect(parseFilterKey('popular')).toEqual({ kind: 'popular' });
+  expect(buildCategories([]).map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'popular']);
 });

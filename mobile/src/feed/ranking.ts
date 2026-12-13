@@ -67,13 +67,33 @@ function interleave<T>(main: T[], specials: T[]): T[] {
   return out;
 }
 
+const isPopularOnly = (g: CatalogGame) => g.groups.length > 0 && g.groups.every((x) => x === 'popular');
+
+/**
+ * For you: games whose only group is 'popular' may fill at most `popularShare` of a batch, so the
+ * pool keeps just that many (unseen ones first). If the other games cannot fill a batch, the
+ * popular ones needed to complete it stay, so the feed never runs short.
+ */
+function capPopularOnly(candidates: CatalogGame[], shown: number[], seen: number[], cfg: FeedConfig, rng: () => number): CatalogGame[] {
+  const popular = candidates.filter(isPopularOnly);
+  const rest = candidates.filter((g) => !isPopularOnly(g));
+  const limit = Math.max(Math.round(cfg.batchSize * cfg.popularShare), cfg.batchSize - rest.length);
+  if (popular.length <= limit) return candidates;
+  const old = new Set([...shown, ...seen]);
+  const ordered = shuffle(popular, rng);
+  const kept = [...ordered.filter((g) => !old.has(g.appid)), ...ordered.filter((g) => old.has(g.appid))].slice(0, limit);
+  const keptIds = new Set(kept.map((g) => g.appid));
+  return candidates.filter((g) => !isPopularOnly(g) || keptIds.has(g.appid));
+}
+
 export function buildBatch(input: BatchInput): CatalogGame[] {
   const { games, prices, profile, filter, platform, shown, rng } = input;
   const cfg = input.cfg ?? FEED_CONFIG;
   const n = cfg.batchSize;
 
   const hidden = new Set(profile.hidden);
-  const candidates = games.filter((g) => !hidden.has(g.appid) && isEligible(g, prices, platform) && matchesFilter(g, filter, prices));
+  const eligible = games.filter((g) => !hidden.has(g.appid) && isEligible(g, prices, platform) && matchesFilter(g, filter, prices));
+  const candidates = filter.kind === 'all' ? capPopularOnly(eligible, shown, profile.seen, cfg, rng) : eligible;
   if (candidates.length === 0) return [];
   const target = Math.min(n, candidates.length);
 

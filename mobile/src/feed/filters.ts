@@ -6,6 +6,7 @@ export type FeedFilter =
   | { kind: 'sale' }
   | { kind: 'new' }
   | { kind: 'upcoming' }
+  | { kind: 'popular' }
   | { kind: 'genre'; genre: string };
 
 /** Recently released: in Steam's 'new' group and already out (the group can lag behind a stale comingSoon flag). */
@@ -21,6 +22,7 @@ export function matchesFilter(game: CatalogGame, filter: FeedFilter, prices: Reg
     case 'sale': return isOnSale(game, prices);
     case 'new': return isNewRelease(game);
     case 'upcoming': return game.comingSoon;
+    case 'popular': return game.groups.includes('popular');
     case 'genre': return game.genres.includes(filter.genre);
   }
 }
@@ -31,7 +33,7 @@ export function filterKey(f: FeedFilter): string {
 
 /** Inverse of filterKey for the filters a category screen can show; 'all' and unknown keys give null. */
 export function parseFilterKey(key: string): FeedFilter | null {
-  if (key === 'sale' || key === 'new' || key === 'upcoming') return { kind: key };
+  if (key === 'sale' || key === 'new' || key === 'upcoming' || key === 'popular') return { kind: key };
   if (key.startsWith('genre:') && key.length > 'genre:'.length) return { kind: 'genre', genre: key.slice('genre:'.length) };
   return null;
 }
@@ -54,7 +56,7 @@ export function buildChips(games: CatalogGame[], maxGenres = 8): FeedFilter[] {
     .sort((a, b) => (counts.get(b)! - counts.get(a)!) || a.localeCompare(b));
   const genres = (counts.has('Indie') ? ['Indie', ...ranked] : ranked).slice(0, maxGenres);
   return [
-    { kind: 'all' }, { kind: 'sale' }, { kind: 'new' }, { kind: 'upcoming' },
+    { kind: 'all' }, { kind: 'sale' }, { kind: 'new' }, { kind: 'upcoming' }, { kind: 'popular' },
     ...genres.map((genre): FeedFilter => ({ kind: 'genre', genre })),
   ];
 }
