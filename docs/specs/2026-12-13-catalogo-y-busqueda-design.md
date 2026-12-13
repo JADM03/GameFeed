@@ -1,6 +1,6 @@
 # Paquete 2 — Catálogo de 5.000 juegos y búsqueda en vivo
 
-**Estado:** APROBADO (2026-12-13)
+**Estado:** IMPLEMENTADO (2026-12-13)
 **Rama:** `app-catalog`, que sale de `app-playback`.
 
 ## 1. Intención
@@ -158,3 +158,12 @@ El autor eligió a, a y a.
 - La fórmula exacta de puntuación de parecidos y cuánto se mezcla (7.5).
 - Si la página de juego fuera de catálogo en Guardados usa la ficha en vivo (7.6).
 - Los nombres de rutas, archivos y componentes.
+
+Decisiones tomadas al construir:
+
+- Tamaños de grupo en la ingesta: nuevos 1.000, ofertas 1.000, próximos 400 y populares 3.000; tope del catálogo 5.000.
+- Presupuesto de tiempo: los detalles se cortan a los 60 minutos por ejecución (o tras 10 fallos seguidos); lo pendiente espera a la siguiente.
+- Etiquetas: lotes de `TAG_BATCH` = 50 juegos por llamada, caché de 7 días.
+- Precios: refresco completo en la primera ejecución del día (hora UTC 0 a 6); el resto, parcial (ofertas, nuevos y sin precio).
+- «Para ti»: `popularShare` = 0,2 (los solo populares ocupan como máximo el 20 % de una tanda).
+- Búsqueda en vivo: 300 ms de espera, adultos (descriptores 3 y 4) nunca visibles y los resultados que Steam no confirma se descartan.

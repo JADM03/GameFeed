@@ -12,9 +12,10 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - **Ajustes tras probar el plan 4:** [docs/plans/2026-12-12-ajustes-tras-plan-4.md](docs/plans/2026-12-12-ajustes-tras-plan-4.md) (diseño: [docs/specs/2026-12-12-ajustes-tras-plan-4-design.md](docs/specs/2026-12-12-ajustes-tras-plan-4-design.md))
 - **Paquete 1 — Gestos y reproducción:** [docs/plans/2026-12-12-gestos-y-reproduccion.md](docs/plans/2026-12-12-gestos-y-reproduccion.md) (diseño: [docs/specs/2026-12-12-gestos-y-reproduccion-design.md](docs/specs/2026-12-12-gestos-y-reproduccion-design.md))
 - **Configuración de Firebase:** [docs/firebase-setup.md](docs/firebase-setup.md)
-- Planes pendientes: paquete 2 — catálogo de 5.000 juegos y búsqueda en vivo; paquete 3 — comentarios, likes, compartir y chat; 5 — notificaciones y distribución.
+- **Paquete 2 — Catálogo y búsqueda:** [docs/plans/2026-12-13-catalogo-y-busqueda.md](docs/plans/2026-12-13-catalogo-y-busqueda.md) (diseño: [docs/specs/2026-12-13-catalogo-y-busqueda-design.md](docs/specs/2026-12-13-catalogo-y-busqueda-design.md))
+- Planes pendientes: paquete 3 — comentarios, likes, compartir y chat; 5 — notificaciones y distribución.
 
-## Estado (2026-12-12)
+## Estado (2026-12-13)
 
 - [x] Diseño definido y aprobado.
 - [x] Plan 1 — ingesta de Steam: implementada, en `main` y publicando datos cada 6 horas en GitHub Pages.
@@ -23,10 +24,11 @@ App móvil tipo TikTok solo de videojuegos: feed de tráilers de Steam (nuevos, 
 - [x] Plan 4 — gestos, guardados, Discover, búsqueda y "Sin conexión": toque para pausar, botón de silencio, guardados con carpetas, pestañas "Para ti" y "Descubrir", búsqueda con feed por categoría y pantalla sin conexión con reintento automático.
 - [x] Ajustes tras probar el plan 4: Descubrir como feed continuo, visor horizontal de carpeta, ficha para juegos fuera del catálogo y menú de carpeta con pulsación larga.
 - [x] Paquete 1 — gestos y reproducción: mantener pulsado para 2x o abrir el menú de velocidad, barra de tiempo con salto, pantalla completa y zoom con pellizco en el feed. La ficha de juego y el visor de carpeta también tienen la barra de tiempo, la pantalla completa y la velocidad de la sesión.
+- [x] Paquete 2 — catálogo y búsqueda: catálogo de hasta 5.000 juegos con etiquetas de la comunidad, categoría «Populares», búsqueda en vivo en Steam y feed de búsqueda con juegos parecidos.
 
 ## Puesta en marcha
 
-Requiere Node.js 22 LTS. La fase de detalles de la ingesta se corta a los 75 minutos (o tras 10 fallos seguidos); lo pendiente se pide en la siguiente ejecución.
+Requiere Node.js 22 LTS. La fase de detalles de la ingesta se corta a los 60 minutos (o tras 10 fallos seguidos); lo pendiente se pide en la siguiente ejecución.
 
 ```powershell
 winget install --id Git.Git -e --source winget
@@ -41,6 +43,18 @@ Un workflow de GitHub Actions (`.github/workflows/ingest.yml`) ejecuta la ingest
 - Catálogo: `https://jadm03.github.io/A/public/catalog.json`
 - Precios por región: `https://jadm03.github.io/A/public/prices/<cc>.json` (por ejemplo `es.json`)
 
+Novedades del paquete 2:
+
+- **Catálogo de hasta 5.000 juegos:** además de nuevos, ofertas y próximos, hay un grupo `popular` (más vendidos y mejor valorados con muchas reseñas). El catálogo se llena en 2 o 3 ejecuciones (unas 12 a 18 horas): los detalles que no caben en los 60 minutos esperan a la siguiente.
+- **Etiquetas:** las etiquetas de la comunidad (hasta 20 por juego, por peso) se piden al servicio de tienda de Steam (`IStoreBrowseService/GetItems` más los nombres de las etiquetas) y se guardan 7 días en `state/tags-cache.json`.
+- **Precios:** en la primera ejecución del día (hora UTC 0 a 6) se refrescan todos; en el resto solo las ofertas, los juegos nuevos y los que aún no tienen precio.
+- **Secreto opcional `STEAM_API_KEY`:** solo hace falta si la primera ejecución real termina sin etiquetas. Para crearlo:
+  1. Entra en https://steamcommunity.com/dev/apikey con tu cuenta de Steam y crea una clave gratuita (pide un dominio; vale cualquiera).
+  2. En el repositorio de GitHub ve a Settings → Secrets and variables → Actions → New repository secret.
+  3. Ponle de nombre `STEAM_API_KEY`, pega la clave y guarda.
+
+  La clave solo vive en ese secreto: nunca se pone en la app ni en el repositorio.
+
 Para ejecutar la ingesta en local, desde `ingest/`: `npx tsx src/main.ts --data <directorio> [--limit N]`.
 
 ## App (`mobile/`)
@@ -51,6 +65,10 @@ App Expo (React Native + TypeScript) con el feed de tráilers. Descarga el catá
 - **Gestos nuevos en el feed:** mantener pulsado el 20 % izquierdo o derecho reproduce a 2x mientras se sostiene; mantener pulsado el centro abre el menú de velocidad (0,5x a 2x, para toda la sesión) con "No me interesa". Una barra de tiempo abajo permite arrastrar para saltar, y un botón abre la pantalla completa. Con dos dedos se amplía el vídeo hasta 3x: se oculta el panel, se mueve con un dedo y el feed no cambia de juego hasta volver a 1x.
 - **Pestañas:** "Para ti" (feed personalizado) y "Descubrir".
 - **Búsqueda:** por nombre de juego; también sugiere categorías, y al elegir una se abre un feed aparte de esa categoría sin perder el sitio en "Para ti".
+- **Populares:** nueva categoría con los juegos más vendidos y mejor valorados. En "Para ti" los juegos que solo son populares ocupan como máximo el 20 % de cada tanda.
+- **Búsqueda en vivo ("En Steam"):** al escribir (con 300 ms de espera) los resultados del catálogo se completan con los de la tienda de Steam en la sección "En Steam". Nunca se muestra contenido para adultos. Sin respuesta de Steam la búsqueda funciona solo con el catálogo, sin errores visibles.
+- **Feed de búsqueda:** al tocar un resultado se abre ese juego y después juegos parecidos (por etiquetas); al pulsar "Buscar" salen primero los que coinciden y luego parecidos. Lo que ves ahí también enseña a "Para ti". Un juego de la tienda que no está en el catálogo carga su tráiler en vivo, o muestra su imagen, precio y un botón "Ver en Steam".
+- **Catálogo en archivo:** la app guarda el catálogo como archivo (`expo-file-system`) y migra solo la caché antigua.
 - **Descubrir:** un feed continuo de juegos fuera de tus gustos, con "Me interesa" y "No me interesa" en el lateral. "No me interesa" oculta el juego y avanza al siguiente (no hay deshacer).
 - **Guardados:** el botón "Guardar" del lateral guarda el juego sin comprarlo, en "Todos los guardados" o en carpetas propias (con la carpeta de sistema "Me interesa"). Se ven en la pantalla "Guardados" (🔖 en la cabecera).
 - **Visor de carpeta:** al abrir un juego de una carpeta se pasa de uno a otro deslizando en horizontal, como en Fotos; en iOS se cierra deslizando hacia abajo.
