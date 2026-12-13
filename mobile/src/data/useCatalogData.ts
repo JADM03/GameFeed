@@ -1,6 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RegionCode } from '@shared/regions';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SUPPORTED_REGIONS } from '@shared/regions';
+import { createFileStore, migrateFromAsyncStorage } from './fileStore';
 import { fetchFresh, loadCached, type CatalogData, type KeyValueStore } from './catalogClient';
 
 export type CatalogState =
@@ -9,10 +11,14 @@ export type CatalogState =
   | { status: 'error'; error: Error };
 
 const LOADING: CatalogState = { status: 'loading' };
+const LEGACY_KEYS = ['catalog:v1', ...SUPPORTED_REGIONS.map((r) => `prices:v1:${r}`)];
+// Built lazily: the file store touches the native module, which tests that inject a store never need.
+let defaultStore: KeyValueStore | undefined;
+const fileStore = () => (defaultStore ??= createFileStore());
 
 export function useCatalogData(
   region: RegionCode,
-  deps: { fetchFn?: typeof fetch; store?: KeyValueStore } = {},
+  deps: { fetchFn?: typeof fetch; store?: KeyValueStore; legacyStore?: KeyValueStore } = {},
 ): CatalogState & { retry(): void; refresh(): void; refreshFailed: boolean } {
   const depsRef = useRef(deps);
   depsRef.current = deps;
@@ -27,13 +33,15 @@ export function useCatalogData(
 
   useEffect(() => {
     const fetchFn = depsRef.current.fetchFn ?? fetch;
-    const store = depsRef.current.store ?? AsyncStorage;
+    const store = depsRef.current.store ?? fileStore();
     let cancelled = false;
     let hasData = false;
     const set = (state: CatalogState) => { if (!cancelled) setTagged({ region, state }); };
     set(LOADING);
     setFailedFor(null);
     (async () => {
+      // The cache used to live in AsyncStorage: move it over once, then the old keys are gone.
+      await migrateFromAsyncStorage(depsRef.current.legacyStore ?? AsyncStorage, store, LEGACY_KEYS);
       try {
         const cached = await loadCached(store, region);
         if (cached) { hasData = true; set({ status: 'ready', data: cached }); }
@@ -52,7 +60,7 @@ export function useCatalogData(
   /** Fetches fresh data without going through `loading`: what is showing stays until the new data arrives. */
   const refresh = useCallback(() => {
     const fetchFn = depsRef.current.fetchFn ?? fetch;
-    const store = depsRef.current.store ?? AsyncStorage;
+    const store = depsRef.current.store ?? fileStore();
     fetchFresh(fetchFn, store, region).then(
       (data) => { if (alive.current) { setTagged({ region, state: { status: 'ready', data } }); setFailedFor(null); } },
       () => {},

@@ -1,5 +1,6 @@
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { __reset } from '../__mocks__/expo-file-system';
 import * as SplashScreen from 'expo-splash-screen';
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
@@ -38,6 +39,7 @@ beforeEach(async () => {
   jest.useFakeTimers();
   hideAsync.mockClear();
   await AsyncStorage.clear();
+  __reset();
 });
 afterEach(() => { jest.useRealTimers(); globalThis.fetch = realFetch; });
 
