@@ -174,28 +174,39 @@ test('hidden games never appear in a batch, even when filtered', () => {
 });
 
 describe('popular share', () => {
-  const popularOnly = Array.from({ length: 80 }, (_, i) => game({ appid: 9000 + i, name: `Game ${9000 + i}`, genres: ['Action'], groups: ['popular'] }));
-  const popularSale = Array.from({ length: 80 }, (_, i) => game({ appid: 9500 + i, name: `Game ${9500 + i}`, genres: ['Action'], groups: ['popular', 'sale'] }));
-  const withPrices = (games: typeof popularOnly) => priceMap(Object.fromEntries(games.map((g) => [g.appid, { initial: 2000, final: 2000, discountPercent: g.groups.includes('sale') ? 50 : 0, formatted: '20,00€' }])));
+  const mk = (start: number, count: number, groups: CatalogGame['groups'], genres = ['Strategy']) =>
+    Array.from({ length: count }, (_, i) => game({ appid: start + i, name: `Game ${start + i}`, genres, groups }));
+  const priceFor = (games: ReturnType<typeof mk>) => priceMap(Object.fromEntries(games.map((g) => [g.appid, {
+    initial: 2000, final: g.groups.includes('sale') ? 1000 : 2000, discountPercent: g.groups.includes('sale') ? 50 : 0, formatted: '20,00€',
+  }])));
   const isPopularOnly = (g: { groups: string[] }) => g.groups.length === 1 && g.groups[0] === 'popular';
+  const isPopularSale = (g: { groups: string[] }) => g.groups.includes('popular') && g.groups.includes('sale');
+  const warm = { ...emptyProfile(), weights: { Strategy: 5 }, signalCount: 20 };
 
-  test('for you caps popular-only games at 20% of a batch with a neutral profile', () => {
-    const games = [...catalog, ...popularOnly];
-    const pr = { ...prices, prices: { ...prices.prices, ...withPrices(popularOnly).prices } };
+  const popularOnly = mk(9000, 30, ['popular']);
+  const popularSale = mk(9500, 30, ['popular', 'sale']);
+  const others = mk(9800, 30, ['new'], ['Action']);
+  const mixed = [...popularOnly, ...popularSale, ...others];
+
+  test('for you caps popular-only games at 20% of a batch with a warm profile that favours them', () => {
+    const games = [...popularOnly, ...others];
     for (const seed of SEEDS) {
-      const b = buildBatch({ ...base, games, prices: pr, rng: seeded(seed), profile: emptyProfile() });
+      const b = buildBatch({ ...base, games, prices: priceFor(games), rng: seeded(seed), profile: warm });
       expect(b).toHaveLength(20);
       expect(b.filter(isPopularOnly).length).toBeLessThanOrEqual(4);
     }
   });
   test('the popular category is not capped', () => {
-    const b = buildBatch({ ...base, games: popularOnly, prices: withPrices(popularOnly), filter: { kind: 'popular' }, rng: seeded(3) });
-    expect(b).toHaveLength(20);
-    expect(b.filter(isPopularOnly)).toHaveLength(20);
+    const b = buildBatch({ ...base, games: mixed, prices: priceFor(mixed), filter: { kind: 'popular' }, rng: seeded(3), profile: warm });
+    expect(b.filter(isPopularOnly).length).toBeGreaterThan(4);
   });
   test('a game that is popular and on sale is not capped', () => {
-    const pr = withPrices(popularSale);
-    const b = buildBatch({ ...base, games: popularSale, prices: pr, rng: seeded(3) });
+    const counts = SEEDS.map((seed) => buildBatch({ ...base, games: mixed, prices: priceFor(mixed), rng: seeded(seed), profile: warm }).filter(isPopularSale).length);
+    expect(Math.max(...counts)).toBeGreaterThan(4);
+  });
+  test('when too few other games exist, popular-only games complete the batch', () => {
+    const games = [...mk(9800, 10, ['new'], ['Action']), ...mk(9000, 80, ['popular'])];
+    const b = buildBatch({ ...base, games, prices: priceFor(games), rng: seeded(5), profile: warm });
     expect(b).toHaveLength(20);
   });
 });
