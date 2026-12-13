@@ -39,6 +39,8 @@ describe('filters', () => {
     expect(classifyQuality({ ...g, reviewCount: 0, releaseDate: '2026-11-15' }, ['new'], now, CONFIG)).toBe('new-unreviewed');
     expect(classifyQuality({ ...g, reviewCount: 0, releaseDate: '2026-09-01' }, ['new'], now, CONFIG)).toBeNull();
     expect(classifyQuality({ ...g, reviewCount: 3 }, ['sale'], now, CONFIG)).toBeNull();
+    expect(classifyQuality({ ...g, reviewCount: 3, releaseDate: '2026-11-15' }, ['popular'], now, CONFIG)).toBeNull();
+    expect(classifyQuality({ ...g, reviewCount: 10 }, ['popular'], now, CONFIG)).toBe('ok');
     expect(classifyQuality({ ...g, reviewCount: 0 }, ['upcoming'], now, CONFIG)).toBe('ok');
   });
   it('classifyQuality: límite de 30 días y fecha nula', () => {

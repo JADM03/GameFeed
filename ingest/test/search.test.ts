@@ -61,4 +61,27 @@ describe('search', () => {
     expect(result).toHaveLength(100);
     expect(urls).toHaveLength(2);
   });
+
+  it('popular discovery alternates top sellers and best reviewed without duplicates', async () => {
+    const urls: string[] = [];
+    const pages: Record<string, number[]> = {
+      [searchUrl('popular', 0, 100)]: [1, 2, 3],
+      [searchUrl('popular-reviews', 0, 100)]: [2, 4, 5, 1],
+    };
+    const http: HttpClient = {
+      async getJson<T>(url: string): Promise<T> {
+        urls.push(url);
+        const ids = pages[url] ?? [];
+        const html = ids.map((id) => `<a data-ds-appid="${id}"></a>`).join('');
+        return { success: 1, results_html: html, total_count: 9999, start: 0 } as T;
+      },
+      async getText(): Promise<string> {
+        throw new Error('not used');
+      },
+    };
+    expect(searchUrl('popular', 0, 100)).toContain('filter=topsellers');
+    expect(searchUrl('popular-reviews', 0, 100)).toContain('sort_by=Reviews_DESC');
+    expect(await discoverAppIds(http, 'popular', 100)).toEqual([1, 2, 4, 3, 5]);
+    expect(await discoverAppIds(http, 'popular', 3)).toEqual([1, 2, 4]);
+  });
 });

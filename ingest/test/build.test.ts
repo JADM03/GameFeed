@@ -14,7 +14,7 @@ const cfg: IngestConfig = {
   regions: ['us', 'gb'],
   baseCc: 'us',
   lang: 'english',
-  pool: { new: 10, sale: 10, upcoming: 10 },
+  pool: { new: 10, sale: 10, upcoming: 10, popular: 10 },
   maxCatalog: 50,
   minCatalog: 1,
   minReviews: 10,
@@ -77,6 +77,13 @@ function fakeHttp(table: Table) {
 
 const emptyState = (): IngestState => ({ detailsCache: {}, history: {}, previousPrices: {} });
 
+function addPopular(t: Table, top: number[], reviewed: number[]) {
+  t[searchUrl('popular', 0, 100)] = html(top);
+  t[searchUrl('popular-reviews', 0, 100)] = html(reviewed);
+  t[searchUrl('popular', 100, 100)] = html([]);
+  t[searchUrl('popular-reviews', 100, 100)] = html([]);
+}
+
 function baseTable(): Table {
   const t: Table = {};
   t[searchUrl('new', 0, 100)] = html([1, 2, 3]);
@@ -84,6 +91,7 @@ function baseTable(): Table {
   t[searchUrl('upcoming', 0, 100)] = html([]);
   // discovery keeps paging until a page adds no new ids
   for (const g of ['new', 'sale', 'upcoming'] as const) t[searchUrl(g, 100, 100)] = html([]);
+  addPopular(t, [], []);
   const apps: Record<number, SteamAppData | null> = {
     1: game(1),
     2: game(2, { content_descriptors: { ids: [3] } }),
@@ -142,6 +150,7 @@ describe('runIngest', () => {
   it('lanza CatalogTooSmallError si el parser no encuentra juegos', async () => {
     const t: Table = {};
     for (const g of ['new', 'sale', 'upcoming'] as const) t[searchUrl(g, 0, 100)] = html([]);
+    addPopular(t, [], []);
     const { http, urls } = fakeHttp(t);
     await expect(runIngest(http, emptyState(), cfg, NOW)).rejects.toBeInstanceOf(CatalogTooSmallError);
     expect(urls.some((u) => u.includes('filters=price_overview'))).toBe(false);
@@ -215,6 +224,7 @@ describe('runIngest', () => {
     t[searchUrl('sale', 0, 100)] = html([]);
     t[searchUrl('upcoming', 0, 100)] = html([]);
     for (const g of ['new', 'sale', 'upcoming'] as const) t[searchUrl(g, 100, 100)] = html([]);
+    addPopular(t, [], []);
     for (const id of ids) t[detailsUrl(id)] = new HttpError(503, 'x');
     const { http, urls } = fakeHttp(t);
     const state = emptyState();
@@ -222,7 +232,7 @@ describe('runIngest', () => {
     t[pricesUrl([12], 'us')] = { '12': priceOf(1) };
     t[pricesUrl([12], 'gb')] = { '12': priceOf(1) };
     for (const cc of ['us', 'gb']) t[`https://store.steampowered.com/api/featuredcategories?cc=${cc}&l=english`] = {};
-    const res = await runIngest(http, state, { ...cfg, pool: { new: 20, sale: 20, upcoming: 20 } }, NOW);
+    const res = await runIngest(http, state, { ...cfg, pool: { new: 20, sale: 20, upcoming: 20, popular: 20 } }, NOW);
     for (let id = 1; id <= 10; id++) expect(urls).toContain(detailsUrl(id));
     expect(urls).not.toContain(detailsUrl(11));
     expect(res.catalog.games.map((g) => g.appid)).toEqual([12]);
@@ -236,5 +246,50 @@ describe('runIngest', () => {
     const res = await runIngest(http, state, cfg, NOW);
     expect(res.state.detailsCache['999']).toBeUndefined();
     expect(res.state.detailsCache['998']).toBeDefined();
+  });
+
+  it('popular games get the popular group and count toward maxCatalog', async () => {
+    const t = baseTable();
+    addPopular(t, [1, 20, 21], [21, 22]);
+    for (const id of [20, 21, 22]) t[detailsUrl(id)] = { [id]: { success: true, data: game(id) } };
+    for (const cc of ['us', 'gb']) t[pricesUrl([1, 5, 20, 21, 22], cc)] = { '1': priceOf(1000), '5': priceOf(500), '20': priceOf(1), '21': priceOf(1), '22': priceOf(1) };
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, emptyState(), cfg, NOW);
+    const groupsOf = (id: number) => res.catalog.games.find((g) => g.appid === id)!.groups;
+    expect(groupsOf(1)).toEqual(['new', 'sale', 'popular']);
+    expect(groupsOf(20)).toEqual(['popular']);
+    expect(groupsOf(21)).toEqual(['popular']);
+    // maxCatalog caps the merged list, popular last in the interleave
+    const capped = await runIngest(fakeHttp(t).http, emptyState(), { ...cfg, maxCatalog: 3 }, NOW);
+    expect(capped.catalog.games.length).toBeLessThanOrEqual(3);
+  });
+
+  it('a deadline-limited run still publishes the cached games', async () => {
+    const t: Table = {};
+    const ids = Array.from({ length: 120 }, (_, i) => i + 1);
+    t[searchUrl('new', 0, 100)] = html(ids.slice(0, 100));
+    t[searchUrl('new', 100, 100)] = html(ids.slice(100));
+    t[searchUrl('new', 200, 100)] = html([]);
+    for (const g of ['sale', 'upcoming'] as const) {
+      t[searchUrl(g, 0, 100)] = html([]);
+      t[searchUrl(g, 100, 100)] = html([]);
+    }
+    addPopular(t, [], []);
+    const state = emptyState();
+    const cached = ids.slice(0, 100);
+    for (const id of cached) state.detailsCache[String(id)] = { fetchedAt: '2026-11-30T00:00:00Z', data: game(id) };
+    for (const id of ids.slice(100)) t[detailsUrl(id)] = { [id]: { success: true, data: game(id) } };
+    for (const cc of ['us', 'gb']) {
+      t[pricesUrl(cached, cc)] = Object.fromEntries(cached.map((id) => [String(id), priceOf(100)]));
+      t[`https://store.steampowered.com/api/featuredcategories?cc=${cc}&l=english`] = {};
+    }
+    const { http, urls } = fakeHttp(t);
+    let calls = 0;
+    const clock = () => (calls++ === 0 ? 0 : 76 * 60_000);
+    const config = { ...cfg, minCatalog: 100, maxCatalog: 5000, pool: { new: 200, sale: 0, upcoming: 0, popular: 0 } };
+    // the clock passes the deadline right after the start, before any uncached app
+    const res = await runIngest(http, state, config, NOW, clock);
+    expect(res.catalog.games.map((g) => g.appid)).toEqual(cached);
+    expect(urls).not.toContain(detailsUrl(101));
   });
 });
