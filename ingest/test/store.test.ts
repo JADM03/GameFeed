@@ -49,6 +49,14 @@ describe('store', () => {
     expect(existsSync(join(tmp, '.nojekyll'))).toBe(true);
   });
 
+  it('reads and writes the last full price refresh stamp', async () => {
+    const result = makeResult();
+    result.state.lastFullPriceRefreshAt = '2026-12-01T05:00:00.000Z';
+    await writeOutputs(tmp, result);
+    expect((await readState(tmp, ['us'])).lastFullPriceRefreshAt).toBe('2026-12-01T05:00:00.000Z');
+    expect((await readState(await mkdtemp(join(tmpdir(), 'store-')), ['us'])).lastFullPriceRefreshAt).toBeUndefined();
+  });
+
   it('reads and writes the tags cache', async () => {
     const result = makeResult();
     await writeOutputs(tmp, result);

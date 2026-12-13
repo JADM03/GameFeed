@@ -16,6 +16,11 @@ import { mergeHistory, type PriceHistory } from './history.js';
 
 const DAY_MS = 86_400_000;
 const CACHE_PRUNE_DAYS = 30;
+const HOUR_MS = 3_600_000;
+// A full price refresh is due when the last one is at least this old, whatever the hour.
+const FULL_REFRESH_MAX_AGE_HOURS = 20;
+// A run that has used this long before prices starts them partially, so the job stays inside its time limit.
+const FULL_REFRESH_MAX_ELAPSED_MS = 70 * 60_000;
 const GROUPS: GameGroup[] = ['new', 'sale', 'upcoming', 'popular'];
 
 export interface CachedDetails {
@@ -33,6 +38,8 @@ export interface IngestState {
   tagsCache: Record<string, CachedTags>;
   history: Record<string, PriceHistory>;
   previousPrices: Record<string, RegionPrices>;
+  /** When every paid game last got a fresh price; absent before the first recorded full refresh. */
+  lastFullPriceRefreshAt?: string;
 }
 
 export interface IngestResult {
@@ -154,6 +161,7 @@ export async function runIngest(
   clock: () => number = Date.now,
 ): Promise<IngestResult> {
   const nowIso = now.toISOString();
+  const runStart = clock();
 
   // 1. discovery
   let phaseStart = performance.now();
@@ -166,7 +174,7 @@ export async function runIngest(
   // 2-3. details, filters, normalization
   const detailsCache: Record<string, CachedDetails> = { ...state.detailsCache };
   const games: CatalogGame[] = [];
-  const start = clock();
+  const start = runStart; // the details deadline counts from the start of the run
   const deadlineMs = cfg.detailsDeadlineMinutes * 60_000;
   let consecutiveFailures = 0;
   let stopFetching = false;
@@ -235,8 +243,15 @@ export async function runIngest(
   // 5. prices per region
   phaseStart = performance.now();
   const utcHour = now.getUTCHours();
-  const fullRefresh =
-    utcHour >= cfg.fullPriceRefreshUtcHour && utcHour < cfg.fullPriceRefreshUtcHour + 6;
+  // The early-hours window stays the normal trigger; the age rule catches a window that was missed (a failed or
+  // skipped run). A run that is already long falls back to a partial refresh and tries again next time.
+  const last = state.lastFullPriceRefreshAt;
+  const due =
+    (utcHour >= cfg.fullPriceRefreshUtcHour && utcHour < cfg.fullPriceRefreshUtcHour + 6) ||
+    (last !== undefined && now.getTime() - Date.parse(last) >= FULL_REFRESH_MAX_AGE_HOURS * HOUR_MS);
+  const tooLate = clock() - runStart > FULL_REFRESH_MAX_ELAPSED_MS;
+  if (due && tooLate) console.warn('run already long; prices refresh partially this time');
+  const fullRefresh = due && !tooLate;
   const paidIds = new Set(games.filter((g) => !g.isFree).map((g) => String(g.appid)));
   const prices: Record<string, RegionPrices> = {};
   const history: Record<string, PriceHistory> = { ...state.history };
@@ -306,6 +321,9 @@ export async function runIngest(
   return {
     catalog: { version: 1, generatedAt: nowIso, games },
     prices,
-    state: { detailsCache, tagsCache, history, previousPrices: prices },
+    state: {
+      detailsCache, tagsCache, history, previousPrices: prices,
+      ...(fullRefresh ? { lastFullPriceRefreshAt: nowIso } : last !== undefined ? { lastFullPriceRefreshAt: last } : {}),
+    },
   };
 }

@@ -43,6 +43,8 @@ export async function readState(dataDir: string, regions: string[]): Promise<Ing
     (await readJson<IngestState['detailsCache']>(join(dataDir, 'state/details-cache.json'))) ?? {};
   state.tagsCache =
     (await readJson<IngestState['tagsCache']>(join(dataDir, 'state/tags-cache.json'))) ?? {};
+  const meta = await readJson<{ lastFullPriceRefreshAt?: unknown }>(join(dataDir, 'state/price-meta.json'));
+  if (typeof meta?.lastFullPriceRefreshAt === 'string') state.lastFullPriceRefreshAt = meta.lastFullPriceRefreshAt;
   for (const cc of regions) {
     const prices = await readJson<RegionPrices>(join(dataDir, 'public/prices', `${cc}.json`));
     if (prices) state.previousPrices[cc] = prices;
@@ -58,6 +60,9 @@ export async function writeOutputs(dataDir: string, result: IngestResult): Promi
   await writeAtomic(join(dataDir, '.nojekyll'), '');
   await writeJson(join(dataDir, 'state/details-cache.json'), result.state.detailsCache);
   await writeJson(join(dataDir, 'state/tags-cache.json'), result.state.tagsCache);
+  if (result.state.lastFullPriceRefreshAt !== undefined) {
+    await writeJson(join(dataDir, 'state/price-meta.json'), { lastFullPriceRefreshAt: result.state.lastFullPriceRefreshAt });
+  }
   for (const [cc, history] of Object.entries(result.state.history)) {
     await writeJson(join(dataDir, 'state/history', `${cc}.json`), history);
   }

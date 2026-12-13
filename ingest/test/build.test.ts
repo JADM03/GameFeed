@@ -531,6 +531,42 @@ describe('runIngest', () => {
       expect(res.prices.us!.prices['8']).toBeDefined();
     });
 
+    it('a daytime run does a full refresh when the last one is 20 hours old or more', async () => {
+      const state = stateWithPrevious();
+      state.lastFullPriceRefreshAt = '2026-11-30T15:00:00Z';
+      const { http, requested } = priceHttp(table());
+      const res = await runIngest(http, state, cfg, DAY);
+      expect(sorted(requested.us)).toEqual([1, 5, 6, 7, 8, 9]);
+      expect(res.state.lastFullPriceRefreshAt).toBe(DAY.toISOString());
+    });
+
+    it('a daytime run keeps the partial refresh and the old stamp when the last full one is recent', async () => {
+      const state = stateWithPrevious();
+      state.lastFullPriceRefreshAt = '2026-11-30T20:00:00Z';
+      const { http, requested } = priceHttp(table());
+      const res = await runIngest(http, state, cfg, DAY);
+      expect(requested.us).not.toContain(7);
+      expect(res.state.lastFullPriceRefreshAt).toBe('2026-11-30T20:00:00Z');
+    });
+
+    it('a run that already used about 70 minutes falls back to a partial refresh and keeps the stamp', async () => {
+      const state = stateWithPrevious();
+      state.lastFullPriceRefreshAt = '2026-11-30T05:00:00Z';
+      let calls = 0;
+      const clock = () => (calls++ === 0 ? 0 : 71 * 60_000);
+      const { http, requested } = priceHttp(table());
+      const res = await runIngest(http, state, cfg, new Date('2026-12-01T05:17:00Z'), clock);
+      expect(requested.us).not.toContain(7);
+      expect(res.state.lastFullPriceRefreshAt).toBe('2026-11-30T05:00:00Z');
+    });
+
+    it('a fast run in the early window still does the full refresh and stamps it', async () => {
+      const { http, requested } = priceHttp(table());
+      const res = await runIngest(http, stateWithPrevious(), cfg, new Date('2026-12-01T05:17:00Z'), () => 0);
+      expect(sorted(requested.us)).toEqual([1, 5, 6, 7, 8, 9]);
+      expect(res.state.lastFullPriceRefreshAt).toBe('2026-12-01T05:17:00.000Z');
+    });
+
     it('logs the duration of each phase', async () => {
       const log = vi.spyOn(console, 'log').mockImplementation(() => {});
       const { http } = priceHttp(table());

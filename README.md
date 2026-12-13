@@ -45,15 +45,17 @@ Un workflow de GitHub Actions (`.github/workflows/ingest.yml`) ejecuta la ingest
 
 Novedades del paquete 2:
 
-- **Catálogo de hasta 5.000 juegos:** además de nuevos, ofertas y próximos, hay un grupo `popular` (más vendidos y mejor valorados con muchas reseñas). El catálogo se llena en 2 o 3 ejecuciones (unas 12 a 18 horas): los detalles que no caben en los 60 minutos esperan a la siguiente.
+- **Catálogo de hasta 5.000 juegos:** además de nuevos, ofertas y próximos, hay un grupo `popular` (más vendidos y mejor valorados con muchas reseñas). El catálogo se llena en varias ejecuciones (en uno o dos días): los detalles que no caben en los 60 minutos esperan a la siguiente.
 - **Etiquetas:** las etiquetas de la comunidad (hasta 20 por juego, por peso) se piden al servicio de tienda de Steam (`IStoreBrowseService/GetItems` más los nombres de las etiquetas) y se guardan 7 días en `state/tags-cache.json`.
-- **Precios:** en la primera ejecución del día (hora UTC 0 a 6) se refrescan todos; en el resto solo las ofertas, los juegos nuevos y los que aún no tienen precio.
+- **Precios:** en la primera ejecución del día (hora UTC 0 a 6), o cuando la última actualización completa tiene 20 horas o más, se refrescan todos (si la ejecución ya lleva unos 70 minutos, se hace parcial y se reintenta en la siguiente); en el resto solo las ofertas, los juegos nuevos y los que aún no tienen precio.
 - **Secreto opcional `STEAM_API_KEY`:** solo hace falta si la primera ejecución real termina sin etiquetas. Para crearlo:
   1. Entra en https://steamcommunity.com/dev/apikey con tu cuenta de Steam y crea una clave gratuita (pide un dominio; vale cualquiera).
   2. En el repositorio de GitHub ve a Settings → Secrets and variables → Actions → New repository secret.
   3. Ponle de nombre `STEAM_API_KEY`, pega la clave y guarda.
 
   La clave solo vive en ese secreto: nunca se pone en la app ni en el repositorio.
+
+- **Despliegue:** los cambios de la ingesta solo surten efecto cuando se fusionan en `main`, porque el workflow programado ejecuta la rama por defecto. Una ejecución manual desde `app-catalog` se sobrescribe en menos de 6 horas con la ingesta antigua de `main`.
 
 Para ejecutar la ingesta en local, desde `ingest/`: `npx tsx src/main.ts --data <directorio> [--limit N]`.
 
