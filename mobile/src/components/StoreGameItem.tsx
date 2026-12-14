@@ -35,7 +35,7 @@ type LiveOk = Extract<LiveOutcome, { kind: 'ok' }>;
 
 /** A live store game becomes a catalog-shaped game; it only exists in this session. Without a trailer it keeps its cover. */
 function toCatalogGame(live: LiveOk['game']): CatalogGame {
-  return { ...live, groups: [], quality: 'ok', likes: 0, trailer: live.trailer ?? { thumbnail: live.headerImage } };
+  return { ...live, groups: [], quality: 'ok', likes: 0, offCatalog: true, trailer: live.trailer ?? { thumbnail: live.headerImage } };
 }
 
 const openSteam = (appid: number) => { void Linking.openURL(`https://store.steampowered.com/app/${appid}`); };

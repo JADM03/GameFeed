@@ -15,8 +15,8 @@ import { loadLikes, saveLikes } from './likesStore';
 
 export interface LikesApi {
   isLiked(appid: number): boolean;
-  /** Catalog count adjusted with this device's own like (store games have no catalog count: 0 + yours). */
-  count(game: { appid: number; likes?: number }): number;
+  /** Catalog count adjusted with this device's own like (a game that is not in the catalog shows only yours). */
+  count(game: { appid: number; likes?: number; offCatalog?: true }): number;
   /** Gates on the account, flips the like at once and writes it; a failed write rolls back. */
   toggle(game: CatalogGame): void;
 }
@@ -201,7 +201,7 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
   }, [state, likesAtMs, commit]);
   const api = useMemo<LikesApi>(() => ({
     isLiked: (appid) => String(appid) in state.liked,
-    count: (g) => displayedLikes(g.likes ?? 0, g.appid, state, likesAtMs),
+    count: (g) => g.offCatalog ? (String(g.appid) in state.liked ? 1 : 0) : displayedLikes(g.likes ?? 0, g.appid, state, likesAtMs),
     toggle,
   }), [state, likesAtMs, toggle]);
 

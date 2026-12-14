@@ -384,6 +384,17 @@ describe('the count follows a catalog that changes', () => {
   });
 });
 
+test('a game that is not in the catalog shows only your own like, whatever the catalog date', async () => {
+  const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+  const { result } = await mount(remote);
+  const live = { ...game({ appid: 5, likes: 0 }), offCatalog: true as const };
+  expect(result.current.likes.count(live)).toBe(1);
+  await act(async () => { result.current.likes.toggle(live); });
+  await settle();
+  expect(result.current.likes.count(live)).toBe(0);
+  expect(result.current.likes.count({ ...live, appid: 6 })).toBe(0);
+});
+
 test('rapid like, unlike, like records the like signal once', async () => {
   const remote = fakeRemote();
   remote.hold = true;

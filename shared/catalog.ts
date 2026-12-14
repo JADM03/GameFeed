@@ -13,6 +13,8 @@ export interface CatalogGame {
   reviewCount: number; isFree: boolean;
   likes: number;                // trailer likes from Firestore likeCounts; 0 when unknown
   groups: GameGroup[]; quality: Quality; trailer: Trailer;
+  /** App only, never published: a game read live from the store that is not in the catalog (its `likes` means nothing). */
+  offCatalog?: true;
 }
 export interface Catalog {
   version: 1;
