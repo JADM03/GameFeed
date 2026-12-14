@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { HttpClient } from '../src/http.js';
 import { fetchLikeCounts } from '../src/firebase/likeCounts.js';
 
@@ -36,6 +36,19 @@ describe('fetchLikeCounts', () => {
       expect(u).toContain('pageSize=300');
       expect(u).toContain('/projects/p/databases/(default)/documents/likeCounts?');
     }
+  });
+
+  it('stops when the server repeats a page token', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { http, urls } = fakeHttp([
+      { documents: [doc('620', count('12'))], nextPageToken: 't' },
+      { documents: [doc('400', count('3'))], nextPageToken: 't' },
+      { documents: [doc('1', count('1'))], nextPageToken: 't' },
+    ]);
+    expect(await fetchLikeCounts(http, 'p', 'k')).toEqual({ '620': 12, '400': 3 });
+    expect(urls).toHaveLength(2);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('ignores malformed docs', async () => {

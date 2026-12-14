@@ -23,6 +23,7 @@ export async function fetchLikeCounts(
 ): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   let token: string | undefined;
+  const seen = new Set<string>();
   do {
     const page = await http.getJson<CountsPage>(pageUrl(projectId, apiKey, token));
     for (const d of page.documents ?? []) {
@@ -32,6 +33,13 @@ export async function fetchLikeCounts(
       counts[id] = Number(raw);
     }
     token = page.nextPageToken || undefined;
+    if (token !== undefined) {
+      if (seen.has(token)) {
+        console.warn('like counts: the server repeated a page token; stopping');
+        break;
+      }
+      seen.add(token);
+    }
   } while (token);
   return counts;
 }
