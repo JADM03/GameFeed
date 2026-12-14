@@ -1,4 +1,4 @@
-import type { Catalog, RegionPrices } from '@shared/catalog';
+import type { Catalog, CatalogGame, RegionPrices } from '@shared/catalog';
 import type { RegionCode } from '@shared/regions';
 import { DATA_BASE_URL } from '../config';
 
@@ -26,10 +26,21 @@ function isPrices(v: unknown): v is RegionPrices {
     && !!p.prices && typeof p.prices === 'object' && !Array.isArray(p.prices);
 }
 
-/** Catalogs published before tags existed have none: every game gets an empty list so nothing downstream breaks. */
+/**
+ * Catalogs published before tags or likes existed lack them: every game gets an empty tag list
+ * and 0 likes so nothing downstream breaks.
+ */
 function withTags(catalog: Catalog): Catalog {
-  if (catalog.games.every((g) => Array.isArray(g.tags))) return catalog;
-  return { ...catalog, games: catalog.games.map((g) => (Array.isArray(g.tags) ? g : { ...g, tags: [] })) };
+  const complete = (g: CatalogGame) => Array.isArray(g.tags) && typeof g.likes === 'number';
+  if (catalog.games.every(complete)) return catalog;
+  return {
+    ...catalog,
+    games: catalog.games.map((g) => (complete(g) ? g : {
+      ...g,
+      tags: Array.isArray(g.tags) ? g.tags : [],
+      likes: typeof g.likes === 'number' ? g.likes : 0,
+    })),
+  };
 }
 
 async function readJson(store: KeyValueStore, key: string): Promise<unknown> {

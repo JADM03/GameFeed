@@ -73,3 +73,13 @@ test('games of a catalog published without tags get an empty tag list, fresh and
   const cached = await loadCached(store, 'es');
   expect(cached!.catalog.games.every((g) => Array.isArray(g.tags))).toBe(true);
 });
+test('catalog without likes reads 0 for every game, and likes are kept when present', async () => {
+  const old = { ...catalog, games: [1, 2].map((appid) => { const { likes: _likes, ...rest } = game({ appid }); return rest; }) };
+  const store = memoryStore();
+  const fresh = await fetchFresh(fakeFetch({ '/catalog.json': old, '/prices/es.json': pricesEs }), store, 'es');
+  expect(fresh.catalog.games.map((g) => g.likes)).toEqual([0, 0]);
+  expect((await loadCached(store, 'es'))!.catalog.games.map((g) => g.likes)).toEqual([0, 0]);
+  const liked = { ...catalog, games: [game({ appid: 1, likes: 7 })] };
+  const kept = await fetchFresh(fakeFetch({ '/catalog.json': liked, '/prices/es.json': pricesEs }), memoryStore(), 'es');
+  expect(kept.catalog.games[0].likes).toBe(7);
+});

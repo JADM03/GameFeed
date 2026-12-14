@@ -2,7 +2,8 @@ import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { isEligible, isOnSale } from '../src/feed/eligibility';
 import { emptyProfile } from '../src/feed/profile';
 import { isNewRelease } from '../src/feed/filters';
-import { buildBatch } from '../src/feed/ranking';
+import { FEED_CONFIG } from '../src/feed/config';
+import { buildBatch, forYouScore, likeBoost } from '../src/feed/ranking';
 import { base, catalog, coldCatalog, prices, seeded } from './fixtures';
 import { game, prices as priceMap } from './helpers';
 
@@ -208,5 +209,25 @@ describe('popular share', () => {
     const games = [...mk(9800, 10, ['new'], ['Action']), ...mk(9000, 80, ['popular'])];
     const b = buildBatch({ ...base, games, prices: priceFor(games), rng: seeded(5), profile: warm });
     expect(b).toHaveLength(20);
+  });
+});
+
+describe('like boost', () => {
+  const profile = { ...emptyProfile(), weights: { RPG: 10 }, signalCount: 20 };
+  test('likeBoost is 0 without likes, grows, and is capped', () => {
+    expect(likeBoost(0)).toBe(0);
+    expect(likeBoost(100)).toBeGreaterThan(likeBoost(10));
+    expect(likeBoost(1e6)).toBeLessThanOrEqual(FEED_CONFIG.likeBoostMax);
+    expect(likeBoost(1e12)).toBe(FEED_CONFIG.likeBoostMax);
+  });
+  test('a liked game outranks an equal one without likes', () => {
+    const a = game({ appid: 1, genres: ['RPG'], likes: 50 });
+    const b = game({ appid: 2, genres: ['RPG'], likes: 0 });
+    expect(forYouScore(profile, a)).toBeGreaterThan(forYouScore(profile, b));
+  });
+  test('likes never beat a strong taste', () => {
+    const a = game({ appid: 1, genres: ['RPG'], likes: 0 });
+    const b = game({ appid: 2, genres: ['Puzzle'], likes: 1e6 });
+    expect(forYouScore(profile, a)).toBeGreaterThan(forYouScore(profile, b));
   });
 });

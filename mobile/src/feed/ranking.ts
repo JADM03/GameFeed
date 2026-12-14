@@ -86,6 +86,16 @@ function capPopularOnly(candidates: CatalogGame[], shown: number[], seen: number
   return candidates.filter((g) => !isPopularOnly(g) || keptIds.has(g.appid));
 }
 
+/** Small, capped nudge from a game's public like count; never enough to outweigh a strong taste. */
+export function likeBoost(likes: number, cfg: FeedConfig = FEED_CONFIG): number {
+  return Math.min(cfg.likeBoostMax, cfg.likeBoostScale * Math.log10(1 + Math.max(0, likes)));
+}
+
+/** For you score: taste plus the like nudge. */
+export function forYouScore(profile: Profile, game: CatalogGame, cfg: FeedConfig = FEED_CONFIG): number {
+  return scoreGame(profile, game) + likeBoost(game.likes, cfg);
+}
+
 export function buildBatch(input: BatchInput): CatalogGame[] {
   const { games, prices, profile, filter, platform, shown, rng } = input;
   const cfg = input.cfg ?? FEED_CONFIG;
@@ -133,11 +143,11 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
     ];
     main.push(...take(ok, mainSlots + exploreSlots - main.length));
   } else {
-    const scored = shuffle(ok, rng).map((g) => ({ g, score: scoreGame(profile, g) }));
+    const scored = shuffle(ok, rng).map((g) => ({ g, score: forYouScore(profile, g, cfg), taste: scoreGame(profile, g) }));
     const top = [...scored].sort((a, b) => b.score - a.score).slice(0, cfg.exploitTopK).map((x) => x.g);
     main = take(top, mainSlots);
     main.push(...take(ok, mainSlots - main.length));
-    const cold = scored.filter((x) => x.score <= 0).map((x) => x.g);
+    const cold = scored.filter((x) => x.taste <= 0).map((x) => x.g);
     const coldUnreviewedNew = unreviewedNew.filter((g) => scoreGame(profile, g) <= 0);
     explore = takeInOrder([...shuffle(cold.filter(isNewRelease), rng), ...coldUnreviewedNew], exploreSlots);
     explore.push(...take(cold, exploreSlots - explore.length));
