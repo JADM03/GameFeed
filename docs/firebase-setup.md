@@ -36,9 +36,23 @@ GameFeed usa Firebase para guardar el carrito, los juegos guardados, las carpeta
 
 Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}`, su carrito `users/{uid}/cart`, sus juegos guardados `users/{uid}/saved` y sus carpetas `users/{uid}/folders`) y validan los tipos básicos de lo que se guarda.
 
+También cubren el perfil público y los likes: cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas registradas (no anónimas) pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego.
+
 ## Cuando cambian las reglas
 
 Cada vez que `firebase/firestore.rules` cambia (por ejemplo, al añadir guardados o likes), hay que volver a publicarlo: copia el archivo entero en Firestore → Reglas → Publicar. Si no, Firestore rechaza los datos nuevos y no se sincronizan.
+
+## Probar las reglas
+
+Las reglas tienen tests que corren contra el emulador de Firestore, en local y sin tocar el proyecto real. Necesito Node y Java 21 o superior. La primera vez el emulador se descarga solo.
+
+```sh
+cd firebase
+npm install
+npm test
+```
+
+`npm test` arranca el emulador con `firebase/firestore.rules`, lanza los tests de `firebase/test/rules.test.ts` y lo apaga al terminar. Si cambio las reglas, los paso antes de copiarlas en la consola.
 
 ## 6. Pegar la configuración en la app
 

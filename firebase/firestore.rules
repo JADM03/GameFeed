@@ -5,6 +5,108 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    // Only non-anonymous accounts write usernames, profiles, likes and likeCounts.
+    function isRegistered() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.matches('^[a-z0-9_]{3,20}$');
+    }
+
+    function isValidAppid(appid) {
+      return appid.matches('^[0-9]+$');
+    }
+
+    function profilePath(uid) {
+      return /databases/$(database)/documents/profiles/$(uid);
+    }
+
+    function usernamePath(name) {
+      return /databases/$(database)/documents/usernames/$(name);
+    }
+
+    function likePath(uid, appid) {
+      return /databases/$(database)/documents/users/$(uid)/likes/$(appid);
+    }
+
+    function likeCountPath(appid) {
+      return /databases/$(database)/documents/likeCounts/$(appid);
+    }
+
+    // Counter value before this request; a missing counter counts as 0.
+    function countBefore(appid) {
+      return exists(likeCountPath(appid)) ? get(likeCountPath(appid)).data.count : 0;
+    }
+
+    // Counter value once the whole batch is applied; a missing counter counts as 0.
+    function countAfter(appid) {
+      return existsAfter(likeCountPath(appid)) ? getAfter(likeCountPath(appid)).data.count : 0;
+    }
+
+    // usernames/{name} = { uid }. A name is created only together with the
+    // profile pointing at it, and deleted only when the profile stops pointing at it.
+    match /usernames/{name} {
+      allow read: if true;
+      allow create: if isRegistered()
+        && isValidUsername(name)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && existsAfter(profilePath(request.auth.uid))
+        && getAfter(profilePath(request.auth.uid)).data.username == name;
+      allow update: if false;
+      allow delete: if isRegistered()
+        && resource.data.uid == request.auth.uid
+        && existsAfter(profilePath(request.auth.uid))
+        && getAfter(profilePath(request.auth.uid)).data.username != name;
+    }
+
+    // profiles/{uid} = { username, createdAt }. The username must be reserved by
+    // this uid after the batch; on a rename the old reservation must be gone.
+    match /profiles/{uid} {
+      allow read: if true;
+      allow create: if isOwner(uid) && isRegistered()
+        && request.resource.data.keys().hasOnly(['username', 'createdAt'])
+        && isValidUsername(request.resource.data.username)
+        && request.resource.data.createdAt is number
+        && existsAfter(usernamePath(request.resource.data.username))
+        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid;
+      allow update: if isOwner(uid) && isRegistered()
+        && request.resource.data.keys().hasOnly(['username', 'createdAt'])
+        && isValidUsername(request.resource.data.username)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && existsAfter(usernamePath(request.resource.data.username))
+        && getAfter(usernamePath(request.resource.data.username)).data.uid == uid
+        && (request.resource.data.username == resource.data.username
+            || !existsAfter(usernamePath(resource.data.username)));
+      allow delete: if false;
+    }
+
+    // likeCounts/{appid} = { count }. +1 only when the caller's like goes from
+    // missing to present in the same batch; -1 only when it goes from present to missing.
+    match /likeCounts/{appid} {
+      allow read: if true;
+      allow create: if isRegistered()
+        && isValidAppid(appid)
+        && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count == 1
+        && !exists(likePath(request.auth.uid, appid))
+        && existsAfter(likePath(request.auth.uid, appid));
+      allow update: if isRegistered()
+        && isValidAppid(appid)
+        && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count is int
+        && request.resource.data.count >= 0
+        && ((request.resource.data.count == resource.data.count + 1
+              && !exists(likePath(request.auth.uid, appid))
+              && existsAfter(likePath(request.auth.uid, appid)))
+            || (request.resource.data.count == resource.data.count - 1
+              && exists(likePath(request.auth.uid, appid))
+              && !existsAfter(likePath(request.auth.uid, appid))));
+      allow delete: if false;
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
@@ -43,6 +145,24 @@ service cloud.firestore {
           && request.resource.data.updatedAt is number
           && request.resource.data.deleted is bool;
         allow delete: if isOwner(uid);
+      }
+
+      // likes/{appid} = { appid, likedAt }. Creating or deleting a like must move
+      // likeCounts/{appid} by exactly +1 / -1 in the same batch.
+      match /likes/{appid} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isRegistered()
+          && isValidAppid(appid)
+          && request.resource.data.keys().hasOnly(['appid', 'likedAt'])
+          && request.resource.data.appid is number
+          && string(request.resource.data.appid) == appid
+          && request.resource.data.likedAt is number
+          && countAfter(appid) == countBefore(appid) + 1;
+        allow update: if false;
+        allow delete: if isOwner(uid) && isRegistered()
+          && isValidAppid(appid)
+          && exists(likeCountPath(appid))
+          && countAfter(appid) == countBefore(appid) - 1;
       }
 
       match /folders/{folderId} {

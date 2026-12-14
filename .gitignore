@@ -1,3 +1,4 @@
 node_modules/
 ingest/out/
 /data/
+firebase/*-debug.log
