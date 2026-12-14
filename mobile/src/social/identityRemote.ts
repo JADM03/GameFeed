@@ -14,16 +14,34 @@ const isPermissionDenied = (e: unknown) =>
   typeof e === 'object' && e !== null && 'code' in e && (e as { code: unknown }).code === 'permission-denied';
 
 /**
- * Firestore answers permission-denied for a name that already exists. On that error, asks again whether the name is
- * free: if it is now taken the failure is a UsernameTakenError, otherwise the original error is rethrown.
+ * Firestore answers permission-denied for a name that already exists. On that error, reads who owns the name: if it
+ * is the caller, an earlier attempt committed although the client saw an error, so the write counts as done; if it
+ * is someone else the failure is a UsernameTakenError; if it is free the original error is rethrown.
  */
-export async function guardTaken(write: () => Promise<void>, isAvailable: (name: string) => Promise<boolean>, name: string): Promise<void> {
+export async function guardTaken(
+  write: () => Promise<void>,
+  ownerOf: (name: string) => Promise<string | null>,
+  name: string,
+  uid: string,
+): Promise<void> {
   try {
     await write();
   } catch (e) {
-    if (isPermissionDenied(e) && !(await isAvailable(name))) throw new UsernameTakenError();
+    if (!isPermissionDenied(e)) throw e;
+    const owner = await ownerOf(name);
+    if (owner === uid) return;
+    if (owner !== null) throw new UsernameTakenError();
     throw e;
   }
+}
+
+/** The uid that holds a username, or null when it is free (or the document has no uid). */
+async function ownerOf(name: string): Promise<string | null> {
+  const { doc, getDoc } = require('firebase/firestore') as typeof import('firebase/firestore');
+  const snap = await getDoc(doc(getFirebase().db, 'usernames', name));
+  if (!snap.exists()) return null;
+  const uid = (snap.data() as { uid?: unknown }).uid;
+  return typeof uid === 'string' ? uid : '';
 }
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
@@ -48,7 +66,7 @@ export function firestoreIdentityRemote(): IdentityRemote {
         batch.set(doc(db, 'usernames', name), { uid });
         batch.set(doc(db, 'profiles', uid), { username: name, createdAt: Date.now() });
         await batch.commit();
-      }, remote.isAvailable, name);
+      }, ownerOf, name, uid);
     },
     rename(uid, from, to) {
       return guardTaken(async () => {
@@ -61,7 +79,7 @@ export function firestoreIdentityRemote(): IdentityRemote {
         batch.delete(doc(db, 'usernames', from));
         batch.set(doc(db, 'profiles', uid), { username: to, createdAt: typeof created === 'number' ? created : Date.now() });
         await batch.commit();
-      }, remote.isAvailable, to);
+      }, ownerOf, to, uid);
     },
   };
   return remote;

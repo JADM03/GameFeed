@@ -19,20 +19,23 @@ test('usernameProblem', () => {
 describe('guardTaken', () => {
   const denied = Object.assign(new Error('denied'), { code: 'permission-denied' });
   test('passes through success without reading', async () => {
-    const isAvailable = jest.fn(async () => true);
-    await guardTaken(async () => {}, isAvailable, 'juan');
-    expect(isAvailable).not.toHaveBeenCalled();
+    const ownerOf = jest.fn(async () => null);
+    await guardTaken(async () => {}, ownerOf, 'juan', 'u1');
+    expect(ownerOf).not.toHaveBeenCalled();
   });
-  test('a denial on a name that now exists is UsernameTakenError', async () => {
-    await expect(guardTaken(async () => { throw denied; }, async () => false, 'juan')).rejects.toBeInstanceOf(UsernameTakenError);
+  test('a denial on a name that now belongs to someone else is UsernameTakenError', async () => {
+    await expect(guardTaken(async () => { throw denied; }, async () => 'u2', 'juan', 'u1')).rejects.toBeInstanceOf(UsernameTakenError);
+  });
+  test('a denial on a name that is already mine means an earlier attempt committed: success', async () => {
+    await expect(guardTaken(async () => { throw denied; }, async () => 'u1', 'juan', 'u1')).resolves.toBeUndefined();
   });
   test('a denial on a free name rethrows the original error', async () => {
-    await expect(guardTaken(async () => { throw denied; }, async () => true, 'juan')).rejects.toBe(denied);
+    await expect(guardTaken(async () => { throw denied; }, async () => null, 'juan', 'u1')).rejects.toBe(denied);
   });
   test('other errors are rethrown without reading', async () => {
-    const isAvailable = jest.fn(async () => false);
+    const ownerOf = jest.fn(async () => 'u2');
     const boom = new Error('offline');
-    await expect(guardTaken(async () => { throw boom; }, isAvailable, 'juan')).rejects.toBe(boom);
-    expect(isAvailable).not.toHaveBeenCalled();
+    await expect(guardTaken(async () => { throw boom; }, ownerOf, 'juan', 'u1')).rejects.toBe(boom);
+    expect(ownerOf).not.toHaveBeenCalled();
   });
 });
