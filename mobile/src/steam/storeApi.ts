@@ -13,7 +13,7 @@ export type LiveOutcome = ({ kind: 'ok' } & LiveResult) | { kind: 'adult' } | { 
 
 /**
  * Tags and genres are English whatever the interface language: the catalog's are English, and similarity,
- * signals and Not interested compare against them (spec 7.2). Only prices follow the region.
+ * signals and Not interested compare against them. Only prices follow the region.
  */
 const DATA_LANG: StoreLang = 'english';
 

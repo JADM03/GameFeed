@@ -6,8 +6,8 @@ GameFeed usa Firebase para guardar el carrito, los juegos guardados, las carpeta
 
 1. Entra en <https://console.firebase.google.com> con tu cuenta de Google.
 2. Pulsa **Crear un proyecto** y ponle un nombre (por ejemplo `gamefeed`).
-3. Cuando pregunte por Google Analytics, **desactívalo** y pulsa **Crear proyecto**.
-4. No hace falta cambiar de plan: se queda en **Spark** (gratuito). No añadas tarjeta.
+3. Cuando pregunte por Google Analytics, desactívalo y pulsa **Crear proyecto**.
+4. No hace falta cambiar de plan: se queda en Spark (gratuito). No añadas tarjeta.
 
 ## 2. Añadir una app Web
 
@@ -26,7 +26,7 @@ GameFeed usa Firebase para guardar el carrito, los juegos guardados, las carpeta
 
 1. Entra en **Compilación → Firestore Database** y pulsa **Crear base de datos**.
 2. Si te deja elegir, usa una ubicación europea: `eur3 (Europe)` o `europe-west`. Después no se puede cambiar. Si aparece ya fijada (por ejemplo `nam5`, Estados Unidos), acéptala: la app funciona igual y solo añade unos milisegundos a la sincronización del carrito, que ocurre en segundo plano.
-3. Elige el **modo producción** y pulsa **Habilitar**.
+3. Elige el modo producción y pulsa **Habilitar**.
 
 ## 5. Publicar las reglas de seguridad
 
@@ -36,13 +36,13 @@ GameFeed usa Firebase para guardar el carrito, los juegos guardados, las carpeta
 
 Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}`, su carrito `users/{uid}/cart`, sus juegos guardados `users/{uid}/saved` y sus carpetas `users/{uid}/folders`) y validan los tipos básicos de lo que se guarda.
 
-## Actualizar las reglas tras el plan 4
+## Cuando cambian las reglas
 
-Si ya publicaste las reglas del paso 5, vuelve a publicarlas: copia **entero** el archivo `firebase/firestore.rules` en Firestore → **Reglas** → **Publicar**. Sin esto, Firestore rechazaría los juegos guardados, las carpetas y los nuevos campos de ajustes (`regionChosen`, `languageChosen`), y esos datos no se sincronizarían.
+Cada vez que `firebase/firestore.rules` cambia (por ejemplo, al añadir guardados o likes), hay que volver a publicarlo: copia el archivo entero en Firestore → Reglas → Publicar. Si no, Firestore rechaza los datos nuevos y no se sincronizan.
 
 ## 6. Pegar la configuración en la app
 
-Abre `mobile/src/firebase/config.ts` y sustituye **solo los valores** `REPLACE_...` por los del objeto que copiaste en el paso 2. No borres `export` ni la última línea (`isFirebaseConfigured`): sin ellas la app cree que Firebase no está configurado y no deja registrarse. Ejemplo:
+Abre `mobile/src/firebase/config.ts` y sustituye solo los valores `REPLACE_...` por los del objeto que copiaste en el paso 2. No borres `export` ni la última línea (`isFirebaseConfigured`): sin ellas la app cree que Firebase no está configurado y no deja registrarse. Ejemplo:
 
 ```ts
 export const firebaseConfig = {
@@ -59,4 +59,4 @@ En cuanto la `apiKey` ya no empiece por `REPLACE`, la app activa la sincronizaci
 
 ## Nota sobre la apiKey
 
-La `apiKey` de una app Web de Firebase **no es secreta**: solo identifica tu proyecto y es normal que vaya dentro de la app. La seguridad de tus datos la dan las **reglas de Firestore** del paso 5, no esa clave.
+La `apiKey` de una app Web de Firebase no es secreta: solo identifica tu proyecto y es normal que vaya dentro de la app. La seguridad de tus datos la dan las reglas de Firestore del paso 5, no esa clave.
