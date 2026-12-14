@@ -76,6 +76,7 @@ Para usar tu propio Firebase, sigue [docs/firebase-setup.md](docs/firebase-setup
 
 - App: `cd mobile && npx jest` y `npx tsc --noEmit`
 - Ingesta: `cd ingest && npm test`
+- Reglas de Firestore: `cd firebase && npm test` (necesita Java 21)
 
 ## Lo siguiente
 

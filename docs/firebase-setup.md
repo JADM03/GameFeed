@@ -81,3 +81,7 @@ En cuanto la `apiKey` ya no empiece por `REPLACE`, la app activa la sincronizaci
 ## Nota sobre la apiKey
 
 La `apiKey` de una app Web de Firebase no es secreta: solo identifica tu proyecto y es normal que vaya dentro de la app. La seguridad de tus datos la dan las reglas de Firestore del paso 5, no esa clave.
+
+## 7. Apuntar la ingesta a tu proyecto
+
+La ingesta lee los contadores de likes de tu proyecto. Abre `.github/workflows/ingest.yml` y cambia `FIREBASE_PROJECT_ID` y `FIREBASE_WEB_API_KEY` por el `projectId` y la `apiKey` del objeto que copiaste en el paso 2. Si los dejas como están, el catálogo se llena con los likes de otro proyecto.
