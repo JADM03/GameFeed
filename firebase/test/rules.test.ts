@@ -14,7 +14,7 @@ import {
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 const A = 'userA';
 const B = 'userB';
@@ -273,6 +273,53 @@ describe('likes and counters', () => {
       [`likeCounts/${APPID}`]: { count: 0 },
     });
     await assertFails(unlikeBatch(registered(A), A, APPID));
+  });
+
+  it('a non-integer counter (1.5) is denied', async () => {
+    await assertFails(likeBatch(registered(A), A, APPID, { count: 1.5 }));
+  });
+
+  it('a first counter written as the double 1.0 is denied', async () => {
+    // The JS SDK sends whole numbers as integers, so commit through the
+    // emulator REST API with an explicit doubleValue and an unsigned mock token.
+    const encode = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const now = Math.floor(Date.now() / 1000);
+    const token = [
+      encode({ alg: 'none', typ: 'JWT' }),
+      encode({
+        iss: 'https://securetoken.google.com/demo-gamefeed',
+        aud: 'demo-gamefeed',
+        sub: A,
+        user_id: A,
+        iat: now,
+        exp: now + 3600,
+        auth_time: now,
+        firebase: { sign_in_provider: 'password', identities: {} },
+      }),
+      '',
+    ].join('.');
+    const root = 'projects/demo-gamefeed/databases/(default)/documents';
+    const commit = (count: Record<string, unknown>) =>
+      fetch(`http://127.0.0.1:8080/v1/${root}:commit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          writes: [
+            {
+              update: {
+                name: `${root}/users/${A}/likes/${APPID}`,
+                fields: { appid: { integerValue: APPID }, likedAt: { integerValue: '2000' } },
+              },
+            },
+            { update: { name: `${root}/likeCounts/${APPID}`, fields: { count } } },
+          ],
+        }),
+      });
+    const asDouble = await commit({ doubleValue: 1.0 });
+    expect(asDouble.status).toBe(403);
+    // Control: the same request with an integer passes, so the token and shape are right.
+    const asInt = await commit({ integerValue: '1' });
+    expect(asInt.status).toBe(200);
   });
 
   it('extra fields on the counter are denied', async () => {

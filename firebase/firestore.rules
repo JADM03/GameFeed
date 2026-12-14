@@ -90,6 +90,7 @@ service cloud.firestore {
       allow create: if isRegistered()
         && isValidAppid(appid)
         && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count is int
         && request.resource.data.count == 1
         && !exists(likePath(request.auth.uid, appid))
         && existsAfter(likePath(request.auth.uid, appid));
@@ -157,11 +158,13 @@ service cloud.firestore {
           && request.resource.data.appid is number
           && string(request.resource.data.appid) == appid
           && request.resource.data.likedAt is number
+          && countAfter(appid) is int
           && countAfter(appid) == countBefore(appid) + 1;
         allow update: if false;
         allow delete: if isOwner(uid) && isRegistered()
           && isValidAppid(appid)
           && exists(likeCountPath(appid))
+          && countAfter(appid) is int
           && countAfter(appid) == countBefore(appid) - 1;
       }
 
