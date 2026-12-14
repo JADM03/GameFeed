@@ -216,16 +216,19 @@ function MissingDetails({ game: record }: { game: SavedGame }) {
           <Ionicons name="open-outline" size={22} color="#000" />
           <Text style={styles.cartText}>{copy.viewOnSteam}</Text>
         </Pressable>
-        <Pressable
-          style={[styles.saveButton, saved && styles.saveButtonOn]}
-          onPress={toggle}
-          accessibilityRole="button"
-          accessibilityLabel={saved ? copy.saved : copy.save}
-          accessibilityState={{ selected: saved }}
-        >
-          <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
-          <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
-        </Pressable>
+        <View style={styles.saveRow}>
+          <Pressable
+            style={[styles.saveButton, styles.saveGrow, saved && styles.saveButtonOn]}
+            onPress={toggle}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? copy.saved : copy.save}
+            accessibilityState={{ selected: saved }}
+          >
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
+            <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
+          </Pressable>
+          <ShareButton game={{ appid, name }} variant="row" />
+        </View>
       </View>
     </ScrollView>
   );

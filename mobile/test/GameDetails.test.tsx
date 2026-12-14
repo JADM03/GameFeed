@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Share } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as expoVideo from 'expo-video';
 import { MuteProvider } from '../src/feed/MuteProvider';
@@ -254,6 +254,19 @@ test('the details page shows the heart with its count and Share next to Save', a
   mockAppid = '10';
   await renderDetails();
   expect(await screen.findByLabelText(copy.like)).toBeTruthy();
+  expect(screen.getByText('0')).toBeTruthy();
   expect(screen.getByLabelText(copy.share)).toBeTruthy();
   expect(screen.getByLabelText(copy.save)).toBeTruthy();
+});
+
+test('a saved game that left the catalog still shows Share, with no heart', async () => {
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
+  try {
+    await renderView(50, { extra: <SaveOnMount saved={gone} /> });
+    await fireEvent.press(await screen.findByLabelText(copy.share));
+    expect(share).toHaveBeenCalledWith({ message: 'Check out Gone Game on Steam — https://store.steampowered.com/app/50/' });
+    expect(screen.queryByLabelText(copy.like)).toBeNull();
+  } finally {
+    share.mockRestore();
+  }
 });
