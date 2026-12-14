@@ -149,3 +149,19 @@ test('the no-trailer page offers Not interested for the resolved game', async ()
   await fireEvent.press(screen.getByRole('button', { name: 'Not interested' }));
   expect(onNotInterested).toHaveBeenCalledWith(expect.objectContaining({ appid: 777, name: 'Store Game' }));
 });
+
+test('the no-trailer page shows heart, Save and Share', async () => {
+  fetchLive.mockResolvedValue(live({ trailer: null }));
+  await render(<StoreGameItem {...makeProps()} />);
+  expect(await screen.findByText('$9.99')).toBeTruthy();
+  expect(screen.getByLabelText('Like')).toBeTruthy();
+  expect(screen.getByLabelText('Save')).toBeTruthy();
+  expect(screen.getByLabelText('Share')).toBeTruthy();
+});
+
+test('a game not sold in the region keeps Share but has no heart', async () => {
+  fetchLive.mockResolvedValue(live({}, null));
+  await render(<StoreGameItem {...makeProps()} stub={tapped} />);
+  expect(await screen.findByLabelText('Share')).toBeTruthy();
+  expect(screen.queryByLabelText('Like')).toBeNull();
+});

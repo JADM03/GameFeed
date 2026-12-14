@@ -21,7 +21,7 @@ export interface LikesApi {
   toggle(game: CatalogGame): void;
 }
 
-const LikesContext = createContext<LikesApi | null>(null);
+export const LikesContext = createContext<LikesApi | null>(null);
 
 /** Everything that belongs to one session; a new one replaces it on any session change, which orphans late results. */
 interface Epoch {

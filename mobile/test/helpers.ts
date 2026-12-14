@@ -125,6 +125,9 @@ export const enSettings: Settings = { version: 1, region: 'us', language: 'en', 
 
 type RenderOptions = NonNullable<Parameters<typeof import('@testing-library/react-native').render>[1]>;
 
+/** A likes API with nobody liking anything, for tests that render trailers without the real provider. */
+export const fakeLikes = { isLiked: () => false, count: (g: { likes?: number }) => g.likes ?? 0, toggle: () => {} };
+
 /**
  * render() inside Settings, Profile and Cart providers that start in English and empty, and never touch real storage.
  * `cartStore` lets a test start from a stored cart.
@@ -141,7 +144,9 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
       const { SavedProvider } = require('../src/saved/SavedProvider') as typeof import('../src/saved/SavedProvider');
       const { ToastProvider } = require('../src/components/Toast') as typeof import('../src/components/Toast');
       const { SaveActionProvider } = require('../src/components/FolderSheet') as typeof import('../src/components/FolderSheet');
-      const actions = React.createElement(SaveActionProvider, { children });
+      const { LikesContext } = require('../src/social/LikesProvider') as typeof import('../src/social/LikesProvider');
+      const likes = React.createElement(LikesContext.Provider, { value: fakeLikes, children });
+      const actions = React.createElement(SaveActionProvider, { children: likes });
       const toasts = React.createElement(ToastProvider, { children: actions });
       const saved = React.createElement(SavedProvider, { store: memoryStore(), children: toasts });
       const cart = React.createElement(CartProvider, { store: cartStore ?? memoryStore(), children: saved });

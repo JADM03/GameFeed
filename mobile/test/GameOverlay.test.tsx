@@ -45,9 +45,16 @@ test('the sound icon is a button that calls onToggleMute', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Sound off' }));
   expect(onToggleMute).toHaveBeenCalledTimes(1);
 });
-test('the side buttons are Save, Mute, Info in that order', async () => {
+test('the side buttons are Like, Save, Share, Mute, Info in that order', async () => {
   await render(<GameOverlay game={g} currency="USD" muted onToggleMute={jest.fn()} onInfo={jest.fn()} />);
   const labels = screen.getAllByRole('button').map((n) => n.props.accessibilityLabel ?? n.props['aria-label']);
-  expect(labels).toEqual(['Save', 'Sound off', 'Game details']);
+  expect(labels).toEqual(['Like', 'Save', 'Share', 'Sound off', 'Game details']);
   expect(screen.queryByLabelText('Add to cart')).toBeNull();
+});
+test('with answers the rail starts with them, then heart, Save, Share', async () => {
+  const answers = { interested: false, onNotInterested: jest.fn(), onInterested: jest.fn() };
+  await render(<GameOverlay game={g} currency="USD" muted onToggleMute={jest.fn()} onInfo={jest.fn()} onFullScreen={jest.fn()} answers={answers} />);
+  const labels = screen.getAllByRole('button').map((n) => n.props.accessibilityLabel ?? n.props['aria-label']);
+  expect(labels.slice(0, 5)).toEqual(['Not interested', 'Interested', 'Like', 'Save', 'Share']);
+  expect(labels.slice(-1)).toEqual(['Game details']);
 });

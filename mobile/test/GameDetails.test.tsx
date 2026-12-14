@@ -249,3 +249,11 @@ test('the full screen and sound buttons sit above the timeline band', async () =
   expect(flat(screen.getByLabelText(copy.fullScreen)).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
   expect(flat(screen.getByLabelText(copy.soundOff)).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
 });
+
+test('the details page shows the heart with its count and Share next to Save', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  expect(await screen.findByLabelText(copy.like)).toBeTruthy();
+  expect(screen.getByLabelText(copy.share)).toBeTruthy();
+  expect(screen.getByLabelText(copy.save)).toBeTruthy();
+});

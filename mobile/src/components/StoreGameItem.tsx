@@ -12,7 +12,9 @@ import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
 import { PriceLine } from './GameOverlay';
+import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
+import { ShareButton } from './ShareButton';
 import { TrailerItem, type TrailerItemProps } from './TrailerItem';
 
 export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted' | 'onAddToCart'> {
@@ -127,7 +129,9 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
               <Ionicons name="close-circle-outline" size={30} color="#fff" />
             </Pressable>
           )}
+          {eligible && <LikeButton game={game} />}
           {eligible && <SaveButton game={game} />}
+          <ShareButton game={game} />
           {eligible && (
           <Pressable
             style={styles.action}

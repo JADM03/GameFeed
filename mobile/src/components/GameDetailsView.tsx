@@ -16,6 +16,8 @@ import { useSaved } from '../saved/SavedProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import { ErrorState } from './ErrorState';
 import { useSaveAction } from './FolderSheet';
+import { LikeButton } from './LikeButton';
+import { ShareButton } from './ShareButton';
 import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
 import { FullScreenButton } from './FullScreenButton';
@@ -154,16 +156,20 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
           <Ionicons name={inCart ? 'checkmark' : 'cart-outline'} size={22} color={inCart ? '#fff' : '#000'} />
           <Text style={[styles.cartText, inCart && styles.cartTextOn]}>{inCart ? copy.inCart : copy.addToCart}</Text>
         </Pressable>
-        <Pressable
-          style={[styles.saveButton, saved && styles.saveButtonOn]}
-          onPress={() => toggleSave(game)}
-          accessibilityRole="button"
-          accessibilityLabel={saved ? copy.saved : copy.save}
-          accessibilityState={{ selected: saved }}
-        >
-          <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
-          <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
-        </Pressable>
+        <View style={styles.saveRow}>
+          <Pressable
+            style={[styles.saveButton, styles.saveGrow, saved && styles.saveButtonOn]}
+            onPress={() => toggleSave(game)}
+            accessibilityRole="button"
+            accessibilityLabel={saved ? copy.saved : copy.save}
+            accessibilityState={{ selected: saved }}
+          >
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
+            <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
+          </Pressable>
+          <LikeButton game={game} variant="row" />
+          <ShareButton game={game} variant="row" />
+        </View>
         {game.releaseDateRaw !== '' && <Text style={styles.meta}>{game.releaseDateRaw}</Text>}
         {!game.comingSoon && <Text style={styles.meta}>{copy.reviews(game.reviewCount)}</Text>}
         <Tags items={game.genres} />
@@ -250,6 +256,8 @@ const styles = StyleSheet.create({
   cartText: { color: '#000', fontSize: 17, fontWeight: '700' },
   cartTextOn: { color: '#fff' },
   saveButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)' },
+  saveRow: { flexDirection: 'row', gap: 10 },
+  saveGrow: { flex: 1 },
   saveButtonOn: { borderWidth: 1, borderColor: '#a4d007' },
   saveText: { color: '#fff', fontSize: 17, fontWeight: '700' },
   meta: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },

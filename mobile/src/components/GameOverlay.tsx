@@ -6,7 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
 import { FullScreenButton } from './FullScreenButton';
+import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
+import { ShareButton } from './ShareButton';
 
 interface Props {
   game: CatalogGame;
@@ -76,7 +78,9 @@ export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo
             </Pressable>
           </>
         )}
+        <LikeButton game={game} />
         <SaveButton game={game} />
+        <ShareButton game={game} />
         <Pressable style={styles.action} onPress={onToggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
           <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color="#fff" />
         </Pressable>
