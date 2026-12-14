@@ -73,12 +73,16 @@ GameFeed pasa de ser una experiencia individual a tener una capa social. El prim
 - **Nombre:** 3–20 caracteres, solo `a-z`, `0-9` y `_`, siempre en minúsculas (el móvil lo convierte antes de enviarlo). Un nombre solo se crea si no existe; solo su dueño lo puede borrar. `profiles/{uid}.username` debe coincidir con un `usernames/{name}` cuyo `uid` sea el del usuario (comprobado con `getAfter` en la misma operación).
 - **Cambiar de nombre:** en una sola operación se crea el nombre nuevo, se borra el viejo y se actualiza el perfil.
 - **Like:** en una sola operación (batch) se crea `users/{uid}/likes/{appid}` y se suma 1 a `likeCounts/{appid}` (o se crea con `count: 1`). Quitar el like borra el documento y resta 1. Las reglas del contador solo aceptan **+1 si el like de ese usuario pasa de no existir a existir en esa operación** y **−1 si pasa de existir a no existir** (con `exists`/`existsAfter` sobre `users/{request.auth.uid}/likes/{appid}`). El contador nunca baja de 0 ni acepta otros campos.
+- **El acoplamiento va en los dos sentidos** (decisión del constructor, tras la revisión previa): las reglas de `users/{uid}/likes/{appid}` también exigen que la misma operación mueva el contador (al crear, `getAfter(likeCounts/{appid}).count` = valor anterior + 1, contando 0 si no existía; al borrar, − 1). Así no se puede borrar el like sin restar, ni crearlo sin sumar.
+- `{appid}` debe ser un número (solo dígitos) en `likes` y `likeCounts`, para que nadie cree contadores basura que la ingesta tendría que leer.
+- **Una sola reserva por cuenta:** crear o borrar `usernames/{name}` exige, en la misma operación, que `profiles/{uid}.username` pase a ser (o deje de ser) ese nombre (`getAfter`). Así nadie acapara nombres ni deja un perfil apuntando a un nombre borrado.
 - Con esto, cada persona aporta como mucho 1 al contador de cada juego.
 
 ### 7.2 Perfil y nombre de usuario
 
 - **Cuándo se elige:** al crear la cuenta (pantalla de Ajustes) se pide el nombre junto al correo y la contraseña. Las cuentas registradas que ya existen sin nombre lo eligen la primera vez que intenten dar like (o desde Ajustes).
-- **Comprobación al escribir:** mientras se escribe se valida el formato; al confirmar se intenta reservar. Si ya está cogido: «Ese nombre ya está en uso».
+- **Comprobación al escribir:** mientras se escribe se valida el formato y se consulta si el nombre está libre (lectura de `usernames/{name}`); al confirmar se intenta reservar. Si ya está cogido: «Ese nombre ya está en uso».
+- **Orden al crear la cuenta** (decisión del constructor): se comprueba que el nombre está libre, se crea la cuenta (enlazando la anónima, como hoy), se fuerza la renovación del token (`getIdToken(true)`, para que las reglas vean que ya no es anónima) y se reserva el nombre. Si otra persona lo reservó justo en medio, la cuenta queda creada sin nombre y se le pide otro en ese momento (mismo camino que las cuentas antiguas sin nombre).
 - **Ajustes** muestra una sección de perfil: avatar con la inicial, `@nombre` y «Cambiar nombre».
 - **Anónimos:** ven los contadores, pero al tocar el corazón aparece un aviso «Crea una cuenta para dar like» con un botón que lleva a Ajustes.
 - **Al cerrar sesión** la app vuelve a la cuenta anónima, como hoy; los likes locales se limpian y se recargan al iniciar sesión.
@@ -93,8 +97,8 @@ GameFeed pasa de ser una experiencia individual a tener una capa social. El prim
 │        ↗      │ ← Compartir (nuevo)
 ```
 - El corazón va encima de «Guardar» en el lateral.
-- **Contador mostrado** = `game.likes` del catálogo, ajustado con tu like: +1 si te gusta ahora y tu like es posterior a la fecha del catálogo (`generatedAt`); −1 si te gustaba en el catálogo y lo has quitado. Formato corto: 999, 1,2 K, 3,4 M.
-- **Toque:** cambia el estado al instante (optimista) y escribe en Firestore. Si falla, vuelve atrás y avisa con un mensaje breve.
+- **Contador mostrado** = `game.likes` del catálogo, ajustado con tu like: +1 si te gusta ahora y tu like es posterior a la fecha del catálogo (`generatedAt`); −1 si te gustaba antes de esa fecha y lo has quitado. Para saberlo, el móvil guarda la fecha de cada like y, al quitarlo, una marca local con la fecha del like quitado (decisión del constructor). Es una aproximación: los cambios hechos en otro dispositivo o un reloj del móvil desajustado pueden desviar el número en ±1 hasta la siguiente pasada de la ingesta. Formato corto: 999, 1,2 K, 3,4 M.
+- **Toque:** cambia el estado al instante (optimista) y escribe en Firestore. Si el servidor lo rechaza, vuelve atrás y avisa con un mensaje breve. Sin conexión no se puede llegar aquí (la pantalla «Sin conexión» tapa la app); si la escritura queda pendiente por un corte breve, el estado optimista se mantiene hasta que el servidor responda (decisión del constructor).
 - **Doble toque sigue siendo «añadir al carrito»**, no like (decisión ya tomada en el plan 4).
 - Tus likes se cargan de `users/{uid}/likes` al iniciar sesión (una lectura por like) y se guardan en el móvil para el arranque rápido, igual que el carrito.
 - **Juegos de la tienda que no están en el catálogo** (feed de búsqueda): se puede dar like; su contador muestra solo el tuyo hasta que el juego entre en el catálogo.
@@ -105,7 +109,7 @@ GameFeed pasa de ser una experiencia individual a tener una capa social. El prim
 ### 7.4 Influencia en el feed de todos
 
 - La ingesta lee todos los `likeCounts` en cada pasada (API web de Firestore, `GET …/documents/likeCounts` paginado) y escribe `likes: number` en cada juego del catálogo (0 si no tiene).
-- El proyecto y la clave web se pasan a la ingesta como variables del workflow (`FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`), que no son secretas. Si faltan o la lectura falla, la pasada sigue y todos los juegos quedan con su último valor conocido (o 0).
+- El proyecto y la clave web se pasan a la ingesta como variables de entorno escritas directamente en `ingest.yml` (`FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`): no son secretas (ya van dentro de la app), así que el autor no tiene que configurar nada en GitHub (decisión del constructor). Coste: una lectura por juego con likes en cada pasada, 4 pasadas al día. Si faltan o la lectura falla, la pasada sigue y todos los juegos quedan con su último valor conocido (o 0).
 - **«Para ti»:** los juegos con más likes reciben un pequeño impulso en su puntuación, que crece despacio con el número de likes (por ejemplo, logarítmico) y tiene un tope. Nunca debe pesar más que los gustos propios del usuario. La fórmula exacta la decide quien lo construya, con tests.
 - `CatalogGame` gana `likes: number`. La app trata como 0 un catálogo sin ese campo (catálogos antiguos en caché).
 
