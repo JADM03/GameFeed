@@ -160,18 +160,23 @@ export interface IngestOptions {
   likeCounts?: () => Promise<Record<string, number>>;
 }
 
-// Fills game.likes from the fresh counts, else the previous catalog, else 0.
+// Fills game.likes from the fresh counts, else the previous catalog, else 0. Returns the instant the counts were
+// read (ISO) so the app knows which likes they include, or undefined when no counts were read this run.
 async function applyLikes(
   games: CatalogGame[],
   previous: Record<string, number>,
   load: IngestOptions['likeCounts'],
-): Promise<void> {
+  readAt: () => string,
+): Promise<string | undefined> {
   let counts: Record<string, number> | null = null;
+  let likesAt: string | undefined;
   if (load) {
     try {
+      likesAt = readAt();
       counts = await load();
       console.log(`like counts read: ${Object.keys(counts).length}`);
     } catch (err) {
+      likesAt = undefined;
       console.warn(`like counts failed; keeping previous likes: ${errMsg(err)}`);
     }
   }
@@ -179,6 +184,7 @@ async function applyLikes(
     const key = String(g.appid);
     g.likes = counts ? (counts[key] ?? 0) : (previous[key] ?? 0);
   }
+  return likesAt;
 }
 
 export async function runIngest(
@@ -270,7 +276,8 @@ export async function runIngest(
   logPhase('tags', phaseStart);
 
   // 4c. like counts from Firestore (public collection, read through REST)
-  await applyLikes(games, state.previousLikes, options.likeCounts);
+  const likesAt = await applyLikes(games, state.previousLikes, options.likeCounts,
+    () => new Date(now.getTime() + clock() - runStart).toISOString());
 
   // 5. prices per region
   phaseStart = performance.now();
@@ -354,7 +361,7 @@ export async function runIngest(
   for (const g of games) previousLikes[String(g.appid)] = g.likes;
 
   return {
-    catalog: { version: 1, generatedAt: nowIso, games },
+    catalog: { version: 1, generatedAt: nowIso, ...(likesAt !== undefined ? { likesAt } : {}), games },
     prices,
     state: {
       detailsCache, tagsCache, history, previousPrices: prices, previousLikes,

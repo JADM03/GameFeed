@@ -14,7 +14,13 @@ export interface CatalogGame {
   likes: number;                // trailer likes from Firestore likeCounts; 0 when unknown
   groups: GameGroup[]; quality: Quality; trailer: Trailer;
 }
-export interface Catalog { version: 1; generatedAt: string; games: CatalogGame[] }
+export interface Catalog {
+  version: 1;
+  generatedAt: string;
+  /** When the like counts were read (ISO); absent when the run read none. Likes made before it are counted in `likes`. */
+  likesAt?: string;
+  games: CatalogGame[];
+}
 export interface PriceEntry { initial: number; final: number; discountPercent: number; formatted: string; saleEndsAt?: string }
 // See CatalogGame.comingSoon: absent prices for upcoming games mean "not purchasable yet".
 export interface RegionPrices { version: 1; region: string; currency: string; generatedAt: string; prices: Record<string, PriceEntry> }

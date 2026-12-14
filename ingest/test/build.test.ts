@@ -141,6 +141,33 @@ describe('runIngest', () => {
     expect(res.state.previousLikes).toEqual({ '1': 7, '5': 0 });
   });
 
+  it('stamps likesAt at the moment of the read, not at the start of the run', async () => {
+    const { http } = fakeHttp(baseTable());
+    let t = 0;
+    const clock = () => t;
+    const res = await runIngest(http, emptyState(), cfg, NOW, clock, {
+      likeCounts: async () => ({ '1': 7 }),
+    });
+    expect(res.catalog.likesAt).toBe(NOW.toISOString());
+    const { http: http2 } = fakeHttp(baseTable());
+    let calls = 0;
+    const slow = () => (calls++ === 0 ? 0 : 20 * 60_000);
+    const res2 = await runIngest(http2, emptyState(), cfg, NOW, slow, { likeCounts: async () => ({ '1': 7 }) });
+    expect(res2.catalog.generatedAt).toBe(NOW.toISOString());
+    expect(res2.catalog.likesAt).toBe(new Date(NOW.getTime() + 20 * 60_000).toISOString());
+    expect(t).toBe(0);
+  });
+
+  it('omits likesAt when no counts were read', async () => {
+    const { http } = fakeHttp(baseTable());
+    expect((await runIngest(http, emptyState(), cfg, NOW)).catalog).not.toHaveProperty('likesAt');
+    const { http: http2 } = fakeHttp(baseTable());
+    const res = await runIngest(http2, emptyState(), cfg, NOW, Date.now, {
+      likeCounts: async () => { throw new Error('boom'); },
+    });
+    expect(res.catalog).not.toHaveProperty('likesAt');
+  });
+
   it('keeps going when the counts read fails', async () => {
     const state = emptyState();
     state.previousLikes = { '1': 9 };
