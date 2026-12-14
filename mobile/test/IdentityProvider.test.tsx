@@ -5,6 +5,10 @@ import { IdentityProvider, useIdentity, type Identity } from '../src/social/Iden
 import { UsernameFormatError, UsernameTakenError } from '../src/social/username';
 import { fakeAuthService, fakeIdentityRemote, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
 
+let appState: ReturnType<typeof import('./helpers').fakeAppState> | undefined;
+// The retry test mocks AppState; its tree unmounts after the test and still needs the mocked subscription, so it is restored once the file is done.
+afterAll(() => { appState?.restore(); });
+
 let identity: Identity;
 let auth: AuthApi;
 function Probe() {
@@ -129,24 +133,22 @@ test('renaming moves the reservation; a taken name rejects and keeps the old one
 
 test('a failed profile read is retried when the app becomes active again', async () => {
   const { fakeAppState } = require('./helpers') as typeof import('./helpers');
-  // Not restored: the mounted tree unmounts after the test and still needs the mocked subscription to remove.
-  const appState = fakeAppState();
-  {
-    const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
-    const remote = fakeIdentityRemote({ juan: 'user-2' });
-    const load = remote.loadProfile.bind(remote);
-    let fail = true;
-    remote.loadProfile = async (uid) => { if (fail) throw new Error('offline'); return load(uid); };
-    await mount(svc, remote);
-    await act(() => auth.signIn('a@b.co', 'secret1'));
-    await act(async () => {});
-    expect(identity.status).toBe('loading');
+  const fake = fakeAppState();
+  appState = fake;
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const remote = fakeIdentityRemote({ juan: 'user-2' });
+  const load = remote.loadProfile.bind(remote);
+  let fail = true;
+  remote.loadProfile = async (uid) => { if (fail) throw new Error('offline'); return load(uid); };
+  await mount(svc, remote);
+  await act(() => auth.signIn('a@b.co', 'secret1'));
+  await act(async () => {});
+  expect(identity.status).toBe('loading');
 
-    fail = false;
-    await act(async () => appState.emit('background'));
-    await act(async () => appState.emit('active'));
-    await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
-  }
+  fail = false;
+  await act(async () => fake.emit('background'));
+  await act(async () => fake.emit('active'));
+  await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
 });
 
 test('signing out while the reservation is in flight does not name the anonymous session', async () => {
