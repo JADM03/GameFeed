@@ -36,7 +36,16 @@ GameFeed usa Firebase para guardar el carrito, los juegos guardados, las carpeta
 
 Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}`, su carrito `users/{uid}/cart`, sus juegos guardados `users/{uid}/saved` y sus carpetas `users/{uid}/folders`) y validan los tipos básicos de lo que se guarda.
 
-También cubren el perfil público y los likes: cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas registradas (no anónimas) pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego.
+Además hay cuatro colecciones para lo social:
+
+- `usernames/{nombre}`: la reserva de un nombre de usuario (guarda el `uid` de su dueño).
+- `profiles/{uid}`: el perfil público, de momento solo el nombre.
+- `users/{uid}/likes/{appid}`: los juegos a los que has dado like (solo los lees tú).
+- `likeCounts/{appid}`: cuántos likes tiene cada juego. Es público, también sin sesión, porque la ingesta lo lee para copiarlo al catálogo.
+
+Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas con correo (no anónimas) pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego.
+
+Si ya tenías las reglas publicadas de antes, tienes que publicarlas otra vez con este cambio: Firestore → Reglas → pega el contenido completo de `firebase/firestore.rules` → Publicar. Sin eso, los likes y los nombres fallan.
 
 ## Cuando cambian las reglas
 
