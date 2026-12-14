@@ -77,7 +77,7 @@ function fakeHttp(table: Table) {
   return { http, urls };
 }
 
-const emptyState = (): IngestState => ({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {} });
+const emptyState = (): IngestState => ({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {}, previousLikes: {} });
 
 function addPopular(t: Table, top: number[], reviewed: number[]) {
   t[searchUrl('popular', 0, 100)] = html(top);
@@ -132,6 +132,33 @@ describe('runIngest', () => {
     expect(res.prices.us!.currency).toBe('USD');
     expect(res.state.history.us!['1']!.lowestFinal).toBe(1000);
     expect(res.state.previousPrices).toEqual(res.prices);
+  });
+
+  it('writes likes from counts and 0 when missing', async () => {
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, emptyState(), cfg, NOW, Date.now, { likeCounts: async () => ({ '1': 7, '99': 4 }) });
+    expect(res.catalog.games.map((g) => [g.appid, g.likes]).sort()).toEqual([[1, 7], [5, 0]]);
+    expect(res.state.previousLikes).toEqual({ '1': 7, '5': 0 });
+  });
+
+  it('keeps going when the counts read fails', async () => {
+    const state = emptyState();
+    state.previousLikes = { '1': 9 };
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, state, cfg, NOW, Date.now, {
+      likeCounts: async () => {
+        throw new Error('boom');
+      },
+    });
+    expect(res.catalog.games.map((g) => [g.appid, g.likes]).sort()).toEqual([[1, 9], [5, 0]]);
+  });
+
+  it('keeps previous likes when no loader is given', async () => {
+    const state = emptyState();
+    state.previousLikes = { '5': 2 };
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, state, cfg, NOW);
+    expect(res.catalog.games.map((g) => [g.appid, g.likes]).sort()).toEqual([[1, 0], [5, 2]]);
   });
 
   it('usa la caché vigente sin pedir detalles', async () => {

@@ -38,6 +38,8 @@ export interface IngestState {
   tagsCache: Record<string, CachedTags>;
   history: Record<string, PriceHistory>;
   previousPrices: Record<string, RegionPrices>;
+  /** appid -> likes from the previously published catalog; the fallback when counts cannot be read. */
+  previousLikes: Record<string, number>;
   /** When every paid game last got a fresh price; absent before the first recorded full refresh. */
   lastFullPriceRefreshAt?: string;
 }
@@ -153,12 +155,39 @@ function idsToRefresh(
     .map((g) => g.appid);
 }
 
+export interface IngestOptions {
+  /** Reads the like counts (appid -> likes). Absent: games keep their previous likes. */
+  likeCounts?: () => Promise<Record<string, number>>;
+}
+
+// Fills game.likes from the fresh counts, else the previous catalog, else 0.
+async function applyLikes(
+  games: CatalogGame[],
+  previous: Record<string, number>,
+  load: IngestOptions['likeCounts'],
+): Promise<void> {
+  let counts: Record<string, number> | null = null;
+  if (load) {
+    try {
+      counts = await load();
+      console.log(`like counts read: ${Object.keys(counts).length}`);
+    } catch (err) {
+      console.warn(`like counts failed; keeping previous likes: ${errMsg(err)}`);
+    }
+  }
+  for (const g of games) {
+    const key = String(g.appid);
+    g.likes = counts ? (counts[key] ?? 0) : (previous[key] ?? 0);
+  }
+}
+
 export async function runIngest(
   http: HttpClient,
   state: IngestState,
   cfg: IngestConfig,
   now: Date,
   clock: () => number = Date.now,
+  options: IngestOptions = {},
 ): Promise<IngestResult> {
   const nowIso = now.toISOString();
   const runStart = clock();
@@ -221,7 +250,7 @@ export async function runIngest(
       if (!details) continue;
       const quality = classifyQuality(details, groups, now, cfg);
       if (!quality) continue;
-      games.push({ ...details, groups, quality });
+      games.push({ ...details, groups, quality, likes: 0 });
     } catch (err) {
       console.warn(`skipping app ${appid}: ${errMsg(err)}`);
     }
@@ -239,6 +268,9 @@ export async function runIngest(
   phaseStart = performance.now();
   await applyTags(http, games, tagsCache, cfg, now);
   logPhase('tags', phaseStart);
+
+  // 4c. like counts from Firestore (public collection, read through REST)
+  await applyLikes(games, state.previousLikes, options.likeCounts);
 
   // 5. prices per region
   phaseStart = performance.now();
@@ -318,11 +350,14 @@ export async function runIngest(
     }
   }
 
+  const previousLikes: Record<string, number> = {};
+  for (const g of games) previousLikes[String(g.appid)] = g.likes;
+
   return {
     catalog: { version: 1, generatedAt: nowIso, games },
     prices,
     state: {
-      detailsCache, tagsCache, history, previousPrices: prices,
+      detailsCache, tagsCache, history, previousPrices: prices, previousLikes,
       ...(fullRefresh ? { lastFullPriceRefreshAt: nowIso } : last !== undefined ? { lastFullPriceRefreshAt: last } : {}),
     },
   };

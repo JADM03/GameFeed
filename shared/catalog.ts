@@ -11,6 +11,7 @@ export interface CatalogGame {
   // game means "not purchasable yet", not "not sold in this region".
   comingSoon: boolean;
   reviewCount: number; isFree: boolean;
+  likes: number;                // trailer likes from Firestore likeCounts; 0 when unknown
   groups: GameGroup[]; quality: Quality; trailer: Trailer;
 }
 export interface Catalog { version: 1; generatedAt: string; games: CatalogGame[] }

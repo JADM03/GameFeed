@@ -32,13 +32,14 @@ function makeResult(): IngestResult {
       tagsCache: { '10': { fetchedAt: '2026-12-01T00:00:00.000Z', tags: ['RPG'] } },
       history: { us: {} },
       previousPrices: { us },
+      previousLikes: {},
     },
   };
 }
 
 describe('store', () => {
   it('readState devuelve estado vacío si no hay nada', async () => {
-    expect(await readState(tmp, ['us'])).toEqual({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {} });
+    expect(await readState(tmp, ['us'])).toEqual({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {}, previousLikes: {} });
   });
 
   it('writeOutputs + readState hacen ida y vuelta', async () => {
@@ -55,6 +56,14 @@ describe('store', () => {
     await writeOutputs(tmp, result);
     expect((await readState(tmp, ['us'])).lastFullPriceRefreshAt).toBe('2026-12-01T05:00:00.000Z');
     expect((await readState(await mkdtemp(join(tmpdir(), 'store-')), ['us'])).lastFullPriceRefreshAt).toBeUndefined();
+  });
+
+  it('reads previous likes from the published catalog', async () => {
+    const result = makeResult();
+    const base = { appid: 1 } as unknown as IngestResult['catalog']['games'][number];
+    result.catalog.games = [{ ...base, likes: 5 }, { ...base, appid: 2 }, { ...base, appid: 3, likes: -1 }];
+    await writeOutputs(tmp, result);
+    expect((await readState(tmp, ['us'])).previousLikes).toEqual({ '1': 5 });
   });
 
   it('reads and writes the tags cache', async () => {

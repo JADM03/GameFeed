@@ -26,7 +26,7 @@ export const pricesUs: RegionPrices = { version: 1, region: 'us', currency: 'USD
 export function game(overrides: Partial<CatalogGame> = {}): CatalogGame {
   return {
     appid: 1, name: 'Game', genres: [], categories: [], tags: [], releaseDate: null, releaseDateRaw: '',
-    comingSoon: false, reviewCount: 100, isFree: false, groups: [], quality: 'ok',
+    comingSoon: false, reviewCount: 100, isFree: false, groups: [], quality: 'ok', likes: 0,
     trailer: { hls: 'h', mp4: 'm', thumbnail: 't' }, headerImage: '',
     ...overrides,
   };

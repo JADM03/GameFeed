@@ -29,7 +29,7 @@ export interface SteamAppData {
 
 export const ADULT_DESCRIPTOR_IDS = [3, 4] as const;
 
-export type LiveGame = Omit<CatalogGame, 'groups' | 'quality' | 'trailer'> & { trailer: Trailer | null };
+export type LiveGame = Omit<CatalogGame, 'groups' | 'quality' | 'trailer' | 'likes'> & { trailer: Trailer | null };
 
 export function isAdult(data: SteamAppData, adultIds: readonly number[]): boolean {
   const ids = data.content_descriptors?.ids ?? [];

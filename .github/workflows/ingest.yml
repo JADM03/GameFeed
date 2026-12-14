@@ -40,6 +40,9 @@ jobs:
         working-directory: ingest
         env:
           STEAM_API_KEY: ${{ secrets.STEAM_API_KEY }}
+          # Public web config, not secrets.
+          FIREBASE_PROJECT_ID: gamefeed-7e38c
+          FIREBASE_WEB_API_KEY: AIzaSyAxu_SfJ3DdY5RYIDoUjtPQQ-i8mtDlBXE
         run: npx tsx src/main.ts --data ../data
 
       # The data branch is bot-owned and kept as a single commit: each run

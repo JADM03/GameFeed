@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { RegionPrices } from '../../shared/catalog.js';
+import type { Catalog, RegionPrices } from '../../shared/catalog.js';
 import type { IngestResult, IngestState } from './build.js';
 import type { PriceHistory } from './history.js';
 
@@ -38,13 +38,17 @@ async function writeJson(path: string, value: unknown): Promise<void> {
 }
 
 export async function readState(dataDir: string, regions: string[]): Promise<IngestState> {
-  const state: IngestState = { detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {} };
+  const state: IngestState = { detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {}, previousLikes: {} };
   state.detailsCache =
     (await readJson<IngestState['detailsCache']>(join(dataDir, 'state/details-cache.json'))) ?? {};
   state.tagsCache =
     (await readJson<IngestState['tagsCache']>(join(dataDir, 'state/tags-cache.json'))) ?? {};
   const meta = await readJson<{ lastFullPriceRefreshAt?: unknown }>(join(dataDir, 'state/price-meta.json'));
   if (typeof meta?.lastFullPriceRefreshAt === 'string') state.lastFullPriceRefreshAt = meta.lastFullPriceRefreshAt;
+  const catalog = await readJson<Partial<Catalog>>(join(dataDir, 'public/catalog.json'));
+  for (const g of Array.isArray(catalog?.games) ? catalog.games : []) {
+    if (typeof g?.appid === 'number' && typeof g.likes === 'number' && g.likes >= 0) state.previousLikes[String(g.appid)] = g.likes;
+  }
   for (const cc of regions) {
     const prices = await readJson<RegionPrices>(join(dataDir, 'public/prices', `${cc}.json`));
     if (prices) state.previousPrices[cc] = prices;
