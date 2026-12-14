@@ -1,0 +1,184 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { CatalogGame } from '@shared/catalog';
+import { useRouter } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useReadySession } from '../auth/AuthProvider';
+import { useToast } from '../components/Toast';
+import type { KeyValueStore } from '../data/catalogClient';
+import { useCatalog } from '../data/CatalogDataProvider';
+import { useProfile } from '../feed/ProfileProvider';
+import { useCopy } from '../settings/SettingsProvider';
+import { useIdentity } from './IdentityProvider';
+import { displayedLikes, emptyLikes, type LikesState } from './likes';
+import { firestoreLikesRemote, type LikesRemote } from './likesRemote';
+import { loadLikes, saveLikes } from './likesStore';
+
+export interface LikesApi {
+  isLiked(appid: number): boolean;
+  /** Catalog count adjusted with this device's own like (store games have no catalog count: 0 + yours). */
+  count(game: { appid: number; likes?: number }): number;
+  /** Gates on the account, flips the like at once and writes it; a failed write rolls back. */
+  toggle(game: CatalogGame): void;
+}
+
+const LikesContext = createContext<LikesApi | null>(null);
+
+/** Everything that belongs to one session; a new one replaces it on any session change, which orphans late results. */
+interface Epoch {
+  /** Registered account, or null (no state, nothing is written or pulled). */
+  uid: string | null;
+  loaded: boolean;
+  /** What the server is known to have (appid -> likedAt). */
+  server: Record<string, number>;
+  /** Latest desired state per appid with a write pending. */
+  want: Map<string, boolean>;
+  busy: Set<string>;
+}
+
+interface Props {
+  children: ReactNode;
+  store?: KeyValueStore;
+  now?: () => number;
+  /** Defaults to Firestore, created only when a registered session needs it. */
+  remote?: LikesRemote;
+}
+
+export function LikesProvider({ children, store, now = Date.now, remote }: Props) {
+  const session = useReadySession();
+  const identity = useIdentity();
+  const catalog = useCatalog();
+  const { record } = useProfile();
+  const { show } = useToast();
+  const router = useRouter();
+  const copy = useCopy();
+  const uid = session && !session.anonymous ? session.uid : null;
+  const [state, setState] = useState<LikesState>(emptyLikes);
+  const stateRef = useRef(state);
+  const epochRef = useRef<Epoch | null>(null);
+  const storeRef = useRef<KeyValueStore>(store ?? AsyncStorage);
+  const remoteRef = useRef<LikesRemote | null>(remote ?? null);
+  const getRemote = () => (remoteRef.current ??= firestoreLikesRemote());
+  // The latest of everything the async code below reads.
+  const live = useRef({ session, identity, record, show, router, copy, now });
+  live.current = { session, identity, record, show, router, copy, now };
+
+  const commit = useCallback((epoch: Epoch, next: LikesState) => {
+    stateRef.current = next;
+    setState(next);
+    if (epoch.uid !== null) saveLikes(storeRef.current, epoch.uid, next).catch(() => {});
+  }, []);
+
+  // A session change starts over: the new uid's stored state first (fast start), then the server's.
+  useEffect(() => {
+    const epoch: Epoch = { uid, loaded: false, server: {}, want: new Map(), busy: new Set() };
+    epochRef.current = epoch;
+    stateRef.current = emptyLikes();
+    setState(stateRef.current);
+    if (uid === null) {
+      epoch.loaded = true;
+      return () => { if (epochRef.current === epoch) epochRef.current = null; };
+    }
+    loadLikes(storeRef.current, uid)
+      .catch(emptyLikes)
+      .then((stored) => {
+        if (epochRef.current !== epoch) return;
+        epoch.server = { ...stored.liked };
+        epoch.loaded = true;
+        stateRef.current = stored;
+        setState(stored);
+        return getRemote().pull(uid).then((pulled) => {
+          if (epochRef.current !== epoch) return;
+          const cur = stateRef.current;
+          // What this device is still writing wins over the pulled value for that game.
+          const pending = (k: string) => epoch.want.has(k) || epoch.busy.has(k);
+          const liked: Record<string, number> = {};
+          for (const [k, at] of Object.entries(pulled)) if (!pending(k)) liked[k] = at;
+          for (const [k, at] of Object.entries(cur.liked)) if (pending(k)) liked[k] = at;
+          const unliked: Record<string, number> = {};
+          for (const [k, at] of Object.entries(cur.unliked)) if (!(k in liked)) unliked[k] = at;
+          epoch.server = { ...pulled };
+          commit(epoch, { liked, unliked });
+        });
+      })
+      .catch(() => {}); // the stored state stays; the next session start pulls again
+    return () => { if (epochRef.current === epoch) epochRef.current = null; };
+  }, [uid, commit]);
+
+  /** Sends the desired state of one game when it differs from the server's; one write at a time per game. */
+  const flush = useCallback(function flush(epoch: Epoch, key: string) {
+    const target = epoch.want.get(key);
+    if (target === undefined || epoch.busy.has(key) || epoch.uid === null) return;
+    if (target === (key in epoch.server)) { epoch.want.delete(key); return; }
+    epoch.busy.add(key);
+    const u = epoch.uid;
+    const appid = Number(key);
+    const at = stateRef.current.liked[key] ?? live.current.now();
+    const write = target ? getRemote().like(u, appid, at) : getRemote().unlike(u, appid);
+    write.then(
+      () => {
+        if (epochRef.current !== epoch) return;
+        if (target) epoch.server[key] = at; else delete epoch.server[key];
+        epoch.busy.delete(key);
+        flush(epoch, key);
+      },
+      () => {
+        if (epochRef.current !== epoch) return;
+        epoch.busy.delete(key);
+        epoch.want.delete(key);
+        const cur = stateRef.current;
+        const liked = { ...cur.liked };
+        const unliked = { ...cur.unliked };
+        if (key in epoch.server) { liked[key] = epoch.server[key]; delete unliked[key]; } else delete liked[key];
+        commit(epoch, { liked, unliked });
+        live.current.show(live.current.copy.likeFailed);
+      },
+    );
+  }, [commit]);
+
+  const toggle = useCallback((game: CatalogGame) => {
+    const epoch = epochRef.current;
+    const { session: s, identity: id, show: toast, router: r, copy: c } = live.current;
+    if (!epoch) return;
+    if (!s || s.anonymous || id.status === 'none') {
+      toast(c.likeNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+      return;
+    }
+    const apply = () => {
+      // The session may have changed while the username dialog was open.
+      if (epochRef.current !== epoch || !epoch.loaded) return;
+      const key = String(game.appid);
+      const cur = stateRef.current;
+      const liked = { ...cur.liked };
+      const unliked = { ...cur.unliked };
+      const wasLiked = key in liked;
+      if (wasLiked) {
+        unliked[key] = liked[key];
+        delete liked[key];
+      } else {
+        liked[key] = epoch.server[key] ?? live.current.now();
+        delete unliked[key];
+        live.current.record('like', game.genres);
+      }
+      commit(epoch, { liked, unliked });
+      epoch.want.set(key, !wasLiked);
+      flush(epoch, key);
+    };
+    if (id.username !== null) { apply(); return; }
+    id.requireUsername().then((name) => { if (name !== null) apply(); }, () => {});
+  }, [commit, flush]);
+
+  const generatedAtMs = catalog.status === 'ready' ? Date.parse(catalog.data.catalog.generatedAt) || 0 : 0;
+  const api = useMemo<LikesApi>(() => ({
+    isLiked: (appid) => String(appid) in state.liked,
+    count: (g) => displayedLikes(g.likes ?? 0, g.appid, state, generatedAtMs),
+    toggle,
+  }), [state, generatedAtMs, toggle]);
+
+  return <LikesContext.Provider value={api}>{children}</LikesContext.Provider>;
+}
+
+export function useLikes(): LikesApi {
+  const ctx = useContext(LikesContext);
+  if (!ctx) throw new Error('useLikes must be used inside <LikesProvider>');
+  return ctx;
+}

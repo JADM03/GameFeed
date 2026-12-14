@@ -17,6 +17,7 @@ import { NetworkProvider } from '../src/net/NetworkProvider';
 import { SavedProvider } from '../src/saved/SavedProvider';
 import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider';
 import { IdentityProvider } from '../src/social/IdentityProvider';
+import { LikesProvider } from '../src/social/LikesProvider';
 
 // The splash screen stays up until settings are loaded and the catalog has answered (or SPLASH_CAP_MS).
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -49,13 +50,15 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                 <ToastProvider>
                   <SaveActionProvider>
                     <IdentityProvider>
-                      <StatusBar style="light" />
-                      <View style={{ flex: 1 }}>
-                        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
-                          <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
-                        </Stack>
-                        <OfflineOverlay />
-                      </View>
+                      <LikesProvider>
+                        <StatusBar style="light" />
+                        <View style={{ flex: 1 }}>
+                          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
+                            <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
+                          </Stack>
+                          <OfflineOverlay />
+                        </View>
+                      </LikesProvider>
                     </IdentityProvider>
                   </SaveActionProvider>
                 </ToastProvider>
