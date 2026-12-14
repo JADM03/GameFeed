@@ -33,6 +33,10 @@ interface Epoch {
   /** Latest desired state per appid with a write pending. */
   want: Map<string, boolean>;
   busy: Set<string>;
+  /** Tombstones removed by an optimistic like, restored if that like is rolled back. */
+  removed: Map<string, number>;
+  /** Games whose like signal was already recorded in this session. */
+  recorded: Set<string>;
 }
 
 interface Props {
@@ -70,7 +74,7 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
 
   // A session change starts over: the new uid's stored state first (fast start), then the server's.
   useEffect(() => {
-    const epoch: Epoch = { uid, loaded: false, server: {}, want: new Map(), busy: new Set() };
+    const epoch: Epoch = { uid, loaded: false, server: {}, want: new Map(), busy: new Set(), removed: new Map(), recorded: new Set() };
     epochRef.current = epoch;
     stateRef.current = emptyLikes();
     setState(stateRef.current);
@@ -128,7 +132,12 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
         const cur = stateRef.current;
         const liked = { ...cur.liked };
         const unliked = { ...cur.unliked };
-        if (key in epoch.server) { liked[key] = epoch.server[key]; delete unliked[key]; } else delete liked[key];
+        if (key in epoch.server) { liked[key] = epoch.server[key]; delete unliked[key]; } else {
+          delete liked[key];
+          const tomb = epoch.removed.get(key);
+          if (tomb !== undefined) unliked[key] = tomb;
+        }
+        epoch.removed.delete(key);
         commit(epoch, { liked, unliked });
         live.current.show(live.current.copy.likeFailed);
       },
@@ -155,9 +164,14 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
         unliked[key] = liked[key];
         delete liked[key];
       } else {
-        liked[key] = epoch.server[key] ?? live.current.now();
+        // A like that was removed keeps its date, so the catalog count that includes it is not counted again.
+        liked[key] = epoch.server[key] ?? cur.unliked[key] ?? live.current.now();
+        if (key in unliked) epoch.removed.set(key, unliked[key]);
         delete unliked[key];
-        live.current.record('like', game.genres);
+        if (!epoch.recorded.has(key)) {
+          epoch.recorded.add(key);
+          live.current.record('like', game.genres);
+        }
       }
       commit(epoch, { liked, unliked });
       epoch.want.set(key, !wasLiked);

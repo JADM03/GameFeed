@@ -275,7 +275,33 @@ test('a like removed on this device leaves a tombstone, and liking again removes
   await act(async () => { result.current.likes.toggle(g); });
   await settle();
   expect(JSON.parse((await store.getItem('likes:v1:u1')) as string).unliked).toEqual({ '5': GEN - 10 });
+  expect(result.current.likes.count(g)).toBe(9);
   await act(async () => { result.current.likes.toggle(g); });
   await settle();
   expect(JSON.parse((await store.getItem('likes:v1:u1')) as string).unliked).toEqual({});
+  expect(result.current.likes.count(g)).toBe(10);
+  expect(JSON.parse((await store.getItem('likes:v1:u1')) as string).liked).toEqual({ '5': GEN - 10 });
+});
+
+test('a failed re-like restores the tombstone, so the count goes back to the unliked value', async () => {
+  const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+  const { result } = await mount(remote);
+  await act(async () => { result.current.likes.toggle(g); });
+  await settle();
+  expect(result.current.likes.count(g)).toBe(9);
+  remote.hold = true;
+  await act(async () => { result.current.likes.toggle(g); });
+  expect(result.current.likes.count(g)).toBe(10);
+  await act(async () => { remote.pending.shift()!.reject(new Error('denied')); });
+  await settle();
+  expect(result.current.likes.isLiked(5)).toBe(false);
+  expect(result.current.likes.count(g)).toBe(9);
+});
+
+test('rapid like, unlike, like records the like signal once', async () => {
+  const remote = fakeRemote();
+  remote.hold = true;
+  const { result } = await mount(remote);
+  for (let i = 0; i < 3; i += 1) await act(async () => { result.current.likes.toggle(g); });
+  expect(result.current.profile.profile.weights).toEqual({ RPG: 3 });
 });
