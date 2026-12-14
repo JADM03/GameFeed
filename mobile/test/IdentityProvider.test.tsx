@@ -126,3 +126,41 @@ test('renaming moves the reservation; a taken name rejects and keeps the old one
   expect(identity.username).toBe('pedro');
   expect(remote.calls).toContain('rename:user-2:juan:pedro');
 });
+
+test('a failed profile read is retried when the app becomes active again', async () => {
+  const { fakeAppState } = require('./helpers') as typeof import('./helpers');
+  // Not restored: the mounted tree unmounts after the test and still needs the mocked subscription to remove.
+  const appState = fakeAppState();
+  {
+    const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+    const remote = fakeIdentityRemote({ juan: 'user-2' });
+    const load = remote.loadProfile.bind(remote);
+    let fail = true;
+    remote.loadProfile = async (uid) => { if (fail) throw new Error('offline'); return load(uid); };
+    await mount(svc, remote);
+    await act(() => auth.signIn('a@b.co', 'secret1'));
+    await act(async () => {});
+    expect(identity.status).toBe('loading');
+
+    fail = false;
+    await act(async () => appState.emit('background'));
+    await act(async () => appState.emit('active'));
+    await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
+  }
+});
+
+test('signing out while the reservation is in flight does not name the anonymous session', async () => {
+  const remote = fakeIdentityRemote();
+  const { svc } = await mount(undefined, remote);
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const reserve = remote.reserve.bind(remote);
+  remote.reserve = async (u, n) => { await gate; await reserve(u, n); };
+  let done!: Promise<void>;
+  await act(async () => { done = identity.register('a@b.co', 'secret1', 'juan'); });
+  await waitFor(() => expect(svc.current()?.anonymous).toBe(false));
+  await act(() => auth.signOut());
+  await waitFor(() => expect(svc.current()?.anonymous).toBe(true));
+  await act(async () => { release(); await done; });
+  expect(identity).toMatchObject({ status: 'none', username: null });
+});

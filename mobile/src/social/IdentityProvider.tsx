@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth, useReadySession } from '../auth/AuthProvider';
+import { useAppActive } from '../feed/useAppActive';
 import { AuthError } from '../auth/authService';
 import { UsernamePrompt } from '../components/UsernamePrompt';
 import { useCopy } from '../settings/SettingsProvider';
@@ -34,6 +35,15 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
   const [state, setState] = useState<State>({ status: 'none', username: null });
   const [prompting, setPrompting] = useState(false);
   const pending = useRef<Pending | null>(null);
+  // A failed profile read is retried when the app is active (and online) again.
+  const active = useAppActive();
+  const loadFailed = useRef(false);
+  const wasActive = useRef(active);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (active && !wasActive.current && loadFailed.current) setAttempt((n) => n + 1);
+    wasActive.current = active;
+  }, [active]);
   // Counts local writes so a profile read that started earlier cannot overwrite them.
   const epoch = useRef(0);
   // The uid whose state register() sets itself: its sign-in change must not trigger a profile read that could race with the reservation.
@@ -63,12 +73,13 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
     setState({ status: 'loading', username: null });
     const started = epoch.current;
     let live = true;
+    loadFailed.current = false;
     getRemote().loadProfile(uid).then(
       (profile) => { if (live && epoch.current === started) setState({ status: 'ready', username: profile?.username ?? null }); },
-      () => {}, // stays 'loading': better than claiming the account has no name
+      () => { if (live && epoch.current === started) loadFailed.current = true; }, // stays 'loading' until retried: better than claiming the account has no name
     );
     return () => { live = false; };
-  }, [uid, getRemote, closePrompt]);
+  }, [uid, attempt, getRemote, closePrompt]);
 
   const isAvailable = useCallback((name: string) => getRemote().isAvailable(name), [getRemote]);
 
@@ -116,8 +127,9 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
       try {
         await authRef.current.refreshToken();
         await getRemote().reserve(who, name);
-        setState({ status: 'ready', username: name });
+        if (sessionUid.current === who) setState({ status: 'ready', username: name });
       } catch (e) {
+        if (sessionUid.current !== who) return;
         setState({ status: 'ready', username: null });
         if (e instanceof UsernameTakenError) void openPrompt();
       }
