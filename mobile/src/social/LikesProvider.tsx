@@ -9,7 +9,7 @@ import { useCatalog } from '../data/CatalogDataProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import { useIdentity } from './IdentityProvider';
-import { displayedLikes, emptyLikes, type LikesState } from './likes';
+import { displayedLikes, emptyLikes, type LikesState, type Tombstone } from './likes';
 import { firestoreLikesRemote, type LikesRemote } from './likesRemote';
 import { loadLikes, saveLikes } from './likesStore';
 
@@ -19,6 +19,12 @@ export interface LikesApi {
   count(game: { appid: number; likes?: number }): number;
   /** Gates on the account, flips the like at once and writes it; a failed write rolls back. */
   toggle(game: CatalogGame): void;
+}
+
+/** Puts a like back as the server has it; drops the tombstone that its removal created (it starts at that like). */
+function restoreLike(liked: Record<string, number>, unliked: Record<string, Tombstone>, key: string, at: number): void {
+  liked[key] = at;
+  if (unliked[key]?.likedAt === at) delete unliked[key];
 }
 
 export const LikesContext = createContext<LikesApi | null>(null);
@@ -33,8 +39,6 @@ interface Epoch {
   /** Latest desired state per appid with a write pending. */
   want: Map<string, boolean>;
   busy: Set<string>;
-  /** Tombstones removed by an optimistic like, restored if that like is rolled back. */
-  removed: Map<string, number>;
   /** Games whose like signal was already recorded in this session. */
   recorded: Set<string>;
 }
@@ -66,6 +70,13 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
   const live = useRef({ session, identity, record, show, router, copy, now });
   live.current = { session, identity, record, show, router, copy, now };
 
+  // The likes the catalog's counts include are those made before they were read.
+  const likesAtMs = catalog.status === 'ready'
+    ? Date.parse(catalog.data.catalog.likesAt ?? catalog.data.catalog.generatedAt) || 0
+    : 0;
+  const likesAtRef = useRef(likesAtMs);
+  likesAtRef.current = likesAtMs;
+
   const commit = useCallback((epoch: Epoch, next: LikesState) => {
     stateRef.current = next;
     setState(next);
@@ -74,7 +85,7 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
 
   // A session change starts over: the new uid's stored state first (fast start), then the server's.
   useEffect(() => {
-    const epoch: Epoch = { uid, loaded: false, server: {}, want: new Map(), busy: new Set(), removed: new Map(), recorded: new Set() };
+    const epoch: Epoch = { uid, loaded: false, server: {}, want: new Map(), busy: new Set(), recorded: new Set() };
     epochRef.current = epoch;
     stateRef.current = emptyLikes();
     setState(stateRef.current);
@@ -98,10 +109,8 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
           const liked: Record<string, number> = {};
           for (const [k, at] of Object.entries(pulled)) if (!pending(k)) liked[k] = at;
           for (const [k, at] of Object.entries(cur.liked)) if (pending(k)) liked[k] = at;
-          const unliked: Record<string, number> = {};
-          for (const [k, at] of Object.entries(cur.unliked)) if (!(k in liked)) unliked[k] = at;
           epoch.server = { ...pulled };
-          commit(epoch, { liked, unliked });
+          commit(epoch, { liked, unliked: cur.unliked });
         });
       })
       .catch(() => {}); // the stored state stays; the next session start pulls again
@@ -132,12 +141,7 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
         const cur = stateRef.current;
         const liked = { ...cur.liked };
         const unliked = { ...cur.unliked };
-        if (key in epoch.server) { liked[key] = epoch.server[key]; delete unliked[key]; } else {
-          delete liked[key];
-          const tomb = epoch.removed.get(key);
-          if (tomb !== undefined) unliked[key] = tomb;
-        }
-        epoch.removed.delete(key);
+        if (key in epoch.server) restoreLike(liked, unliked, key, epoch.server[key]); else delete liked[key];
         commit(epoch, { liked, unliked });
         live.current.show(live.current.copy.likeFailed);
       },
@@ -161,13 +165,18 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
       const unliked = { ...cur.unliked };
       const wasLiked = key in liked;
       if (wasLiked) {
-        unliked[key] = liked[key];
+        const at = live.current.now();
+        const prior = unliked[key];
+        // An earlier tombstone that still covers the catalog in use keeps describing the like that catalog counts.
+        const g = likesAtRef.current;
+        unliked[key] = prior && prior.likedAt <= g && g < prior.unlikedAt
+          ? { likedAt: prior.likedAt, unlikedAt: at }
+          : { likedAt: liked[key], unlikedAt: at };
         delete liked[key];
       } else {
-        // A like that was removed keeps its date, so the catalog count that includes it is not counted again.
-        liked[key] = epoch.server[key] ?? cur.unliked[key] ?? live.current.now();
-        if (key in unliked) epoch.removed.set(key, unliked[key]);
-        delete unliked[key];
+        // The write that removed it may not have reached the server yet: then the like goes back as it was.
+        if (key in epoch.server) restoreLike(liked, unliked, key, epoch.server[key]);
+        else liked[key] = live.current.now();
         if (!epoch.recorded.has(key)) {
           epoch.recorded.add(key);
           live.current.record('like', game.genres);
@@ -181,12 +190,20 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
     id.requireUsername().then((name) => { if (name !== null) apply(); }, () => {});
   }, [commit, flush]);
 
-  const generatedAtMs = catalog.status === 'ready' ? Date.parse(catalog.data.catalog.generatedAt) || 0 : 0;
+  // A tombstone from before the catalog's counts were read has nothing left to correct.
+  useEffect(() => {
+    const epoch = epochRef.current;
+    if (!epoch || !epoch.loaded || epoch.uid === null) return;
+    const cur = stateRef.current;
+    const keep = Object.entries(cur.unliked).filter(([, t]) => t.unlikedAt > likesAtMs);
+    if (keep.length === Object.keys(cur.unliked).length) return;
+    commit(epoch, { liked: cur.liked, unliked: Object.fromEntries(keep) });
+  }, [state, likesAtMs, commit]);
   const api = useMemo<LikesApi>(() => ({
     isLiked: (appid) => String(appid) in state.liked,
-    count: (g) => displayedLikes(g.likes ?? 0, g.appid, state, generatedAtMs),
+    count: (g) => displayedLikes(g.likes ?? 0, g.appid, state, likesAtMs),
     toggle,
-  }), [state, generatedAtMs, toggle]);
+  }), [state, likesAtMs, toggle]);
 
   return <LikesContext.Provider value={api}>{children}</LikesContext.Provider>;
 }

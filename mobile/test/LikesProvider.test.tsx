@@ -10,7 +10,7 @@ const mockShow = jest.fn();
 const mockRequire = jest.fn<Promise<string | null>, []>();
 let mockSession: { uid: string; anonymous: boolean } | null;
 let mockIdentity: { status: 'none' | 'loading' | 'ready'; username: string | null };
-let mockCatalog: { status: 'ready'; data: { catalog: { generatedAt: string } } } | { status: 'loading' };
+let mockCatalog: { status: 'ready'; data: { catalog: { generatedAt: string; likesAt?: string } } } | { status: 'loading' };
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('../src/components/Toast', () => ({ useToast: () => ({ show: mockShow }) }));
@@ -23,6 +23,11 @@ jest.mock('../src/settings/SettingsProvider', () => ({
 
 const GEN = Date.parse('2026-12-10T00:00:00Z');
 const NOW = GEN + 5000;
+let clockNow = NOW;
+const readyAt = (generatedAt: number, likesAt?: number): typeof mockCatalog => ({
+  status: 'ready',
+  data: { catalog: { generatedAt: new Date(generatedAt).toISOString(), ...(likesAt !== undefined ? { likesAt: new Date(likesAt).toISOString() } : {}) } },
+});
 
 interface Deferred { resolve(): void; reject(e: Error): void }
 interface FakeRemote extends LikesRemote {
@@ -54,13 +59,14 @@ const both = () => ({ likes: useLikes(), profile: useProfile() });
 const wrapperFor = (remote: LikesRemote, store = memoryStore()) =>
   ({ children }: { children: ReactNode }) => (
     <ProfileProvider store={memoryStore()}>
-      <LikesProvider remote={remote} store={store} now={() => NOW}>{children}</LikesProvider>
+      <LikesProvider remote={remote} store={store} now={() => clockNow}>{children}</LikesProvider>
     </ProfileProvider>
   );
 const g = game({ appid: 5, genres: ['RPG'], likes: 10 });
 
 beforeEach(() => {
   jest.clearAllMocks();
+  clockNow = NOW;
   mockSession = { uid: 'u1', anonymous: false };
   mockIdentity = { status: 'ready', username: 'juan' };
   mockCatalog = { status: 'ready', data: { catalog: { generatedAt: '2026-12-10T00:00:00Z' } } };
@@ -268,34 +274,114 @@ test('count uses generatedAt of the ready catalog, 0 while it is not ready, and 
   expect(result.current.likes.count({ appid: 6 })).toBe(0);
 });
 
-test('a like removed on this device leaves a tombstone, and liking again removes it', async () => {
+test('a like removed on this device leaves a tombstone that survives liking again', async () => {
   const remote = fakeRemote({ u1: { '5': GEN - 10 } });
   const store = memoryStore();
   const { result } = await mount(remote, store);
   await act(async () => { result.current.likes.toggle(g); });
   await settle();
-  expect(JSON.parse((await store.getItem('likes:v1:u1')) as string).unliked).toEqual({ '5': GEN - 10 });
+  const tomb = { likedAt: GEN - 10, unlikedAt: NOW };
+  expect(JSON.parse((await store.getItem('likes:v1:u1')) as string).unliked).toEqual({ '5': tomb });
   expect(result.current.likes.count(g)).toBe(9);
+  clockNow = NOW + 100;
   await act(async () => { result.current.likes.toggle(g); });
   await settle();
-  expect(JSON.parse((await store.getItem('likes:v1:u1')) as string).unliked).toEqual({});
+  const saved = JSON.parse((await store.getItem('likes:v1:u1')) as string);
+  expect(saved.unliked).toEqual({ '5': tomb });
+  expect(saved.liked).toEqual({ '5': NOW + 100 });
+  expect(remote.server.u1['5']).toBe(NOW + 100);
   expect(result.current.likes.count(g)).toBe(10);
-  expect(JSON.parse((await store.getItem('likes:v1:u1')) as string).liked).toEqual({ '5': GEN - 10 });
 });
 
-test('a failed re-like restores the tombstone, so the count goes back to the unliked value', async () => {
-  const remote = fakeRemote({ u1: { '5': GEN - 10 } });
-  const { result } = await mount(remote);
-  await act(async () => { result.current.likes.toggle(g); });
-  await settle();
-  expect(result.current.likes.count(g)).toBe(9);
-  remote.hold = true;
-  await act(async () => { result.current.likes.toggle(g); });
-  expect(result.current.likes.count(g)).toBe(10);
-  await act(async () => { remote.pending.shift()!.reject(new Error('denied')); });
-  await settle();
-  expect(result.current.likes.isLiked(5)).toBe(false);
-  expect(result.current.likes.count(g)).toBe(9);
+describe('the count follows a catalog that changes', () => {
+  const five = game({ appid: 5, genres: ['RPG'], likes: 5 });
+  const four = game({ appid: 5, genres: ['RPG'], likes: 4 });
+
+  test('after an unlike, a newer catalog that excludes it keeps showing the catalog count, also after a restart', async () => {
+    const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+    const store = memoryStore();
+    const hook = await mount(remote, store);
+    expect(hook.result.current.likes.count(five)).toBe(5);
+    await act(async () => { hook.result.current.likes.toggle(five); });
+    await settle();
+    expect(hook.result.current.likes.count(five)).toBe(4);
+    mockCatalog = readyAt(NOW + 1000);
+    await hook.rerender({});
+    expect(hook.result.current.likes.count(four)).toBe(4);
+    await hook.unmount();
+    const again = await mount(remote, store);
+    expect(again.result.current.likes.count(four)).toBe(4);
+  });
+
+  test('re-liking on the same catalog shows the catalog count again', async () => {
+    const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+    const { result } = await mount(remote);
+    await act(async () => { result.current.likes.toggle(five); });
+    await settle();
+    clockNow = NOW + 100;
+    await act(async () => { result.current.likes.toggle(five); });
+    await settle();
+    expect(result.current.likes.count(five)).toBe(5);
+  });
+
+  test('re-liking after a newer catalog that excludes the like shows its count plus one', async () => {
+    const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+    const hook = await mount(remote);
+    await act(async () => { hook.result.current.likes.toggle(five); });
+    await settle();
+    mockCatalog = readyAt(NOW + 1000);
+    await hook.rerender({});
+    clockNow = NOW + 2000;
+    await act(async () => { hook.result.current.likes.toggle(four); });
+    await settle();
+    expect(hook.result.current.likes.count(four)).toBe(5);
+    mockCatalog = readyAt(NOW + 3000);
+    await hook.rerender({});
+    expect(hook.result.current.likes.count({ ...four, likes: 5 })).toBe(5);
+  });
+
+  test('unlike, like and unlike again on the same catalog still shows one less', async () => {
+    const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+    const { result } = await mount(remote);
+    for (let i = 0; i < 3; i += 1) {
+      clockNow = NOW + i * 100;
+      await act(async () => { result.current.likes.toggle(five); });
+      await settle();
+    }
+    expect(result.current.likes.isLiked(5)).toBe(false);
+    expect(result.current.likes.count(five)).toBe(4);
+  });
+
+  test('a failed re-like ends at the unliked count', async () => {
+    const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+    const { result } = await mount(remote);
+    await act(async () => { result.current.likes.toggle(five); });
+    await settle();
+    clockNow = NOW + 100;
+    remote.failNext = true;
+    await act(async () => { result.current.likes.toggle(five); });
+    await settle();
+    expect(result.current.likes.isLiked(5)).toBe(false);
+    expect(result.current.likes.count(five)).toBe(4);
+  });
+
+  test('a failed unlike goes back to the catalog count', async () => {
+    const remote = fakeRemote({ u1: { '5': GEN - 10 } });
+    const { result } = await mount(remote);
+    remote.failNext = true;
+    await act(async () => { result.current.likes.toggle(five); });
+    await settle();
+    expect(result.current.likes.isLiked(5)).toBe(true);
+    expect(result.current.likes.count(five)).toBe(5);
+  });
+
+  test('a like made between generatedAt and likesAt is not added on top of the count that includes it', async () => {
+    mockCatalog = readyAt(GEN, GEN + 2000);
+    const remote = fakeRemote({ u1: { '5': GEN + 1000 } });
+    const { result } = await mount(remote);
+    expect(result.current.likes.count(game({ appid: 5, likes: 11 }))).toBe(11);
+    expect(result.current.likes.count(game({ appid: 5, likes: 11 }))).not.toBe(12);
+  });
 });
 
 test('rapid like, unlike, like records the like signal once', async () => {

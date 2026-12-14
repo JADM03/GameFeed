@@ -3,7 +3,7 @@ import { loadLikes, saveLikes } from '../src/social/likesStore';
 import { likesFromDocs } from '../src/social/likesRemote';
 import { memoryStore } from './helpers';
 
-const state = (liked: Record<string, number> = {}, unliked: Record<string, number> = {}): LikesState => ({ liked, unliked });
+const state = (liked: Record<string, number> = {}, unliked: LikesState['unliked'] = {}): LikesState => ({ liked, unliked });
 const GEN = 1000;
 
 describe('displayedLikes', () => {
@@ -15,16 +15,22 @@ describe('displayedLikes', () => {
     expect(displayedLikes(10, 5, state({ '5': GEN }), GEN)).toBe(10);
   });
   test('removing a like the catalog included subtracts one', () => {
-    expect(displayedLikes(10, 5, state({}, { '5': GEN - 1 }), GEN)).toBe(9);
+    expect(displayedLikes(10, 5, state({}, { '5': { likedAt: GEN - 1, unlikedAt: GEN + 1 } }), GEN)).toBe(9);
   });
   test('removing a like newer than the catalog changes nothing', () => {
-    expect(displayedLikes(10, 5, state({}, { '5': GEN + 1 }), GEN)).toBe(10);
+    expect(displayedLikes(10, 5, state({}, { '5': { likedAt: GEN + 1, unlikedAt: GEN + 2 } }), GEN)).toBe(10);
+  });
+  test('a catalog generated after the unlike no longer subtracts', () => {
+    expect(displayedLikes(9, 5, state({}, { '5': { likedAt: GEN - 1, unlikedAt: GEN } }), GEN + 1)).toBe(9);
+  });
+  test('re-liked after the unlike on the same catalog: +1 and the tombstone -1 cancel', () => {
+    expect(displayedLikes(10, 5, state({ '5': GEN + 5 }, { '5': { likedAt: GEN - 1, unlikedAt: GEN + 2 } }), GEN)).toBe(10);
   });
   test('never below zero', () => {
-    expect(displayedLikes(0, 5, state({}, { '5': GEN - 1 }), GEN)).toBe(0);
+    expect(displayedLikes(0, 5, state({}, { '5': { likedAt: GEN - 1, unlikedAt: GEN + 1 } }), GEN)).toBe(0);
   });
   test('other games are not affected', () => {
-    expect(displayedLikes(10, 6, state({ '5': GEN + 1 }, { '7': 1 }), GEN)).toBe(10);
+    expect(displayedLikes(10, 6, state({ '5': GEN + 1 }, { '7': { likedAt: 1, unlikedAt: 2 } }), GEN)).toBe(10);
   });
   test('a catalog from before your like shows +1, and the next one that includes it does not show +2', () => {
     const s = state({ '5': 5000 });
@@ -36,8 +42,9 @@ describe('displayedLikes', () => {
 describe('likesStore', () => {
   test('keeps one key per uid and round-trips', async () => {
     const store = memoryStore();
-    await saveLikes(store, 'u1', state({ '5': 9 }, { '6': 3 }));
-    expect(await loadLikes(store, 'u1')).toEqual(state({ '5': 9 }, { '6': 3 }));
+    const s = state({ '5': 9 }, { '6': { likedAt: 3, unlikedAt: 4 } });
+    await saveLikes(store, 'u1', s);
+    expect(await loadLikes(store, 'u1')).toEqual(s);
     expect(await loadLikes(store, 'u2')).toEqual(emptyLikes());
     expect(await store.getItem('likes:v1:u1')).not.toBeNull();
   });
@@ -45,6 +52,12 @@ describe('likesStore', () => {
     expect(await loadLikes(memoryStore({ 'likes:v1:u': '{nope' }), 'u')).toEqual(emptyLikes());
     const raw = JSON.stringify({ liked: { '5': 9, x: 1, '6': 'a' }, unliked: [1] });
     expect(await loadLikes(memoryStore({ 'likes:v1:u': raw }), 'u')).toEqual(state({ '5': 9 }));
+  });
+  test('a tombstone saved as a bare number reads as an empty interval, which counts for nothing', async () => {
+    const raw = JSON.stringify({ liked: {}, unliked: { '5': 9, '6': { likedAt: 1, unlikedAt: 'x' } } });
+    const loaded = await loadLikes(memoryStore({ 'likes:v1:u': raw }), 'u');
+    expect(loaded.unliked).toEqual({ '5': { likedAt: 9, unlikedAt: 9 } });
+    expect(displayedLikes(10, 5, loaded, 9)).toBe(10);
   });
 });
 
