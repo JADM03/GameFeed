@@ -45,8 +45,6 @@ Además hay cuatro colecciones para lo social:
 
 Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas con correo (no anónimas) pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego.
 
-Si ya tenías las reglas publicadas de antes, tienes que publicarlas otra vez con este cambio: Firestore → Reglas → pega el contenido completo de `firebase/firestore.rules` → Publicar. Sin eso, los likes y los nombres fallan.
-
 ## Cuando cambian las reglas
 
 Cada vez que `firebase/firestore.rules` cambia (por ejemplo, al añadir guardados o likes), hay que volver a publicarlo: copia el archivo entero en Firestore → Reglas → Publicar. Si no, Firestore rechaza los datos nuevos y no se sincronizan.

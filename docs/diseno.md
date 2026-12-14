@@ -74,10 +74,10 @@ Todo pasa en el móvil; no hay recomendación en servidor.
 
 ## Social
 
-Lo hice en dos mitades: ahora están el nombre de usuario, los likes y Compartir; los comentarios y el chat vienen después. Solo las cuentas con correo escriben; las anónimas solo leen.
+Por ahora están el nombre de usuario, los likes y Compartir; los comentarios y el chat vienen después. Solo las cuentas con correo escriben; las anónimas solo leen.
 
 - **Nombre de usuario único.** Cada nombre es un documento propio (`usernames/{nombre}`) y las reglas no dejan crear uno que ya existe, aunque dos personas lo intenten a la vez. Descarté comprobar antes de guardar: dos registros simultáneos podían quedarse con el mismo. Son 3 a 20 caracteres (`a-z`, `0-9`, `_`) y la app los pasa a minúsculas antes de enviarlos. Cada cuenta tiene una sola reserva: crear o borrar el nombre exige cambiar `profiles/{uid}` en la misma operación.
-- **Likes.** Cada like es un documento del usuario (`users/{uid}/likes/{appid}`) y, en el mismo batch, el contador público del juego (`likeCounts/{appid}`) sube o baja 1. Las reglas atan las dos cosas en los dos sentidos: no se puede dar like sin sumar ni quitarlo sin restar, y el contador no baja de 0. Así nadie aporta más de 1 por juego.
+- **Likes.** Cada like es un documento del usuario (`users/{uid}/likes/{appid}`) y, en la misma operación, el contador público del juego (`likeCounts/{appid}`) sube o baja 1. Las reglas atan las dos cosas en los dos sentidos: no se puede dar like sin sumar ni quitarlo sin restar, y el contador no baja de 0. Así nadie aporta más de 1 por juego.
 - **El número sale del catálogo.** La ingesta lee `likeCounts` en cada pasada (cada 6 h) con la API REST de Firestore y copia `likes` en cada juego. Desplazarse por el feed no lee Firestore. Para no depender de una clave de servicio (que podría borrar la base de datos) usé la clave web de la app. No es secreta: ya va dentro de la app, y por eso está en claro en `ingest.yml`. Tu propio like se suma al instante en el móvil, comparando su fecha con la del catálogo para no contarlo dos veces.
 - **El corazón es optimista.** Si pulsas dos veces seguidas gana el último toque y solo se hace una escritura por estado final. Si el servidor lo rechaza, vuelve atrás y avisa. Con una cuenta anónima sale un aviso con un botón a Ajustes.
 - **Empujón en «Para ti».** Dar like cuenta como señal fuerte, igual que el carrito, y quitarlo no resta. Además los juegos con muchos likes suben algo en el feed de todos, con una curva logarítmica y un tope, para que nunca pesen más que tus gustos.
@@ -90,7 +90,7 @@ Lo hice en dos mitades: ahora están el nombre de usuario, los likes y Compartir
 - Reproducción en web (los tráilers son HLS y hay que integrar hls.js).
 - Comprobar en Android que la página de pago de Steam carga bien dentro del navegador integrado.
 - Versión instalable: APK en GitHub Releases y, si se puede, TestFlight.
-- Likes en los comentarios y comentarios con respuestas (3b), y el botón de compartir de los comentarios.
-- Chat entre usuarios de GameFeed (3c).
+- Comentarios con respuestas y likes en los comentarios.
+- Chat entre usuarios de GameFeed.
 - Un juego guardado que ya no está en el catálogo no tiene corazón (sí tiene Compartir).
 - Los likes hechos desde otro dispositivo, o con el reloj del móvil mal puesto, pueden salir con ±1 de diferencia hasta el siguiente catálogo.
