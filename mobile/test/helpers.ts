@@ -106,6 +106,7 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
     async sendPasswordReset(email) {
       if (!email.includes('@')) throw new AuthError('invalid-email');
     },
+    async refreshToken() {},
   };
   return svc;
 }
@@ -285,4 +286,46 @@ export function fakeSavedRemote(initial: Record<string, SavedState> = {}, opts: 
 
 export function savedGame(appid: number, overrides: Partial<SavedGame> = {}): SavedGame {
   return { appid, name: 'Game', headerImage: '', savedAt: 0, folders: [], updatedAt: 0, deleted: false, ...overrides };
+}
+
+import type { IdentityRemote } from '../src/social/identityRemote';
+
+export interface FakeIdentityRemote extends IdentityRemote {
+  /** Reserved names by owner uid. */
+  names: Record<string, string>;
+  /** Calls in order, e.g. 'reserve:u1:juan'. */
+  calls: string[];
+  /** Names that become taken at the moment of the next reserve/rename (a race lost). */
+  stealOnWrite: Set<string>;
+}
+
+export function fakeIdentityRemote(initial: Record<string, string> = {}): FakeIdentityRemote {
+  const { UsernameTakenError } = require('../src/social/username') as typeof import('../src/social/username');
+  const owners: Record<string, string> = { ...initial }; // name -> uid
+  const remote: FakeIdentityRemote = {
+    names: {},
+    calls: [],
+    stealOnWrite: new Set(),
+    async isAvailable(name) { remote.calls.push(`available:${name}`); return owners[name] === undefined; },
+    async loadProfile(uid) {
+      remote.calls.push(`load:${uid}`);
+      const name = Object.keys(owners).find((n) => owners[n] === uid);
+      return name ? { username: name } : null;
+    },
+    async reserve(uid, name) {
+      remote.calls.push(`reserve:${uid}:${name}`);
+      if (remote.stealOnWrite.delete(name)) owners[name] = 'someone-else';
+      if (owners[name] !== undefined) throw new UsernameTakenError();
+      owners[name] = uid;
+    },
+    async rename(uid, from, to) {
+      remote.calls.push(`rename:${uid}:${from}:${to}`);
+      if (remote.stealOnWrite.delete(to)) owners[to] = 'someone-else';
+      if (owners[to] !== undefined) throw new UsernameTakenError();
+      delete owners[from];
+      owners[to] = uid;
+    },
+  };
+  Object.defineProperty(remote, 'names', { get: () => Object.fromEntries(Object.entries(owners).map(([n, u]) => [u, n])) });
+  return remote;
 }

@@ -77,6 +77,14 @@ export const en = {
   resetPassword: 'Reset password',
   resetSent: (email: string) => `We sent a password reset link to ${email}.`,
   signedInAs: 'Signed in as',
+  usernamePlaceholder: 'Username',
+  chooseUsername: 'Choose a username',
+  changeName: 'Change name',
+  usernameErrors: {
+    taken: 'That name is taken',
+    length: 'Use 3 to 20 characters',
+    chars: 'Only lowercase letters, numbers and _',
+  },
   authErrors: {
     'email-in-use': 'That email already has an account. Press Sign in to use it.',
     'invalid-email': 'That email address is not valid.',
@@ -184,6 +192,14 @@ export const es: Strings = {
   resetPassword: 'Restablecer contraseña',
   resetSent: (email: string) => `Hemos enviado un enlace para restablecer la contraseña a ${email}.`,
   signedInAs: 'Sesión iniciada como',
+  usernamePlaceholder: 'Nombre de usuario',
+  chooseUsername: 'Elige un nombre de usuario',
+  changeName: 'Cambiar nombre',
+  usernameErrors: {
+    taken: 'Ese nombre ya está en uso',
+    length: 'Usa de 3 a 20 caracteres',
+    chars: 'Solo minúsculas, números y _',
+  },
   authErrors: {
     'email-in-use': 'Ese correo ya tiene una cuenta. Pulsa Iniciar sesión para usarla.',
     'invalid-email': 'Ese correo electrónico no es válido.',

@@ -4,7 +4,8 @@ import { AuthProvider } from '../src/auth/AuthProvider';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { en, es } from '../src/i18n/strings';
 import { useSettings } from '../src/settings/SettingsProvider';
-import { fakeAuthService, fakeFetch, game, memoryStore, pricesUs, renderWithSettings, type FakeAuthService } from './helpers';
+import { IdentityProvider } from '../src/social/IdentityProvider';
+import { fakeAuthService, fakeFetch, fakeIdentityRemote, game, memoryStore, pricesUs, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -17,13 +18,15 @@ function Probe() {
   return null;
 }
 
-function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true) {
+function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true, remote: FakeIdentityRemote = fakeIdentityRemote()) {
   const fetchFn = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: [game()] }, '/prices/us.json': pricesUs });
   return renderWithSettings(
     <AuthProvider service={enabled ? svc : undefined} enabled={enabled}>
       <CatalogDataProvider region="us" deps={{ fetchFn, store: memoryStore() }}>
         <Probe />
-        <SettingsScreen />
+        <IdentityProvider remote={remote}>
+          <SettingsScreen />
+        </IdentityProvider>
       </CatalogDataProvider>
     </AuthProvider>,
   );
@@ -61,6 +64,7 @@ test('anonymous user can register with email; errors are explained', async () =>
   const email = await screen.findByPlaceholderText(en.email);
   const password = screen.getByPlaceholderText(en.password);
 
+  await fireEvent.changeText(screen.getByPlaceholderText(en.usernamePlaceholder), 'juan');
   await fireEvent.changeText(email, 'nope');
   await fireEvent.changeText(password, 'secret1');
   await fireEvent.press(screen.getByText(en.createAccount));
@@ -88,8 +92,11 @@ test('anonymous user registers successfully and sees the email', async () => {
   await renderSettings();
   await fireEvent.changeText(await screen.findByPlaceholderText(en.email), 'me@x.com');
   await fireEvent.changeText(screen.getByPlaceholderText(en.password), 'secret1');
+  await fireEvent.changeText(screen.getByPlaceholderText(en.usernamePlaceholder), 'Juan');
   await fireEvent.press(screen.getByText(en.createAccount));
   expect(await screen.findByText('me@x.com')).toBeTruthy();
+  expect(await screen.findByText('@juan')).toBeTruthy();
+  expect(screen.getByText('J', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.getByText(en.signOut)).toBeTruthy();
   expect(screen.queryByPlaceholderText(en.password)).toBeNull();
 });
@@ -131,4 +138,92 @@ test('account texts follow the language', async () => {
   await renderSettings();
   await fireEvent.press(screen.getByText('Español'));
   expect(await screen.findByText(es.createAccount)).toBeTruthy();
+});
+
+async function signInAs(svc: FakeAuthService) {
+  await fireEvent.changeText(await screen.findByPlaceholderText(en.email), 'me@x.com');
+  await fireEvent.changeText(screen.getByPlaceholderText(en.password), 'secret1');
+  await fireEvent.press(screen.getByText(en.signIn));
+  await screen.findByText(en.signOut);
+}
+
+test('a registered account shows its initial and @name; changing to a taken name shows the error', async () => {
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  await renderSettings(svc, true, fakeIdentityRemote({ juan: 'user-2', maria: 'other' }));
+  await signInAs(svc);
+  expect(await screen.findByText('@juan')).toBeTruthy();
+  expect(screen.getByText('J', { includeHiddenElements: true })).toBeTruthy();
+
+  await fireEvent.press(screen.getByText(en.changeName));
+  const input = await screen.findByPlaceholderText(en.usernamePlaceholder);
+  await fireEvent.changeText(input, 'Maria');
+  expect(await screen.findByText(en.usernameErrors.taken)).toBeTruthy();
+  await fireEvent.press(screen.getByText(en.cancel));
+  expect(screen.getByText('@juan')).toBeTruthy();
+});
+
+test('a name lost at confirm time shows the error and keeps the old name', async () => {
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  const remote = fakeIdentityRemote({ juan: 'user-2' });
+  await renderSettings(svc, true, remote);
+  await signInAs(svc);
+  await screen.findByText('@juan');
+  await fireEvent.press(screen.getByText(en.changeName));
+  remote.stealOnWrite.add('maria');
+  await fireEvent.changeText(await screen.findByPlaceholderText(en.usernamePlaceholder), 'maria');
+  await fireEvent.press(screen.getByText(en.done));
+  expect(await screen.findByText(en.usernameErrors.taken)).toBeTruthy();
+  expect(screen.getByText('@juan')).toBeTruthy();
+});
+
+test('format problems show at once without reading availability', async () => {
+  const remote = fakeIdentityRemote();
+  await renderSettings(undefined, true, remote);
+  await fireEvent.changeText(await screen.findByPlaceholderText(en.usernamePlaceholder), 'Juan Perez');
+  expect(await screen.findByText(en.usernameErrors.chars)).toBeTruthy();
+  await fireEvent.changeText(screen.getByPlaceholderText(en.usernamePlaceholder), 'ju');
+  expect(await screen.findByText(en.usernameErrors.length)).toBeTruthy();
+  await new Promise((r) => setTimeout(r, 500));
+  expect(remote.calls).toEqual([]);
+});
+
+test('an available name is checked once, 400 ms after the last key', async () => {
+  const remote = fakeIdentityRemote({ juan: 'other' });
+  await renderSettings(undefined, true, remote);
+  const input = await screen.findByPlaceholderText(en.usernamePlaceholder);
+  await fireEvent.changeText(input, 'jua');
+  await fireEvent.changeText(input, 'juan');
+  expect(remote.calls).toEqual([]);
+  expect(await screen.findByText(en.usernameErrors.taken)).toBeTruthy();
+  expect(remote.calls).toEqual(['available:juan']);
+});
+
+test('registering with a taken name explains it and does not create the account', async () => {
+  const svc = fakeAuthService();
+  const link = jest.spyOn(svc, 'linkEmail');
+  await renderSettings(svc, true, fakeIdentityRemote({ juan: 'other' }));
+  await fireEvent.changeText(await screen.findByPlaceholderText(en.email), 'me@x.com');
+  await fireEvent.changeText(screen.getByPlaceholderText(en.password), 'secret1');
+  await fireEvent.changeText(screen.getByPlaceholderText(en.usernamePlaceholder), 'juan');
+  await fireEvent.press(screen.getByText(en.createAccount));
+  expect(await screen.findByText(en.usernameErrors.taken)).toBeTruthy();
+  expect(link).not.toHaveBeenCalled();
+});
+
+test('a registered account without a name can choose one', async () => {
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  const remote = fakeIdentityRemote();
+  await renderSettings(svc, true, remote);
+  await signInAs(svc);
+  await fireEvent.press(await screen.findByText(en.chooseUsername));
+  await fireEvent.changeText(await screen.findByPlaceholderText(en.usernamePlaceholder), 'Maria');
+  await fireEvent.press(screen.getByText(en.done));
+  expect(await screen.findByText('@maria')).toBeTruthy();
+  expect(remote.calls).toContain('reserve:user-2:maria');
+});
+
+test('username texts follow the language', async () => {
+  await renderSettings();
+  await fireEvent.press(screen.getByText('Español'));
+  expect(await screen.findByPlaceholderText(es.usernamePlaceholder)).toBeTruthy();
 });

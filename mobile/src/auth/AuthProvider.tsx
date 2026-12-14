@@ -9,6 +9,7 @@ export type AuthApi = AuthState & {
   register(email: string, password: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  refreshToken(): Promise<void>;
   resetPassword(email: string): Promise<void>;
   retry(): void;
 };
@@ -75,6 +76,7 @@ export function AuthProvider({ service, enabled = isFirebaseConfigured, children
       register: async (email, password) => need().linkEmail(email, password),
       signIn: async (email, password) => need().signInEmail(email, password),
       signOut: async () => need().signOut(),
+      refreshToken: async () => need().refreshToken(),
       resetPassword: async (email) => need().sendPasswordReset(email),
       retry,
     };

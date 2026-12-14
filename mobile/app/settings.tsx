@@ -7,8 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../src/auth/AuthProvider';
 import { AuthError, type AuthErrorCode } from '../src/auth/authService';
 import type { Language } from '../src/i18n/strings';
+import { UsernamePrompt } from '../src/components/UsernamePrompt';
 import { REGION_INFO } from '../src/settings/settings';
 import { useCopy, useSettings } from '../src/settings/SettingsProvider';
+import { useIdentity } from '../src/social/IdentityProvider';
+import { UsernameTakenError, type UsernameProblem } from '../src/social/username';
+import { useUsernameCheck } from '../src/social/useUsernameCheck';
 
 const LANGUAGES: Array<{ code: Language; label: string }> = [
   { code: 'en', label: 'English' },
@@ -33,7 +37,12 @@ function Option({ label, selected, onPress }: { label: string; selected: boolean
 function AccountSection() {
   const copy = useCopy();
   const auth = useAuth();
+  const identity = useIdentity();
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [nameProblem, setNameProblem] = useState<UsernameProblem | 'taken' | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const check = useUsernameCheck(username, identity.isAvailable);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<AuthErrorCode | null>(null);
@@ -47,7 +56,8 @@ function AccountSection() {
       await action();
       setPassword('');
     } catch (e) {
-      setError(e instanceof AuthError ? e.code : 'unknown');
+      if (e instanceof UsernameTakenError) setNameProblem('taken');
+      else setError(e instanceof AuthError ? e.code : 'unknown');
     } finally {
       setBusy(false);
     }
@@ -70,8 +80,32 @@ function AccountSection() {
   const { user } = auth;
   if (!user.anonymous) {
     const mail = user.email ?? '';
+    const name = identity.username;
     return (
       <View style={styles.block}>
+        {identity.status === 'ready' && (
+          <View style={styles.profile}>
+            {name !== null && (
+              <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
+              </View>
+            )}
+            <View style={styles.profileText}>
+              {name !== null && <Text style={styles.username}>{`@${name}`}</Text>}
+              <Pressable onPress={() => setRenaming(true)} accessibilityRole="button" hitSlop={8}>
+                <Text style={styles.link}>{name !== null ? copy.changeName : copy.chooseUsername}</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+        <UsernamePrompt
+          visible={renaming}
+          title={name !== null ? copy.changeName : copy.chooseUsername}
+          current={name}
+          isAvailable={identity.isAvailable}
+          onSubmit={async (next) => { await identity.rename(next); setRenaming(false); }}
+          onCancel={() => setRenaming(false)}
+        />
         <Text style={styles.hint}>{copy.signedInAs}</Text>
         <Text style={styles.email}>{mail}</Text>
         {notice && <Text style={styles.notice}>{notice}</Text>}
@@ -92,12 +126,18 @@ function AccountSection() {
   }
 
   const register = () => {
+    if (check.name === '' || check.problem !== null) {
+      setNameProblem(check.problem ?? 'length');
+      setNotice(null);
+      return;
+    }
     if (password.length < 6) {
       setError('weak-password');
       setNotice(null);
       return;
     }
-    void run(() => auth.register(email.trim(), password));
+    setNameProblem(null);
+    void run(() => identity.register(email.trim(), password, username));
   };
 
   return (
@@ -125,6 +165,20 @@ function AccountSection() {
         autoCorrect={false}
         textContentType="password"
       />
+      <TextInput
+        style={styles.input}
+        value={username}
+        onChangeText={(t) => { setUsername(t); setNameProblem(null); }}
+        placeholder={copy.usernamePlaceholder}
+        placeholderTextColor="rgba(255,255,255,0.4)"
+        autoCapitalize="none"
+        autoCorrect={false}
+        textContentType="username"
+      />
+      {(() => {
+        const shown = check.problem ?? (check.taken ? 'taken' : nameProblem);
+        return shown && <Text style={styles.error}>{copy.usernameErrors[shown]}</Text>;
+      })()}
       {error && <Text style={styles.error}>{copy.authErrors[error]}</Text>}
       <Pressable style={[styles.primary, busy && styles.disabled]} disabled={busy} onPress={register} accessibilityRole="button">
         <Text style={styles.primaryText}>{copy.createAccount}</Text>
@@ -199,6 +253,12 @@ const styles = StyleSheet.create({
   optionText: { color: '#fff', fontSize: 16 },
   block: { gap: 10 },
   input: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 16 },
+  profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#a4d007' },
+  avatarText: { color: '#000', fontSize: 22, fontWeight: '700' },
+  profileText: { gap: 2 },
+  username: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  link: { color: '#a4d007', fontSize: 15, fontWeight: '600' },
   email: { color: '#fff', fontSize: 16, fontWeight: '600' },
   error: { color: '#f87171', fontSize: 14 },
   notice: { color: '#4ade80', fontSize: 14 },

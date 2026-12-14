@@ -16,6 +16,8 @@ export interface AuthService {
   linkEmail(email: string, password: string): Promise<void>;
   signInEmail(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Forces a new ID token so security rules see the current sign-in provider (after linking an email). */
+  refreshToken(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
 }
 
@@ -72,6 +74,7 @@ export function firebaseAuthService(): AuthService {
     }),
     signInEmail: (email, password) => wrap(async () => { await fb().signInWithEmailAndPassword(getFirebase().auth, email, password); }),
     signOut: () => wrap(() => fb().signOut(getFirebase().auth)),
+    refreshToken: () => wrap(async () => { await getFirebase().auth.currentUser?.getIdToken(true); }),
     sendPasswordReset: (email) => wrap(() => fb().sendPasswordResetEmail(getFirebase().auth, email)),
   };
 }
