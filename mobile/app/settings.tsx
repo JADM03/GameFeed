@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../src/auth/AuthProvider';
 import { AuthError, type AuthErrorCode } from '../src/auth/authService';
 import type { Language } from '../src/i18n/strings';
+import { Avatar } from '../src/components/Avatar';
 import { UsernamePrompt } from '../src/components/UsernamePrompt';
 import { REGION_INFO } from '../src/settings/settings';
 import { useCopy, useSettings } from '../src/settings/SettingsProvider';
@@ -86,9 +87,7 @@ function AccountSection() {
         {identity.status === 'ready' && (
           <View style={styles.profile}>
             {name !== null && (
-              <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Text style={styles.avatarText}>{name.charAt(0).toUpperCase()}</Text>
-              </View>
+              <Avatar name={name} />
             )}
             <View style={styles.profileText}>
               {name !== null && <Text style={styles.username}>{`@${name}`}</Text>}
@@ -254,8 +253,6 @@ const styles = StyleSheet.create({
   block: { gap: 10 },
   input: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 16 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: '#a4d007' },
-  avatarText: { color: '#000', fontSize: 22, fontWeight: '700' },
   profileText: { gap: 2 },
   username: { color: '#fff', fontSize: 18, fontWeight: '700' },
   link: { color: '#a4d007', fontSize: 15, fontWeight: '600' },

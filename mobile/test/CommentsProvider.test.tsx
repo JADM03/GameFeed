@@ -165,8 +165,12 @@ describe('loading', () => {
   test('a failed load shows the error, and retry loads again', async () => {
     const remote = fakeRemote(base());
     remote.fail.add('comments');
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const { result } = await mount(remote);
     expect(result.current.thread.status).toBe('error');
+    // The error reaches the development console (a missing index brings the link that creates it).
+    expect(warn).toHaveBeenCalledWith(expect.any(Error));
+    warn.mockRestore();
     await act(async () => { result.current.thread.retry(); });
     await settle();
     expect(result.current.thread.status).toBe('ready');
@@ -269,6 +273,7 @@ describe('post', () => {
     mockIdentity = { status: 'none', username: null };
     const remote = fakeRemote(base());
     const { result } = await mount(remote);
+    await act(async () => { result.current.api.open(RPG); });
     let outcome: unknown;
     const accepted = jest.fn();
     await act(async () => { outcome = await result.current.thread.post('hello', null, accepted); });
@@ -276,7 +281,10 @@ describe('post', () => {
     expect(accepted).not.toHaveBeenCalled();
     expect(nonRead(remote)).toEqual([]);
     expect(mockShow).toHaveBeenCalledWith('Create an account to comment', { label: 'Settings', onPress: expect.any(Function) });
-    mockShow.mock.calls[0][1].onPress();
+    expect(result.current.api.target).toEqual(RPG);
+    await act(async () => { mockShow.mock.calls[0][1].onPress(); });
+    // The sheet closes before Settings opens, so Settings is not left underneath it.
+    expect(result.current.api.target).toBeNull();
     expect(mockPush).toHaveBeenCalledWith('/settings');
   });
 

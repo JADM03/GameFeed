@@ -1,5 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { BackHandler, StyleSheet } from 'react-native';
 import { CommentsSheet, shouldCloseSheet } from '../src/components/CommentsSheet';
+import { useToast } from '../src/components/Toast';
 import { en as copy } from '../src/i18n/strings';
 import { relativeTime, type CommentItem } from '../src/social/comments';
 import type { ThreadApi } from '../src/social/CommentsProvider';
@@ -8,12 +10,14 @@ import { renderWithSettings as render } from './helpers';
 let mockThread: ThreadApi;
 const mockClose = jest.fn();
 let mockTarget: { appid: number; name: string } | null;
+let mockCatalogCount: number | null = 0;
+let mockSession: { uid: string; anonymous: boolean } = { uid: 'me', anonymous: false };
 jest.mock('../src/social/CommentsProvider', () => ({
   ...jest.requireActual('../src/social/CommentsProvider'),
-  useComments: () => ({ open: jest.fn(), close: mockClose, target: mockTarget, countFor: () => 0 }),
+  useComments: () => ({ open: jest.fn(), close: mockClose, target: mockTarget, countFor: () => mockCatalogCount }),
   useCommentThread: () => mockThread,
 }));
-jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => mockSession }));
 
 const NOW = Date.now();
 const item = (id: string, over: Partial<CommentItem> = {}): CommentItem => ({
@@ -37,13 +41,116 @@ const send = () => screen.getByLabelText(copy.send);
 const input = () => screen.getByPlaceholderText(copy.addComment);
 const disabled = (n: { props: Record<string, any> }) => !!(n.props.accessibilityState?.disabled ?? n.props['aria-disabled']);
 
-beforeEach(() => { mockClose.mockReset(); });
+const skipped = () => jest.fn((..._a: unknown[]) => Promise.resolve('skipped' as const));
 
-test('shows the title with the count and closes with the X', async () => {
+beforeEach(() => { mockClose.mockReset(); mockCatalogCount = 0; mockSession = { uid: 'me', anonymous: false }; });
+
+test('shows the title with the count and closes with the X and with a tap on the backdrop', async () => {
   await open({ count: 2, items: [item('a')] });
   expect(screen.getByText(copy.commentsTitle(2))).toBeTruthy();
-  await fireEvent.press(screen.getByRole('button', { name: copy.close }));
-  expect(mockClose).toHaveBeenCalled();
+  // The backdrop comes first, then the X in the header.
+  const [backdrop, x] = screen.getAllByRole('button', { name: copy.close });
+  await fireEvent.press(x);
+  expect(mockClose).toHaveBeenCalledTimes(1);
+  await fireEvent.press(backdrop);
+  expect(mockClose).toHaveBeenCalledTimes(2);
+});
+
+test('the header shows the catalog number until the live count arrives', async () => {
+  mockCatalogCount = 7;
+  await open({ status: 'loading', count: 0 });
+  expect(screen.getByText(copy.commentsTitle(7))).toBeTruthy();
+  mockThread = thread({ status: 'error', count: 0 });
+  await screen.rerender(<CommentsSheet />);
+  expect(screen.getByText(copy.commentsTitle(7))).toBeTruthy();
+  mockThread = thread({ status: 'ready', count: 9 });
+  await screen.rerender(<CommentsSheet />);
+  expect(screen.getByText(copy.commentsTitle(9))).toBeTruthy();
+});
+
+test('each comment and reply shows an avatar with the initial of its author', async () => {
+  await open({ items: [item('a', { username: 'juan', replies: 1 })], repliesShown: () => true, repliesOf: () => [item('r1', { parent: 'a', username: 'bob' })] });
+  expect(screen.getByText('J', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.getByText('B', { includeHiddenElements: true })).toBeTruthy();
+});
+
+/** testIDs in drawing order (later ones are drawn on top of earlier siblings). */
+function drawOrder(): { id: string; zIndex: number }[] {
+  const out: { id: string; zIndex: number }[] = [];
+  const walk = (n: unknown) => {
+    if (n === null || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    const node = n as { props?: { testID?: string; style?: unknown }; children?: unknown };
+    if (node.props?.testID) out.push({ id: node.props.testID, zIndex: StyleSheet.flatten(node.props.style as never)?.zIndex ?? 0 });
+    walk(node.children ?? null);
+  };
+  walk(screen.toJSON());
+  return out;
+}
+
+test('a toast fired while the sheet is open renders above the sheet', async () => {
+  let toast: ReturnType<typeof useToast> | null = null;
+  function Grab() { toast = useToast(); return null; }
+  mockTarget = { appid: 7, name: 'Hades' };
+  mockThread = thread({ post: jest.fn(() => { toast!.show(copy.commentTooSoon); return Promise.resolve('skipped' as const); }) as unknown as ThreadApi['post'] });
+  await render(<><CommentsSheet /><Grab /></>);
+  await fireEvent.changeText(input(), 'again');
+  await fireEvent.press(send());
+  expect(screen.getByText(copy.commentTooSoon)).toBeTruthy();
+  // Same tree, no separate native window: the toast comes after the sheet and has the higher zIndex.
+  const order = drawOrder();
+  const sheet = order.findIndex((n) => n.id === 'comments-overlay');
+  const shown = order.findIndex((n) => n.id === 'toast-wrap');
+  expect(sheet).toBeGreaterThanOrEqual(0);
+  expect(shown).toBeGreaterThan(sheet);
+  expect(order[shown].zIndex).toBeGreaterThan(order[sheet].zIndex);
+});
+
+test('Android back closes the open sheet and is not handled once it is closed', async () => {
+  const handlers: Array<() => boolean | null | undefined> = [];
+  const removed: Array<() => boolean | null | undefined> = [];
+  const spy = jest.spyOn(BackHandler, 'addEventListener').mockImplementation(((_e: string, fn: () => boolean) => {
+    handlers.push(fn);
+    return { remove: () => { removed.push(fn); } };
+  }) as unknown as typeof BackHandler.addEventListener);
+  try {
+    await open({ items: [item('a')] });
+    expect(handlers).toHaveLength(1);
+    let handled: boolean | null | undefined;
+    await act(async () => { handled = handlers[0](); });
+    expect(handled).toBe(true);
+    expect(mockClose).toHaveBeenCalledTimes(1);
+    mockTarget = null;
+    await screen.rerender(<CommentsSheet />);
+    expect(removed).toEqual([handlers[0]]);
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test('Reply without an account goes through the account gate and shows no banner', async () => {
+  const post = skipped();
+  await open({ items: [item('a')], canWrite: false, post: post as unknown as ThreadApi['post'] });
+  await fireEvent.press(screen.getByLabelText(copy.reply));
+  expect(post).toHaveBeenCalledWith('', 'a');
+  expect(screen.queryByText(copy.replyingTo('ana'))).toBeNull();
+});
+
+test('Send stays disabled without an account', async () => {
+  await open({ canWrite: false });
+  await fireEvent.changeText(input(), 'hello');
+  expect(disabled(send())).toBe(true);
+});
+
+test('signing out with the sheet open clears the draft and the reply banner', async () => {
+  await open({ items: [item('a')] });
+  await fireEvent.press(screen.getByLabelText(copy.reply));
+  await fireEvent.changeText(input(), 'hello');
+  mockSession = { uid: 'anon', anonymous: true };
+  mockThread = thread({ items: [item('a')], canWrite: false });
+  await screen.rerender(<CommentsSheet />);
+  expect(screen.queryByText(copy.replyingTo('ana'))).toBeNull();
+  expect(input().props.value ?? '').toBe('');
 });
 
 test('shows nothing while no game is targeted', async () => {
@@ -157,6 +264,13 @@ test('the counter shows from 450 characters', async () => {
   expect(screen.getByText('450/500')).toBeTruthy();
 });
 
+test('the counter counts the text without surrounding spaces, as Send does', async () => {
+  await open();
+  await fireEvent.changeText(input(), `${'a'.repeat(500)}  `);
+  expect(screen.getByText('500/500')).toBeTruthy();
+  expect(disabled(send())).toBe(false);
+});
+
 test('pending items offer no Reply, heart or delete', async () => {
   const t = await open({ items: [item('pending:1', { uid: 'me' })] });
   expect(screen.queryByLabelText(copy.reply)).toBeNull();
@@ -190,8 +304,6 @@ test('reaching the end loads more only when there is more', async () => {
   await fireEvent(screen.getByTestId('comments-list'), 'endReached');
   expect(t2.loadMore).not.toHaveBeenCalled();
 });
-
-const skipped = () => jest.fn((..._a: unknown[]) => Promise.resolve('skipped' as const));
 
 test('a skipped post (username cancelled, too soon...) keeps the draft, the reply target and the replies closed', async () => {
   const t = await open({ items: [item('a')], post: skipped() as unknown as ThreadApi['post'] });

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Pressable, Text } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text } from 'react-native';
 import { ToastProvider, useToast } from '../src/components/Toast';
 import { NetworkProvider } from '../src/net/NetworkProvider';
 import { renderWithSettings as render } from './helpers';
@@ -50,4 +50,27 @@ test('no toast is shown above the offline screen', async () => {
   expect(screen.getByText('first')).toBeTruthy();
   await act(async () => { cb?.({ isConnected: false, isInternetReachable: false }); });
   expect(screen.queryByText('first')).toBeNull();
+});
+
+test('the toast rises above the keyboard while it is up', async () => {
+  type Fn = (e: { endCoordinates: { height: number } }) => void;
+  const listeners: Record<string, Fn[]> = {};
+  const emit = (name: string, height: number) => (listeners[name] ?? []).forEach((fn) => fn({ endCoordinates: { height } }));
+  const spy = jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, fn: Fn) => {
+    (listeners[name] ??= []).push(fn);
+    return { remove: () => {} };
+  }) as unknown as typeof Keyboard.addListener);
+  try {
+    await render(<ToastProvider><Trigger /></ToastProvider>);
+    await fireEvent.press(screen.getByText('one'));
+    const bottom = () => StyleSheet.flatten(screen.getByTestId('toast-wrap').props.style).bottom;
+    expect(bottom()).toBe(16);
+    // The test platform is iOS, where the keyboard events arrive before it moves.
+    await act(async () => { emit('keyboardWillShow', 300); });
+    expect(bottom()).toBe(316);
+    await act(async () => { emit('keyboardWillHide', 0); });
+    expect(bottom()).toBe(16);
+  } finally {
+    spy.mockRestore();
+  }
 });

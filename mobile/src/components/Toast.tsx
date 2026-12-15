@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNetwork } from '../net/NetworkProvider';
 
@@ -13,13 +13,24 @@ interface Shown { id: number; message: string; action?: ToastAction }
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** One toast at a time: a new one replaces the current one; each lasts TOAST_MS. */
+/**
+ * One toast at a time: a new one replaces the current one; each lasts TOAST_MS.
+ * It is drawn after the children and above them (the comments sheet included), and rises over the keyboard when it is up.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const { offline } = useNetwork();
   const [toast, setToast] = useState<Shown | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
+  const [keyboard, setKeyboard] = useState(0);
+
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const up = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (e) => setKeyboard(e.endCoordinates.height));
+    const down = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboard(0));
+    return () => { up.remove(); down.remove(); };
+  }, []);
 
   const clear = useCallback(() => {
     if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
@@ -38,7 +49,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={api}>
       {children}
       {toast && !offline && (
-        <View testID="toast-wrap" style={[styles.wrap, { bottom: insets.bottom + 16 }]}>
+        <View testID="toast-wrap" style={[styles.wrap, { bottom: (keyboard > 0 ? keyboard : insets.bottom) + 16 }]}>
           <View key={toast.id} style={styles.toast} accessibilityLiveRegion="polite">
             <Text style={styles.message}>{toast.message}</Text>
             {toast.action && (

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReadySession } from '../auth/AuthProvider';
 import { formatCount } from '../format';
@@ -8,12 +8,14 @@ import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { MAX_COMMENT, relativeTime, validCommentText, type CommentItem } from '../social/comments';
 import { useCommentThread, useComments, type ThreadApi } from '../social/CommentsProvider';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
+import { Avatar } from './Avatar';
 
 const RED = '#ff3b5c';
 const COUNTER_FROM = 450;
 const PENDING = 'pending:';
 const CLOSE_DRAG = 80;
 const CLOSE_VELOCITY = 0.5;
+const SLIDE_MS = 250;
 
 /** A downward drag past 80 px, or a release faster than 0.5 px/ms, closes the sheet. */
 export function shouldCloseSheet(dy: number, vy: number): boolean {
@@ -40,6 +42,7 @@ function Row({ item, thread, me, onReply, onDelete }: RowProps) {
   const liked = thread.isLiked(item.id, item.parent);
   return (
     <Pressable style={styles.row} onLongPress={own ? () => onDelete(item) : undefined} delayLongPress={350}>
+      <Avatar name={item.username} size={32} />
       <View style={styles.body}>
         <View style={styles.meta}>
           <Text style={styles.name}>{`@${item.username}`}</Text>
@@ -62,32 +65,55 @@ function Row({ item, thread, me, onReply, onDelete }: RowProps) {
   );
 }
 
-/** Bottom sheet with the comments of the targeted game. Mounted once; the video behind keeps playing. */
+/**
+ * Bottom sheet with the comments of the targeted game. Mounted once; the video behind keeps playing.
+ * It is a plain overlay, not a native modal window, so toasts and the username prompt can show above it.
+ */
 export function CommentsSheet() {
   const copy = useCopy();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const session = useReadySession();
-  const { target, close } = useComments();
+  const { target, close, countFor } = useComments();
   const thread = useCommentThread(target);
   const [draft, setDraft] = useState('');
   const [replying, setReplying] = useState<Replying | null>(null);
   const [menu, setMenu] = useState<MenuSpec | null>(null);
   const me = session && !session.anonymous ? session.uid : null;
   const ready = thread.status === 'ready';
-  const canSend = ready && !thread.posting && validCommentText(draft);
+  const canSend = ready && thread.canWrite && !thread.posting && validCommentText(draft);
+  const length = draft.trim().length;
+  // The catalog's number until this sheet has read the live one.
+  const count = ready ? thread.count : (target ? countFor(target) : null) ?? thread.count;
 
+  const isOpen = target !== null;
+  // Stays mounted while it slides down after closing.
+  const [mounted, setMounted] = useState(isOpen);
+  // 0 is up, 1 is below the screen.
+  const enter = useRef(new Animated.Value(1)).current;
   const slide = useRef(new Animated.Value(0)).current;
   // Bumped whenever the draft stops belonging to what is on screen, so a late failure does not bring it back.
   const draftEpoch = useRef(0);
   const appid = target?.appid ?? null;
+  // A new game, or another signed-in user (signing out included), starts with an empty field.
   useEffect(() => {
     draftEpoch.current += 1;
     setDraft('');
     setReplying(null);
     setMenu(null);
-  }, [appid]);
+  }, [appid, me]);
 
-  const dismiss = () => { draftEpoch.current += 1; setMenu(null); setReplying(null); setDraft(''); slide.setValue(0); close(); };
+  useEffect(() => {
+    if (isOpen) {
+      setMounted(true);
+      slide.setValue(0);
+      Animated.timing(enter, { toValue: 0, duration: SLIDE_MS, useNativeDriver: true }).start();
+    } else {
+      Animated.timing(enter, { toValue: 1, duration: SLIDE_MS, useNativeDriver: true }).start(({ finished }) => { if (finished) setMounted(false); });
+    }
+  }, [isOpen, enter, slide]);
+
+  const dismiss = () => { draftEpoch.current += 1; setMenu(null); setReplying(null); setDraft(''); close(); };
   const dismissRef = useRef(dismiss);
   dismissRef.current = dismiss;
   const pan = useRef(PanResponder.create({
@@ -100,6 +126,13 @@ export function CommentsSheet() {
     },
     onPanResponderTerminate: () => Animated.spring(slide, { toValue: 0, useNativeDriver: true }).start(),
   })).current;
+
+  // Android's back button closes the sheet instead of leaving the screen behind it.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { dismissRef.current(); return true; });
+    return () => sub.remove();
+  }, [isOpen]);
 
   const send = () => {
     if (!canSend) return;
@@ -124,6 +157,11 @@ export function CommentsSheet() {
     Keyboard.dismiss();
     thread.post('', replying?.id ?? null).catch(() => {});
   };
+  // «Reply» without an account goes through the same gate instead of opening the banner.
+  const onReply = (c: Replying) => {
+    if (!thread.canWrite) { thread.post('', c.id).catch(() => {}); return; }
+    setReplying(c);
+  };
   const askDelete = (item: CommentItem) => setMenu({
     title: copy.deleteComment,
     message: copy.deleteCommentConfirm,
@@ -136,7 +174,7 @@ export function CommentsSheet() {
     const remaining = Math.max(1, item.replies - replies.length);
     return (
       <View>
-        <Row item={item} thread={thread} me={me} onReply={setReplying} onDelete={askDelete} />
+        <Row item={item} thread={thread} me={me} onReply={onReply} onDelete={askDelete} />
         {shown && replies.map((r) => (
           <View key={r.id} style={styles.reply}><Row item={r} thread={thread} me={me} onDelete={askDelete} /></View>
         ))}
@@ -159,16 +197,22 @@ export function CommentsSheet() {
     );
   };
 
+  if (!mounted) return null;
+  const translateY = Animated.add(enter.interpolate({ inputRange: [0, 1], outputRange: [0, height] }), slide);
+  const dim = enter.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   return (
-    <Modal visible={target !== null} transparent animationType="slide" onRequestClose={dismiss}>
+    <View style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]} testID="comments-overlay">
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <Pressable style={styles.fill} onPress={dismiss} accessibilityLabel={copy.close} />
-        <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + 8, transform: [{ translateY: slide }] }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: dim }]}>
+          <Pressable style={styles.fill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={copy.close} />
+        </Animated.View>
+        <View style={[styles.fill, styles.passThrough]} />
+        <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + 8, transform: [{ translateY }] }]}>
           <View style={styles.handleZone} {...pan.panHandlers} testID="comments-handle" accessibilityLabel={copy.close}>
             <View style={styles.handle} />
           </View>
           <View style={styles.header}>
-            <Text style={styles.title}>{copy.commentsTitle(thread.count)}</Text>
+            <Text style={styles.title}>{copy.commentsTitle(count)}</Text>
             <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={copy.close} hitSlop={8}>
               <Ionicons name="close" size={24} color="#fff" />
             </Pressable>
@@ -225,18 +269,22 @@ export function CommentsSheet() {
               <Text style={styles.sendText}>{copy.send}</Text>
             </Pressable>
           </View>
-          {draft.length >= COUNTER_FROM && (
-            <Text style={[styles.counter, draft.length > MAX_COMMENT && styles.counterOver]}>{`${draft.length}/${MAX_COMMENT}`}</Text>
+          {length >= COUNTER_FROM && (
+            <Text style={[styles.counter, length > MAX_COMMENT && styles.counterOver]}>{`${length}/${MAX_COMMENT}`}</Text>
           )}
         </Animated.View>
         <ActionMenu menu={menu} onClose={() => setMenu(null)} />
       </KeyboardAvoidingView>
-    </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
+  // Above the screens, below the offline screen and the toast (both zIndex 1000).
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 500, elevation: 500 },
+  fill: { flex: 1 },
+  backdrop: { backgroundColor: 'rgba(0,0,0,0.5)' },
+  passThrough: { pointerEvents: 'none' },
   sheet: { height: '70%', backgroundColor: '#1a1a1a', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingTop: 12 },
   handleZone: { alignItems: 'center', paddingVertical: 6, marginTop: -6 },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },

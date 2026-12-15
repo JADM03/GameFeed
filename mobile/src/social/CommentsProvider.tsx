@@ -57,6 +57,8 @@ interface Internal {
   live(appid: number): Live | undefined;
   setLive(appid: number, owner: object, n: number): void;
   bumpLive(appid: number, owner: object, delta: number): void;
+  /** Closes the sheet, e.g. before navigating away from it. */
+  close(): void;
 }
 
 export const CommentsContext = createContext<CommentsApi | null>(null);
@@ -102,6 +104,7 @@ export function CommentsProvider({ children, remote, now = Date.now }: Props) {
       liveRef.current.set(appid, { owner, n: Math.max(0, entry.n + delta) });
       setVersion((v) => v + 1);
     },
+    close: () => setTarget(null),
     // A new version gives the threads a new value, so they read the live counts again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [version]);
@@ -286,7 +289,11 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
           commit(epoch, (s) => ({ ...s, status: 'ready', top: page.items, cursor: page.cursor }));
           readLikes(epoch, page.items);
         },
-        () => commit(epoch, (s) => ({ ...s, status: 'error' })),
+        (err) => {
+          // In development this shows the error, which for a missing Firestore index carries the link that creates it.
+          if (__DEV__) console.warn(err);
+          commit(epoch, (s) => ({ ...s, status: 'error' }));
+        },
       );
     }
     return () => { if (epochRef.current === epoch) epochRef.current = null; };
@@ -295,9 +302,10 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
 
   /** Account gate shared by writing and liking; `then` runs with the username once there is one. */
   const gate = useCallback((then: (username: string) => void, denied?: () => void) => {
-    const { session: s, identity: id, show: toast, router: r, copy: c } = live.current;
+    const { session: s, identity: id, show: toast, router: r, copy: c, internal: inn } = live.current;
     if (!s || s.anonymous || id.status === 'none') {
-      toast(c.commentNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+      // Settings opens below the sheet, so the sheet goes first.
+      toast(c.commentNeedsAccount, { label: c.settings, onPress: () => { inn.close(); r.push('/settings'); } });
       denied?.();
       return;
     }
