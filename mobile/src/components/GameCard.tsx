@@ -1,0 +1,29 @@
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCatalog } from '../data/CatalogDataProvider';
+import type { SharedGame } from '../social/chat';
+
+/** A game sent in a chat: image, name and the price in your region when the catalog has it; opens the game page. */
+export function GameCard({ game }: { game: SharedGame }) {
+  const router = useRouter();
+  const catalog = useCatalog();
+  const price = catalog.status === 'ready' ? catalog.data.prices.prices[String(game.appid)]?.formatted : undefined;
+  return (
+    <Pressable style={styles.card} onPress={() => router.push(`/game/${game.appid}`)} accessibilityRole="button" accessibilityLabel={game.name}>
+      <Image source={{ uri: game.image }} style={styles.image} contentFit="cover" />
+      <View style={styles.info}>
+        <Text style={styles.name} numberOfLines={2}>{game.name}</Text>
+        {price !== undefined && <Text style={styles.price}>{price}</Text>}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { width: 220, borderRadius: 10, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.35)' },
+  image: { width: '100%', aspectRatio: 460 / 215, backgroundColor: '#222' },
+  info: { padding: 8, gap: 2 },
+  name: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  price: { color: '#a4d007', fontSize: 13, fontWeight: '600' },
+});

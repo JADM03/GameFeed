@@ -7,12 +7,19 @@ interface Props {
   onSaved(): void;
   onCart(): void;
   onSettings(): void;
+  onChat(): void;
+  /** Some conversation has a message you have not read. */
+  chatUnread: boolean;
 }
 
-export function HeaderActions({ count, onSaved, onCart, onSettings }: Props) {
+export function HeaderActions({ count, onSaved, onCart, onSettings, onChat, chatUnread }: Props) {
   const copy = useCopy();
   return (
     <View style={styles.row}>
+      <Pressable style={styles.button} onPress={onChat} accessibilityRole="button" accessibilityLabel={copy.chatTitle} hitSlop={6}>
+        <Ionicons name="chatbubbles-outline" size={22} color="#fff" />
+        {chatUnread && <View style={styles.dot} testID="chat-unread-dot" />}
+      </Pressable>
       <Pressable style={styles.button} onPress={onSaved} accessibilityRole="button" accessibilityLabel={copy.savedTitle} hitSlop={6}>
         <Ionicons name="bookmark-outline" size={22} color="#fff" />
       </Pressable>
@@ -37,5 +44,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 12 },
   button: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: '#a4d007' },
+  dot: { position: 'absolute', top: 4, right: 4, width: 10, height: 10, borderRadius: 5, backgroundColor: '#a4d007' },
   badgeText: { color: '#000', fontSize: 11, fontWeight: '700' },
 });

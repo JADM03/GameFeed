@@ -1,0 +1,224 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import ChatInbox from '../app/chats/index';
+import NewChat from '../app/chats/new';
+import Conversation from '../app/chats/[id]';
+import { GameCard } from '../src/components/GameCard';
+import { en as copy } from '../src/i18n/strings';
+import { chatIdFor, MAX_MESSAGE, type ChatMessage, type ChatSummary } from '../src/social/chat';
+import { relativeTime } from '../src/social/comments';
+import { fakeChat, game, renderWithSettings as render } from './helpers';
+
+const mockPush = jest.fn();
+const mockBack = jest.fn();
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn(), canGoBack: () => true }),
+  useLocalSearchParams: () => mockParams,
+}));
+
+let mockChat: Record<string, any>;
+let mockConv: Record<string, any>;
+jest.mock('../src/social/ChatProvider', () => ({
+  ...jest.requireActual('../src/social/ChatProvider'),
+  useChat: () => mockChat,
+  useConversation: () => mockConv,
+}));
+jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false }) }));
+let mockCatalog: Record<string, any>;
+jest.mock('../src/data/CatalogDataProvider', () => ({ ...jest.requireActual('../src/data/CatalogDataProvider'), useCatalog: () => mockCatalog }));
+
+const NOW = Date.now();
+const IMG = 'https://img.test/a.jpg';
+const names: Record<string, string> = { ana: 'ana', zed: 'zed' };
+const summary = (other: string, over: Partial<ChatSummary> = {}): ChatSummary => ({
+  id: chatIdFor('me', other), other, lastText: 'hola', lastKind: 'text', lastFrom: other, lastAt: NOW - 5 * 60_000, readAt: NOW, seq: 0, ...over,
+});
+const msg = (id: string, over: Partial<ChatMessage> = {}): ChatMessage => ({ id, from: 'ana', kind: 'text', text: `t ${id}`, game: null, createdAt: NOW - 60_000, ...over });
+
+beforeEach(() => {
+  mockPush.mockReset(); mockBack.mockReset(); mockParams = {};
+  mockChat = {
+    ...fakeChat, canChat: true, nameOf: (uid: string) => names[uid] ?? null,
+    findUser: jest.fn(async (n: string) => (n === 'ana' ? { uid: 'ana', username: 'ana' } : null)),
+    sendGame: jest.fn(async () => true), setBlocked: jest.fn(async () => {}),
+  };
+  mockConv = { messages: [], ready: true, error: false, hasOlder: false, loadOlder: jest.fn(), send: jest.fn(async (_t: string, ok?: () => void) => { ok?.(); return 'sent'; }), retry: jest.fn() };
+  mockCatalog = {
+    status: 'ready', retry: jest.fn(),
+    data: { catalog: { games: [game({ appid: 7, name: 'Hades', headerImage: IMG, genres: ['Action'] })] }, prices: { currency: 'USD', prices: { '7': { initial: 2000, final: 2000, discountPercent: 0, formatted: '$20.00' } } } },
+  };
+});
+
+describe('inbox', () => {
+  test('rows show @name, preview, game preview, relative time and the unread dot', async () => {
+    mockChat.inbox = [
+      summary('ana', { lastAt: NOW - 5 * 60_000, readAt: 0 }),
+      summary('zed', { lastKind: 'game', lastText: 'Hades', lastFrom: 'me' }),
+    ];
+    await render(<ChatInbox />);
+    expect(screen.getByText('@ana')).toBeTruthy();
+    expect(screen.getByText('hola')).toBeTruthy();
+    expect(screen.getByText(copy.chatGamePreview('Hades'))).toBeTruthy();
+    expect(screen.getAllByText(relativeTime(NOW - 5 * 60_000, Date.now(), 'en')).length).toBeGreaterThan(0);
+    expect(screen.getAllByTestId('chat-unread-dot')).toHaveLength(1);
+    await fireEvent.press(screen.getByLabelText('@ana'));
+    expect(mockPush).toHaveBeenCalledWith(`/chats/${chatIdFor('me', 'ana')}`);
+  });
+
+  test('empty inbox shows the message and the new-message button', async () => {
+    await render(<ChatInbox />);
+    expect(screen.getByText(copy.chatEmpty)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(copy.chatNew));
+    expect(mockPush).toHaveBeenCalledWith('/chats/new');
+  });
+});
+
+describe('new message', () => {
+  const type = async (t: string) => { await fireEvent.changeText(screen.getByPlaceholderText(copy.chatSearchPlaceholder), t); };
+
+  test('an existing name is shown and opens the conversation', async () => {
+    await render(<NewChat />);
+    await type('@ana');
+    await waitFor(() => expect(screen.getByLabelText('@ana')).toBeTruthy());
+    expect(mockChat.findUser).toHaveBeenCalledWith('ana');
+    await fireEvent.press(screen.getByLabelText('@ana'));
+    expect(mockPush).toHaveBeenCalledWith(`/chats/${chatIdFor('me', 'ana')}`);
+  });
+
+  test('yourself or nobody shows the notice and offers nothing', async () => {
+    await render(<NewChat />);
+    await type('ghost');
+    await waitFor(() => expect(screen.getByText(copy.chatNoUser)).toBeTruthy());
+    expect(screen.queryByLabelText('@ghost')).toBeNull();
+    mockChat.findUser = jest.fn(async () => null); // yourself: findUser never returns you
+    await type('me');
+    await waitFor(() => expect(screen.getByText(copy.chatNoUser)).toBeTruthy());
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  test('with a pending game it is sent on choosing the person, then goes back with a toast', async () => {
+    mockParams = { game: '7' };
+    await render(<NewChat />);
+    await type('ana');
+    await waitFor(() => expect(screen.getByLabelText('@ana')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('@ana'));
+    await waitFor(() => expect(mockBack).toHaveBeenCalled());
+    expect(mockChat.sendGame).toHaveBeenCalledWith(chatIdFor('me', 'ana'), { appid: 7, name: 'Hades', image: IMG }, ['Action']);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(screen.getByText(copy.chatSentTo('ana'))).toBeTruthy();
+  });
+
+  test('a failed game send opens the conversation and says so', async () => {
+    mockParams = { game: '7' };
+    mockChat.sendGame = jest.fn(async () => false);
+    await render(<NewChat />);
+    await type('ana');
+    await waitFor(() => expect(screen.getByLabelText('@ana')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('@ana'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/chats/${chatIdFor('me', 'ana')}`));
+    expect(screen.getByText(copy.chatSendFailed)).toBeTruthy();
+    expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  test('a game without an https image is not sent', async () => {
+    mockParams = { game: '999' };
+    await render(<NewChat />);
+    await type('ana');
+    await waitFor(() => expect(screen.getByLabelText('@ana')).toBeTruthy());
+    await fireEvent.press(screen.getByLabelText('@ana'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(mockChat.sendGame).not.toHaveBeenCalled();
+    expect(screen.getByText(copy.chatSendFailed)).toBeTruthy();
+  });
+});
+
+describe('conversation', () => {
+  const id = chatIdFor('me', 'ana');
+  const open = async () => { mockParams = { id }; await render(<Conversation />); };
+  const input = () => screen.getByPlaceholderText(copy.chatInput);
+  const sendBtn = () => screen.getByLabelText(copy.chatSend);
+  const disabled = (n: { props: Record<string, any> }) => !!(n.props.accessibilityState?.disabled ?? n.props['aria-disabled']);
+
+  test('header shows the other name; own bubbles and theirs have their own side', async () => {
+    mockConv.messages = [msg('ana_1'), msg('me_1', { from: 'me' })];
+    await open();
+    expect(screen.getByText('@ana')).toBeTruthy();
+    expect(screen.getAllByTestId('bubble-theirs')).toHaveLength(1);
+    expect(screen.getAllByTestId('bubble-mine')).toHaveLength(1);
+    expect(screen.getByText('t me_1')).toBeTruthy();
+  });
+
+  test('the counter shows from 900 characters and send is off with only spaces', async () => {
+    await open();
+    expect(disabled(sendBtn())).toBe(true);
+    await fireEvent.changeText(input(), '   ');
+    expect(disabled(sendBtn())).toBe(true);
+    await fireEvent.changeText(input(), 'a'.repeat(899));
+    expect(screen.queryByText(`899/${MAX_MESSAGE}`)).toBeNull();
+    await fireEvent.changeText(input(), 'a'.repeat(900));
+    expect(screen.getByText(`900/${MAX_MESSAGE}`)).toBeTruthy();
+  });
+
+  test('a double tap on Send sends once and clears the field', async () => {
+    let finish!: (v: string) => void;
+    mockConv.send = jest.fn((_t: string, ok?: () => void) => { ok?.(); return new Promise((r) => { finish = r as (v: string) => void; }); });
+    await open();
+    await fireEvent.changeText(input(), 'hi');
+    await fireEvent.press(sendBtn());
+    await fireEvent.press(sendBtn());
+    expect(mockConv.send).toHaveBeenCalledTimes(1);
+    expect(input().props.value).toBe('');
+    await act(async () => { finish('sent'); });
+  });
+
+  test('a failed send gives the text back to the field', async () => {
+    mockConv.send = jest.fn(async (_t: string, ok?: () => void) => { ok?.(); return 'failed'; });
+    await open();
+    await fireEvent.changeText(input(), 'hello');
+    await fireEvent.press(sendBtn());
+    await waitFor(() => expect(input().props.value).toBe('hello'));
+  });
+
+  test('failed messages offer Retry and sending ones say so', async () => {
+    mockConv.messages = [msg('me_1', { from: 'me', status: 'failed' }), msg('me_2', { from: 'me', status: 'sending' })];
+    await open();
+    expect(screen.getByText(copy.chatSending)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(copy.chatRetry));
+    expect(mockConv.retry).toHaveBeenCalledWith('me_1');
+  });
+
+  test('a game card opens the game sheet', async () => {
+    mockConv.messages = [msg('ana_1', { kind: 'game', text: '', game: { appid: 7, name: 'Hades', image: IMG } })];
+    await open();
+    expect(screen.getByText('$20.00')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Hades'));
+    expect(mockPush).toHaveBeenCalledWith('/game/7');
+  });
+
+  test('loads older messages when the oldest is reached', async () => {
+    mockConv.messages = [msg('ana_1')];
+    mockConv.hasOlder = true;
+    await open();
+    await fireEvent(screen.getByTestId('chat-list'), 'endReached');
+    expect(mockConv.loadOlder).toHaveBeenCalled();
+  });
+
+  test('the menu blocks, and a blocked chat swaps the field for the notice and Unblock', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText(copy.chatMenu));
+    await fireEvent.press(screen.getByLabelText(copy.chatBlock));
+    expect(mockChat.setBlocked).toHaveBeenCalledWith(id, true);
+    mockChat.blocked = () => true;
+    await screen.rerender(<Conversation />);
+    expect(screen.getByText(copy.chatYouBlocked('ana'))).toBeTruthy();
+    expect(screen.queryByPlaceholderText(copy.chatInput)).toBeNull();
+    await fireEvent.press(screen.getByLabelText(copy.chatUnblock));
+    expect(mockChat.setBlocked).toHaveBeenCalledWith(id, false);
+  });
+});
+
+test('GameCard shows the name and opens the game', async () => {
+  await render(<GameCard game={{ appid: 8, name: 'Celeste', image: IMG }} />);
+  await fireEvent.press(screen.getByLabelText('Celeste'));
+  expect(mockPush).toHaveBeenCalledWith('/game/8');
+});

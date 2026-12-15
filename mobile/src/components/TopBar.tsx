@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../cart/CartProvider';
+import { useChat } from '../social/ChatProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import { HeaderActions } from './HeaderActions';
 
@@ -13,12 +14,13 @@ export const TOP_BAR_HEIGHT = 92;
 
 const TABS: Tab[] = ['forYou', 'discover'];
 
-/** Search bar with the saved, cart and settings buttons, and the For you / Discover tabs under it. */
+/** Search bar with the chat, saved, cart and settings buttons, and the For you / Discover tabs under it. */
 export function TopBar({ tab, onTab }: { tab: Tab; onTab(t: Tab): void }) {
   const copy = useCopy();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { count } = useCart();
+  const chat = useChat();
   return (
     <View style={[styles.bar, { paddingTop: insets.top }]} pointerEvents="box-none">
       <View style={styles.row}>
@@ -26,7 +28,7 @@ export function TopBar({ tab, onTab }: { tab: Tab; onTab(t: Tab): void }) {
           <Ionicons name="search" size={18} color="#fff" />
           <Text style={styles.placeholder} numberOfLines={1}>{copy.searchPlaceholder}</Text>
         </Pressable>
-        <HeaderActions count={count} onSaved={() => router.push('/saved')} onCart={() => router.push('/cart')} onSettings={() => router.push('/settings')} />
+        <HeaderActions count={count} onSaved={() => router.push('/saved')} onCart={() => router.push('/cart')} onSettings={() => router.push('/settings')} onChat={() => { if (chat.canChat) router.push('/chats'); else chat.requireAccount(); }} chatUnread={chat.unread} />
       </View>
       <View style={styles.tabs} pointerEvents="box-none">
         {TABS.map((t) => (
