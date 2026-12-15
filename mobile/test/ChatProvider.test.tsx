@@ -13,7 +13,8 @@ let mockIdentity: { status: 'none' | 'loading' | 'ready'; username: string | nul
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('../src/components/Toast', () => ({ useToast: () => ({ show: mockShow }) }));
 jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession }));
-jest.mock('../src/social/IdentityProvider', () => ({ useIdentity: () => ({ ...mockIdentity, requireUsername: async () => mockIdentity.username }) }));
+const mockRequireUsername = jest.fn(async () => mockIdentity.username);
+jest.mock('../src/social/IdentityProvider', () => ({ useIdentity: () => ({ ...mockIdentity, requireUsername: mockRequireUsername }) }));
 jest.mock('../src/settings/SettingsProvider', () => ({
   useCopy: () => jest.requireActual('../src/i18n/strings').en,
 }));
@@ -92,6 +93,22 @@ describe('account', () => {
     expect(result.current.chat.canChat).toBe(true);
     expect(result.current.chat.requireAccount()).toBe(true);
     expect(mockShow).not.toHaveBeenCalled();
+  });
+  test('an account without a username cannot chat; requireAccount asks for the name instead', async () => {
+    mockIdentity = { status: 'ready', username: null };
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote);
+    expect(result.current.chat.canChat).toBe(false);
+    expect(remote.calls).toEqual([]);
+    let ok: boolean | undefined;
+    await act(async () => { ok = result.current.chat.requireAccount(); });
+    expect(ok).toBe(false);
+    expect(mockRequireUsername).toHaveBeenCalledTimes(1);
+    expect(mockShow).not.toHaveBeenCalled();
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.convo.send('hello'); });
+    expect(outcome).toBe('skipped');
+    expect(remote.calls).toEqual([]);
   });
 });
 

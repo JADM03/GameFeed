@@ -14,7 +14,7 @@ import { useIdentity } from './IdentityProvider';
 import { normalizeUsername, usernameProblem } from './username';
 
 export interface ChatApi {
-  /** Registered accounts only. */
+  /** Registered accounts with a username only. */
   canChat: boolean;
   /** The most recent conversations, newest first (live while the app is in the foreground). */
   inbox: ChatSummary[];
@@ -22,7 +22,10 @@ export interface ChatApi {
   unread: boolean;
   /** The cached username, or null while it is read (one read per person and session). */
   nameOf(uid: string): string | null;
-  /** True with an account; otherwise shows the notice with a Settings action and returns false. */
+  /**
+   * True when you can chat. Otherwise returns false and, without an account, shows the notice with a Settings action;
+   * with an account but no username, asks for one.
+   */
   requireAccount(): boolean;
   /** Exact username lookup; null for a malformed name, nobody, or yourself. */
   findUser(name: string): Promise<{ uid: string; username: string } | null>;
@@ -116,7 +119,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
   const router = useRouter();
   const copy = useCopy();
   const registered = session && !session.anonymous ? session.uid : null;
-  const canChat = registered !== null && identity.status !== 'none';
+  const canChat = registered !== null && identity.username !== null;
   const uid = canChat ? registered : null;
   const sessionKey = sessionKeyOf(session);
   const [active, setActive] = useState(() => inForeground(AppState.currentState));
@@ -130,8 +133,8 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
   const keyRef = useRef(sessionKey);
   keyRef.current = sessionKey;
   const scopeRef = useRef<Scope>(newScope(sessionKey));
-  const live = useRef({ record, show, router, copy });
-  live.current = { record, show, router, copy };
+  const live = useRef({ record, show, router, copy, identity });
+  live.current = { record, show, router, copy, identity };
 
   const getRemote = useCallback(() => (remoteRef.current ??= firestoreChatRemote()), []);
   const getScope = useCallback(() => {
@@ -210,10 +213,11 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
 
   const requireAccount = useCallback(() => {
     if (canChat) return true;
-    const { show: toast, copy: c, router: r } = live.current;
-    toast(c.chatNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+    const { show: toast, copy: c, router: r, identity: id } = live.current;
+    if (registered !== null) id.requireUsername().catch(() => {});
+    else toast(c.chatNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
     return false;
-  }, [canChat]);
+  }, [canChat, registered]);
 
   const findUser = useCallback(async (raw: string) => {
     const name = normalizeUsername(raw.trim().replace(/^@/, ''));
