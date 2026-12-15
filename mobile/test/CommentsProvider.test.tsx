@@ -269,7 +269,11 @@ describe('post', () => {
     mockIdentity = { status: 'none', username: null };
     const remote = fakeRemote(base());
     const { result } = await mount(remote);
-    await act(async () => { result.current.thread.post('hello', null); });
+    let outcome: unknown;
+    const accepted = jest.fn();
+    await act(async () => { outcome = await result.current.thread.post('hello', null, accepted); });
+    expect(outcome).toBe('skipped');
+    expect(accepted).not.toHaveBeenCalled();
     expect(nonRead(remote)).toEqual([]);
     expect(mockShow).toHaveBeenCalledWith('Create an account to comment', { label: 'Settings', onPress: expect.any(Function) });
     mockShow.mock.calls[0][1].onPress();
@@ -281,8 +285,12 @@ describe('post', () => {
     mockRequire.mockResolvedValue(null);
     const remote = fakeRemote(base());
     const { result } = await mount(remote);
-    await act(async () => { result.current.thread.post('hello', null); });
+    let outcome: unknown;
+    const accepted = jest.fn();
+    await act(async () => { outcome = await result.current.thread.post('hello', null, accepted); });
     await settle();
+    expect(outcome).toBe('skipped');
+    expect(accepted).not.toHaveBeenCalled();
     expect(mockRequire).toHaveBeenCalledTimes(1);
     expect(nonRead(remote)).toEqual([]);
     expect(ids(result.current.thread.items)).toEqual(['c1', 'c2']);
@@ -302,8 +310,10 @@ describe('post', () => {
   test('blank text and 501 characters are not sent; 500 are, as typed', async () => {
     const remote = fakeRemote(base());
     const { result } = await mount(remote);
-    await act(async () => { result.current.thread.post('  \n  ', null); });
-    await act(async () => { result.current.thread.post('x'.repeat(501), null); });
+    const outcomes: unknown[] = [];
+    await act(async () => { outcomes.push(await result.current.thread.post('  \n  ', null)); });
+    await act(async () => { outcomes.push(await result.current.thread.post('x'.repeat(501), null)); });
+    expect(outcomes).toEqual(['skipped', 'skipped']);
     expect(nonRead(remote)).toEqual([]);
     await act(async () => { result.current.thread.post(` ${'x'.repeat(500)} `, null); });
     await settle();
@@ -316,8 +326,12 @@ describe('post', () => {
     await act(async () => { result.current.thread.post('one', null); });
     await settle();
     clockNow = NOW + 9_999;
-    await act(async () => { result.current.thread.post('two', null); });
+    let outcome: unknown;
+    const accepted = jest.fn();
+    await act(async () => { outcome = await result.current.thread.post('two', null, accepted); });
     await settle();
+    expect(outcome).toBe('skipped');
+    expect(accepted).not.toHaveBeenCalled();
     expect(mockShow).toHaveBeenCalledWith('Wait a few seconds');
     expect(nonRead(remote)).toEqual(['post:5::one']);
     clockNow = NOW + 10_000;
@@ -358,12 +372,26 @@ describe('post', () => {
     expect(result.current.thread.count).toBe(8);
   });
 
+  test('a successful post calls onAccepted when the item appears and resolves posted', async () => {
+    const remote = fakeRemote(base());
+    const { result } = await mount(remote);
+    let outcome: unknown;
+    const accepted = jest.fn();
+    await act(async () => { outcome = await result.current.thread.post('hello', null, accepted); });
+    expect(accepted).toHaveBeenCalledTimes(1);
+    expect(outcome).toBe('posted');
+  });
+
   test('a rejected post disappears, the numbers go back and a toast says so', async () => {
     const remote = fakeRemote(base());
     remote.hold = new Set(['post']);
     const { result } = await mount(remote);
-    await act(async () => { result.current.thread.post('hello', null); });
+    let outcome: Promise<unknown> | undefined;
+    const accepted = jest.fn();
+    await act(async () => { outcome = result.current.thread.post('hello', null, accepted); });
+    expect(accepted).toHaveBeenCalledTimes(1);
     await remote.refuse('post');
+    await expect(outcome).resolves.toBe('failed');
     expect(ids(result.current.thread.items)).toEqual(['c1', 'c2']);
     expect(result.current.thread.count).toBe(7);
     expect(result.current.thread.posting).toBe(false);

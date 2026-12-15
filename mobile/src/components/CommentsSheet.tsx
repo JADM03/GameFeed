@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, FlatList, Keyboard, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReadySession } from '../auth/AuthProvider';
 import { formatCount } from '../format';
@@ -12,6 +12,13 @@ import { ActionMenu, type MenuSpec } from './ActionMenu';
 const RED = '#ff3b5c';
 const COUNTER_FROM = 450;
 const PENDING = 'pending:';
+const CLOSE_DRAG = 80;
+const CLOSE_VELOCITY = 0.5;
+
+/** A downward drag past 80 px, or a release faster than 0.5 px/ms, closes the sheet. */
+export function shouldCloseSheet(dy: number, vy: number): boolean {
+  return dy > CLOSE_DRAG || vy > CLOSE_VELOCITY;
+}
 
 interface Replying { id: string; name: string }
 
@@ -69,16 +76,53 @@ export function CommentsSheet() {
   const ready = thread.status === 'ready';
   const canSend = ready && !thread.posting && validCommentText(draft);
 
-  const dismiss = () => { setMenu(null); setReplying(null); setDraft(''); close(); };
+  const slide = useRef(new Animated.Value(0)).current;
+  // Bumped whenever the draft stops belonging to what is on screen, so a late failure does not bring it back.
+  const draftEpoch = useRef(0);
+  const appid = target?.appid ?? null;
+  useEffect(() => {
+    draftEpoch.current += 1;
+    setDraft('');
+    setReplying(null);
+    setMenu(null);
+  }, [appid]);
+
+  const dismiss = () => { draftEpoch.current += 1; setMenu(null); setReplying(null); setDraft(''); slide.setValue(0); close(); };
+  const dismissRef = useRef(dismiss);
+  dismissRef.current = dismiss;
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_, g) => g.dy > 4,
+    onPanResponderMove: (_, g) => slide.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_, g) => {
+      if (shouldCloseSheet(g.dy, g.vy)) dismissRef.current();
+      else Animated.spring(slide, { toValue: 0, useNativeDriver: true }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(slide, { toValue: 0, useNativeDriver: true }).start(),
+  })).current;
+
   const send = () => {
     if (!canSend) return;
-    const parent = replying?.id ?? null;
-    thread.post(draft, parent);
-    if (thread.canWrite) {
+    const text = draft;
+    const reply = replying;
+    const parent = reply?.id ?? null;
+    const epoch = draftEpoch.current;
+    // The draft only goes once the post is really under way; if it then fails it comes back unless the user typed something else.
+    thread.post(text, parent, () => {
       setDraft('');
       setReplying(null);
       if (parent !== null && !thread.repliesShown(parent)) thread.toggleReplies(parent);
-    }
+    }).then((outcome) => {
+      if (outcome !== 'failed' || draftEpoch.current !== epoch) return;
+      setDraft((d) => (d === '' ? text : d));
+      setReplying((r) => r ?? reply);
+    }, () => {});
+  };
+  // Tapping the field without an account explains why, instead of letting the person type text that cannot be sent.
+  const onFocus = () => {
+    if (thread.canWrite) return;
+    Keyboard.dismiss();
+    thread.post('', replying?.id ?? null).catch(() => {});
   };
   const askDelete = (item: CommentItem) => setMenu({
     title: copy.deleteComment,
@@ -117,9 +161,12 @@ export function CommentsSheet() {
 
   return (
     <Modal visible={target !== null} transparent animationType="slide" onRequestClose={dismiss}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Pressable style={styles.fill} onPress={dismiss} accessibilityLabel={copy.close} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + 8 }]}>
+        <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + 8, transform: [{ translateY: slide }] }]}>
+          <View style={styles.handleZone} {...pan.panHandlers} testID="comments-handle" accessibilityLabel={copy.close}>
+            <View style={styles.handle} />
+          </View>
           <View style={styles.header}>
             <Text style={styles.title}>{copy.commentsTitle(thread.count)}</Text>
             <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={copy.close} hitSlop={8}>
@@ -165,6 +212,7 @@ export function CommentsSheet() {
               placeholderTextColor="rgba(255,255,255,0.5)"
               multiline
               editable={ready}
+              onFocus={onFocus}
             />
             <Pressable
               style={[styles.send, !canSend && styles.sendOff]}
@@ -180,7 +228,7 @@ export function CommentsSheet() {
           {draft.length >= COUNTER_FROM && (
             <Text style={[styles.counter, draft.length > MAX_COMMENT && styles.counterOver]}>{`${draft.length}/${MAX_COMMENT}`}</Text>
           )}
-        </View>
+        </Animated.View>
         <ActionMenu menu={menu} onClose={() => setMenu(null)} />
       </KeyboardAvoidingView>
     </Modal>
@@ -190,6 +238,8 @@ export function CommentsSheet() {
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: { height: '70%', backgroundColor: '#1a1a1a', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingTop: 12 },
+  handleZone: { alignItems: 'center', paddingVertical: 6, marginTop: -6 },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 8 },
   title: { color: '#fff', fontSize: 17, fontWeight: '700' },
   list: { flex: 1 },

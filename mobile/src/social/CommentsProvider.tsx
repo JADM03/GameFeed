@@ -34,7 +34,11 @@ export interface ThreadApi {
   loadMoreReplies(cid: string): void;
   canWrite: boolean;
   posting: boolean;
-  post(text: string, parent: string | null): void;
+  /**
+   * `onAccepted` runs synchronously when the optimistic item is inserted (every check passed). Resolves 'skipped' when nothing
+   * was attempted, 'failed' when the post was rolled back and 'posted' when the server accepted it.
+   */
+  post(text: string, parent: string | null, onAccepted?: () => void): Promise<'posted' | 'failed' | 'skipped'>;
   remove(id: string, parent: string | null): void;
   isLiked(id: string, parent: string | null): boolean;
   toggleLike(id: string, parent: string | null): void;
@@ -290,14 +294,15 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
   }, [appid, uid, sessionKey, reload, commit, readLikes]);
 
   /** Account gate shared by writing and liking; `then` runs with the username once there is one. */
-  const gate = useCallback((then: (username: string) => void) => {
+  const gate = useCallback((then: (username: string) => void, denied?: () => void) => {
     const { session: s, identity: id, show: toast, router: r, copy: c } = live.current;
     if (!s || s.anonymous || id.status === 'none') {
       toast(c.commentNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+      denied?.();
       return;
     }
     if (id.username !== null) { then(id.username); return; }
-    id.requireUsername().then((name) => { if (name !== null) then(name); }, () => {});
+    id.requireUsername().then((name) => { if (name !== null) then(name); else denied?.(); }, () => denied?.());
   }, []);
 
   const loadMore = useCallback(() => {
@@ -360,20 +365,20 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
     if (stateRef.current.status === 'error') setReload((n) => n + 1);
   }, []);
 
-  const post = useCallback((text: string, parent: string | null) => {
+  const post = useCallback((text: string, parent: string | null, onAccepted?: () => void) => new Promise<'posted' | 'failed' | 'skipped'>((resolve) => {
     const epoch = epochRef.current;
-    if (!epoch || epoch.posting) return;
+    if (!epoch || epoch.posting) { resolve('skipped'); return; }
     gate((username) => {
       // The thread or the session may have changed while the username dialog was open.
       const a = epoch.appid;
-      if (epochRef.current !== epoch || epoch.posting || a === null || epoch.uid === null) return;
-      if (stateRef.current.status !== 'ready' || parent?.startsWith(PENDING)) return;
-      if (!validCommentText(text)) return;
+      if (epochRef.current !== epoch || epoch.posting || a === null || epoch.uid === null) { resolve('skipped'); return; }
+      if (stateRef.current.status !== 'ready' || parent?.startsWith(PENDING)) { resolve('skipped'); return; }
+      if (!validCommentText(text)) { resolve('skipped'); return; }
       const { internal: inn, show: toast, copy: c } = live.current;
       const scope = inn.scope();
       const at = inn.now();
       const last = scope.lastPost.get(a);
-      if (last !== undefined && at - last < COMMENT_GAP_MS) { toast(c.commentTooSoon); return; }
+      if (last !== undefined && at - last < COMMENT_GAP_MS) { toast(c.commentTooSoon); resolve('skipped'); return; }
       const genres = live.current.target?.genres ?? [];
       epoch.posting = true;
       epoch.seq += 1;
@@ -392,6 +397,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
       };
       commit(epoch, (s) => ({ ...addReplies(place(s, temp), parent, 1), posting: true }));
       inn.bumpLive(a, epoch, 1);
+      onAccepted?.();
       getRemote().post(epoch.uid, username, a, text, parent).then(
         (saved) => {
           if (inn.scope() === scope) {
@@ -401,22 +407,23 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
               live.current.record('comment', genres);
             }
           }
-          if (epochRef.current !== epoch) return;
+          if (epochRef.current !== epoch) { resolve('posted'); return; }
           epoch.posting = false;
           const key = commentLikeKey(a, saved.id, parent);
           commit(epoch, (s) => ({ ...place(drop(s), saved), posting: false, known: withKey(s.known, key, true) }));
+          resolve('posted');
         },
         () => {
           inn.bumpLive(a, epoch, -1);
-          if (epochRef.current !== epoch) return;
+          if (epochRef.current !== epoch) { resolve('failed'); return; }
           epoch.posting = false;
           commit(epoch, (s) => ({ ...addReplies(drop(s), parent, -1), posting: false }));
           live.current.show(live.current.copy.commentFailed);
+          resolve('failed');
         },
       );
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [commit, gate]);
+    }, () => resolve('skipped'));
+  }), [commit, gate]);
 
   const remove = useCallback((id: string, parent: string | null) => {
     const epoch = epochRef.current;

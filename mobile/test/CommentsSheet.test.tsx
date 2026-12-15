@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { CommentsSheet } from '../src/components/CommentsSheet';
+import { CommentsSheet, shouldCloseSheet } from '../src/components/CommentsSheet';
 import { en as copy } from '../src/i18n/strings';
 import { relativeTime, type CommentItem } from '../src/social/comments';
 import type { ThreadApi } from '../src/social/CommentsProvider';
@@ -24,7 +24,7 @@ function thread(over: Partial<ThreadApi> = {}): ThreadApi {
   return {
     status: 'ready', count: 0, items: [], repliesOf: () => [], repliesShown: () => false, hasMore: false, hasMoreReplies: () => false,
     loadMore: jest.fn(), retry: jest.fn(), toggleReplies: jest.fn(), loadMoreReplies: jest.fn(), canWrite: true, posting: false,
-    post: jest.fn(), remove: jest.fn(), isLiked: () => false, toggleLike: jest.fn(), ...over,
+    post: jest.fn((_t: string, _p: string | null, accepted?: () => void) => { accepted?.(); return Promise.resolve('posted' as const); }), remove: jest.fn(), isLiked: () => false, toggleLike: jest.fn(), ...over,
   };
 }
 const open = async (over: Partial<ThreadApi> = {}) => {
@@ -109,7 +109,7 @@ test('Reply shows the banner, sends with that parent, and a reply is liked with 
   expect(screen.getByText(copy.replyingTo('ana'))).toBeTruthy();
   await fireEvent.changeText(input(), 'hello');
   await fireEvent.press(send());
-  expect(t.post).toHaveBeenCalledWith('hello', 'a');
+  expect(t.post).toHaveBeenCalledWith('hello', 'a', expect.any(Function));
   expect(t.toggleReplies).toHaveBeenCalledWith('a');
   expect(screen.queryByText(copy.replyingTo('ana'))).toBeNull();
   expect((input().props.value ?? '')).toBe('');
@@ -120,7 +120,7 @@ test('replying when the replies are already shown does not toggle them', async (
   await fireEvent.press(screen.getByLabelText(copy.reply));
   await fireEvent.changeText(input(), 'hi');
   await fireEvent.press(send());
-  expect(t.post).toHaveBeenCalledWith('hi', 'a');
+  expect(t.post).toHaveBeenCalledWith('hi', 'a', expect.any(Function));
   expect(t.toggleReplies).not.toHaveBeenCalled();
 });
 
@@ -131,7 +131,7 @@ test('the X on the banner cancels the reply', async () => {
   expect(screen.queryByText(copy.replyingTo('ana'))).toBeNull();
   await fireEvent.changeText(input(), 'top');
   await fireEvent.press(send());
-  expect(t.post).toHaveBeenCalledWith('top', null);
+  expect(t.post).toHaveBeenCalledWith('top', null, expect.any(Function));
 });
 
 test('Send is disabled for empty, blank, over-long text and while posting', async () => {
@@ -189,4 +189,70 @@ test('reaching the end loads more only when there is more', async () => {
   await screen.rerender(<CommentsSheet />);
   await fireEvent(screen.getByTestId('comments-list'), 'endReached');
   expect(t2.loadMore).not.toHaveBeenCalled();
+});
+
+const skipped = () => jest.fn((..._a: unknown[]) => Promise.resolve('skipped' as const));
+
+test('a skipped post (username cancelled, too soon...) keeps the draft, the reply target and the replies closed', async () => {
+  const t = await open({ items: [item('a')], post: skipped() as unknown as ThreadApi['post'] });
+  await fireEvent.press(screen.getByLabelText(copy.reply));
+  await fireEvent.changeText(input(), 'hello');
+  await fireEvent.press(send());
+  expect(input().props.value).toBe('hello');
+  expect(screen.getByText(copy.replyingTo('ana'))).toBeTruthy();
+  expect(t.toggleReplies).not.toHaveBeenCalled();
+});
+
+test('a failed post puts the text and the reply target back', async () => {
+  const post = jest.fn((_t: string, _p: string | null, accepted?: () => void) => { accepted?.(); return Promise.resolve('failed' as const); });
+  await open({ items: [item('a')], post });
+  await fireEvent.press(screen.getByLabelText(copy.reply));
+  await fireEvent.changeText(input(), 'hello');
+  await fireEvent.press(send());
+  expect(input().props.value).toBe('hello');
+  expect(screen.getByText(copy.replyingTo('ana'))).toBeTruthy();
+});
+
+test('a failed post does not overwrite what was typed meanwhile', async () => {
+  let fail: () => void = () => {};
+  const post = jest.fn((_t: string, _p: string | null, accepted?: () => void) => {
+    accepted?.();
+    return new Promise<'failed'>((r) => { fail = () => r('failed'); });
+  });
+  await open({ post });
+  await fireEvent.changeText(input(), 'first');
+  await fireEvent.press(send());
+  await fireEvent.changeText(input(), 'second');
+  await act(async () => { fail(); });
+  expect(input().props.value).toBe('second');
+});
+
+test('a successful post clears the draft', async () => {
+  await open();
+  await fireEvent.changeText(input(), 'hello');
+  await fireEvent.press(send());
+  expect(input().props.value).toBe('');
+});
+
+test('focusing the field without an account triggers the account gate and keeps the draft empty', async () => {
+  const post = skipped();
+  await open({ canWrite: false, post: post as unknown as ThreadApi['post'] });
+  await fireEvent(input(), 'focus');
+  expect(post).toHaveBeenCalledWith('', null);
+  expect(input().props.value ?? '').toBe('');
+});
+
+test('focusing the field with an account does not trigger the gate', async () => {
+  const t = await open();
+  await fireEvent(input(), 'focus');
+  expect(t.post).not.toHaveBeenCalled();
+});
+
+test('the drag handle is there and closes only past 80 px or with downward speed', async () => {
+  await open();
+  expect(screen.getByTestId('comments-handle').props.accessibilityLabel).toBe(copy.close);
+  expect(shouldCloseSheet(81, 0)).toBe(true);
+  expect(shouldCloseSheet(80, 0.4)).toBe(false);
+  expect(shouldCloseSheet(10, 0.6)).toBe(true);
+  expect(shouldCloseSheet(-50, -2)).toBe(false);
 });
