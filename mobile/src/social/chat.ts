@@ -52,3 +52,9 @@ export function validMessageText(text: string): boolean {
 export function isUnread(c: ChatSummary, me: string): boolean {
   return c.lastFrom !== me && c.lastAt > c.readAt;
 }
+
+/** A well-formed chat id (exactly two uids) that includes `me`. */
+export function isChatMember(chatId: string, me: string): boolean {
+  const parts = chatId.split('_');
+  return me !== '' && parts.length === 2 && parts[0] !== '' && parts[1] !== '' && parts.includes(me);
+}

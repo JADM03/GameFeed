@@ -8,7 +8,7 @@ import { ActionMenu, type MenuSpec } from '../../src/components/ActionMenu';
 import { Avatar } from '../../src/components/Avatar';
 import { ChatBubble } from '../../src/components/ChatBubble';
 import { useCopy } from '../../src/settings/SettingsProvider';
-import { MAX_MESSAGE, otherMember, validMessageText, type ChatMessage } from '../../src/social/chat';
+import { isChatMember, MAX_MESSAGE, otherMember, validMessageText, type ChatMessage } from '../../src/social/chat';
 import { useChat, useConversation } from '../../src/social/ChatProvider';
 
 const COUNTER_FROM = 900;
@@ -24,9 +24,10 @@ export default function Conversation() {
   const copy = useCopy();
   const session = useReadySession();
   const chat = useChat();
-  const conv = useConversation(chatId);
   const me = session?.uid ?? '';
-  const name = chat.nameOf(otherMember(chatId, me));
+  const valid = chat.canChat && isChatMember(chatId, me);
+  const conv = useConversation(valid ? chatId : null);
+  const name = valid ? chat.nameOf(otherMember(chatId, me)) : null;
   const blocked = chat.blocked(chatId);
   const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState<MenuSpec | null>(null);
@@ -34,20 +35,26 @@ export default function Conversation() {
   // Bumped when the draft stops belonging to this conversation, so a late failure does not bring it back.
   const epoch = useRef(0);
   const length = draft.trim().length;
-  const canSend = conv.ready && !blocked && validMessageText(draft);
+  const canSend = valid && conv.ready && !blocked && validMessageText(draft);
 
   useEffect(() => { epoch.current += 1; setDraft(''); setMenu(null); }, [chatId, me]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // A deep link without an account explains why and leaves.
+  useEffect(() => {
+    if (chat.canChat) return;
+    chat.requireAccount();
+    if (router.canGoBack()) router.back(); else router.replace('/');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat.canChat]);
 
   const send = () => {
     if (!canSend || inFlight.current) return;
     inFlight.current = true;
     const text = draft;
     const at = epoch.current;
-    conv.send(text, () => setDraft('')).then((outcome) => {
-      if (outcome === 'failed' && epoch.current === at) setDraft((d) => (d === '' ? text : d));
-    }, () => {}).finally(() => { inFlight.current = false; });
+    // The draft is cleared once the message is shown; a failed one stays as a bubble with Retry, so the text is not restored.
+    conv.send(text, () => { if (epoch.current === at) setDraft(''); }).catch(() => {}).finally(() => { inFlight.current = false; });
   };
 
   const openMenu = () => setMenu({
@@ -65,6 +72,22 @@ export default function Conversation() {
     return <ChatBubble message={item} mine={item.from === me} showTime={showTime} onRetry={conv.retry} />;
   };
 
+  if (!valid) {
+    return (
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <View style={styles.header}>
+          <Pressable style={styles.iconButton} onPress={() => router.replace('/chats')} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
+            <Ionicons name="chevron-back" size={24} color="#fff" />
+          </Pressable>
+          <Text style={styles.title}>{copy.chatTitle}</Text>
+        </View>
+        <Text style={[styles.stateText, styles.state]}>{copy.chatNotFound}</Text>
+        <Pressable style={[styles.unblock, { alignSelf: 'center' }]} onPress={() => router.replace('/chats')} accessibilityRole="button" accessibilityLabel={copy.chatTitle}>
+          <Text style={styles.unblockText}>{copy.chatTitle}</Text>
+        </Pressable>
+      </View>
+    );
+  }
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <View style={styles.header}>

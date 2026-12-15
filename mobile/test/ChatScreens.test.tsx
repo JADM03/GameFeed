@@ -10,9 +10,10 @@ import { fakeChat, game, renderWithSettings as render } from './helpers';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({ push: mockPush, back: mockBack, replace: mockReplace, canGoBack: () => true }),
   useLocalSearchParams: () => mockParams,
 }));
 
@@ -36,7 +37,7 @@ const summary = (other: string, over: Partial<ChatSummary> = {}): ChatSummary =>
 const msg = (id: string, over: Partial<ChatMessage> = {}): ChatMessage => ({ id, from: 'ana', kind: 'text', text: `t ${id}`, game: null, createdAt: NOW - 60_000, ...over });
 
 beforeEach(() => {
-  mockPush.mockReset(); mockBack.mockReset(); mockParams = {};
+  mockPush.mockReset(); mockBack.mockReset(); mockReplace.mockReset(); mockParams = {};
   mockChat = {
     ...fakeChat, canChat: true, nameOf: (uid: string) => names[uid] ?? null,
     findUser: jest.fn(async (n: string) => (n === 'ana' ? { uid: 'ana', username: 'ana' } : null)),
@@ -61,8 +62,9 @@ describe('inbox', () => {
     expect(screen.getByText(copy.chatGamePreview('Hades'))).toBeTruthy();
     expect(screen.getAllByText(relativeTime(NOW - 5 * 60_000, Date.now(), 'en')).length).toBeGreaterThan(0);
     expect(screen.getAllByTestId('chat-unread-dot')).toHaveLength(1);
-    await fireEvent.press(screen.getByLabelText('@ana'));
+    await fireEvent.press(screen.getByLabelText(`@ana, ${copy.chatUnreadLabel}`));
     expect(mockPush).toHaveBeenCalledWith(`/chats/${chatIdFor('me', 'ana')}`);
+    expect(screen.getByLabelText('@zed')).toBeTruthy();
   });
 
   test('empty inbox shows the message and the new-message button', async () => {
@@ -115,9 +117,20 @@ describe('new message', () => {
     await type('ana');
     await waitFor(() => expect(screen.getByLabelText('@ana')).toBeTruthy());
     await fireEvent.press(screen.getByLabelText('@ana'));
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith(`/chats/${chatIdFor('me', 'ana')}`));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(`/chats/${chatIdFor('me', 'ana')}`));
     expect(screen.getByText(copy.chatSendFailed)).toBeTruthy();
     expect(mockBack).not.toHaveBeenCalled();
+  });
+
+  test('without an account it explains and leaves, and never searches', async () => {
+    mockChat.canChat = false;
+    mockChat.requireAccount = jest.fn(() => false);
+    await render(<NewChat />);
+    expect(mockChat.requireAccount).toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalled();
+    await fireEvent.changeText(screen.getByPlaceholderText(copy.chatSearchPlaceholder), 'ana');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(mockChat.findUser).not.toHaveBeenCalled();
   });
 
   test('a game without an https image is not sent', async () => {
@@ -126,7 +139,7 @@ describe('new message', () => {
     await type('ana');
     await waitFor(() => expect(screen.getByLabelText('@ana')).toBeTruthy());
     await fireEvent.press(screen.getByLabelText('@ana'));
-    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    await waitFor(() => expect(mockReplace).toHaveBeenCalled());
     expect(mockChat.sendGame).not.toHaveBeenCalled();
     expect(screen.getByText(copy.chatSendFailed)).toBeTruthy();
   });
@@ -171,12 +184,42 @@ describe('conversation', () => {
     await act(async () => { finish('sent'); });
   });
 
-  test('a failed send gives the text back to the field', async () => {
+  test('a failed send leaves the field empty: the failed bubble carries the text', async () => {
     mockConv.send = jest.fn(async (_t: string, ok?: () => void) => { ok?.(); return 'failed'; });
     await open();
     await fireEvent.changeText(input(), 'hello');
     await fireEvent.press(sendBtn());
-    await waitFor(() => expect(input().props.value).toBe('hello'));
+    await waitFor(() => expect(mockConv.send).toHaveBeenCalled());
+    expect(input().props.value).toBe('');
+  });
+
+  test('a skipped send keeps the draft', async () => {
+    mockConv.send = jest.fn(async () => 'skipped');
+    await open();
+    await fireEvent.changeText(input(), 'hello');
+    await fireEvent.press(sendBtn());
+    await waitFor(() => expect(mockConv.send).toHaveBeenCalled());
+    expect(input().props.value).toBe('hello');
+  });
+
+  test.each([[chatIdFor('x', 'y')], ['garbage'], ['a_b_me']])('a chat that is not mine (%s) shows not found and never looks up names', async (bad) => {
+    mockChat.nameOf = jest.fn(() => null);
+    mockParams = { id: bad };
+    await render(<Conversation />);
+    expect(screen.getByText(copy.chatNotFound)).toBeTruthy();
+    expect(screen.queryByPlaceholderText(copy.chatInput)).toBeNull();
+    await fireEvent.press(screen.getByLabelText(copy.chatTitle));
+    expect(mockReplace).toHaveBeenLastCalledWith('/chats');
+    expect(mockChat.nameOf).not.toHaveBeenCalled();
+  });
+
+  test('an anonymous deep link explains and goes back', async () => {
+    mockChat.canChat = false;
+    mockChat.requireAccount = jest.fn(() => false);
+    await open();
+    expect(mockChat.requireAccount).toHaveBeenCalled();
+    expect(mockBack).toHaveBeenCalled();
+    expect(screen.getByText(copy.chatNotFound)).toBeTruthy();
   });
 
   test('failed messages offer Retry and sending ones say so', async () => {

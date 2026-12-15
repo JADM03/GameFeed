@@ -25,7 +25,7 @@ export default function ChatInbox() {
     const unread = isUnread(item, me);
     const preview = item.lastKind === 'game' ? copy.chatGamePreview(item.lastText) : item.lastText;
     return (
-      <Pressable style={styles.row} onPress={() => router.push(`/chats/${item.id}`)} accessibilityRole="button" accessibilityLabel={label}>
+      <Pressable style={styles.row} onPress={() => router.push(`/chats/${item.id}`)} accessibilityRole="button" accessibilityLabel={unread ? `${label}, ${copy.chatUnreadLabel}` : label}>
         <Avatar name={name ?? '?'} size={44} />
         <View style={styles.body}>
           <View style={styles.meta}>

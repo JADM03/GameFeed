@@ -33,16 +33,24 @@ export default function NewChat() {
   const searchId = useRef(0);
   const choosing = useRef(false);
   const me = session?.uid ?? '';
+  const allowed = chat.canChat && me !== '';
+  // Without an account a deep link explains why and leaves.
+  useEffect(() => {
+    if (allowed) return;
+    chat.requireAccount();
+    if (router.canGoBack()) router.back(); else router.replace('/');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allowed]);
   const name = text.trim().replace(/^@/, '');
 
   useEffect(() => {
     const id = ++searchId.current;
     setFound(undefined);
-    if (name === '') return undefined;
+    if (name === '' || !allowed) return undefined;
     const timer = setTimeout(() => {
       chat.findUser(name).then((u) => { if (searchId.current === id) setFound(u); }, () => { if (searchId.current === id) setFound(null); });
     }, SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); searchId.current += 1; };
     // `chat` changes identity with the inbox; the search only depends on what was typed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name]);
@@ -59,7 +67,7 @@ export default function NewChat() {
   };
 
   const choose = async (user: { uid: string; username: string }) => {
-    if (choosing.current) return;
+    if (choosing.current || !allowed) return;
     choosing.current = true;
     try {
       const chatId = chatIdFor(me, user.uid);
@@ -70,7 +78,7 @@ export default function NewChat() {
         toast.show(copy.chatSentTo(user.username));
         router.back();
       } else {
-        router.push(`/chats/${chatId}`);
+        router.replace(`/chats/${chatId}`);
         toast.show(copy.chatSendFailed);
       }
     } finally {

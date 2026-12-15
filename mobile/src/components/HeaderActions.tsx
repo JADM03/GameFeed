@@ -16,7 +16,7 @@ export function HeaderActions({ count, onSaved, onCart, onSettings, onChat, chat
   const copy = useCopy();
   return (
     <View style={styles.row}>
-      <Pressable style={styles.button} onPress={onChat} accessibilityRole="button" accessibilityLabel={copy.chatTitle} hitSlop={6}>
+      <Pressable style={styles.button} onPress={onChat} accessibilityRole="button" accessibilityLabel={chatUnread ? `${copy.chatTitle}, ${copy.chatUnreadLabel}` : copy.chatTitle} hitSlop={6}>
         <Ionicons name="chatbubbles-outline" size={22} color="#fff" />
         {chatUnread && <View style={styles.dot} testID="chat-unread-dot" />}
       </Pressable>

@@ -13,4 +13,5 @@ test('the chat icon is labelled, routes the press and shows a dot only with unre
   expect(onChat).toHaveBeenCalledTimes(1);
   await screen.rerender(<HeaderActions {...base} onChat={onChat} chatUnread />);
   expect(screen.getByTestId('chat-unread-dot')).toBeTruthy();
+  expect(screen.getByLabelText(`${copy.chatTitle}, ${copy.chatUnreadLabel}`)).toBeTruthy();
 });
