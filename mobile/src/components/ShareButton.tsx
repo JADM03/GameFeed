@@ -1,16 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { useCopy, useSettings } from '../settings/SettingsProvider';
-import { shareGame } from '../social/share';
+import { useCopy } from '../settings/SettingsProvider';
+import { useShareSheet, type ShareTarget } from '../social/ShareSheetProvider';
 
-/** Opens the system share sheet for a game; works for anonymous users too. */
-export function ShareButton({ game, variant = 'rail', style }: { game: { appid: number; name: string }; variant?: 'rail' | 'row'; style?: StyleProp<ViewStyle> }) {
+/** Opens the share sheet for a game: send it on GameFeed or use the system share sheet; works for anonymous users too. */
+export function ShareButton({ game, variant = 'rail', style }: { game: ShareTarget; variant?: 'rail' | 'row'; style?: StyleProp<ViewStyle> }) {
   const copy = useCopy();
-  const { settings } = useSettings();
+  const sheet = useShareSheet();
   return (
     <Pressable
       style={[variant === 'rail' ? styles.rail : styles.row, style]}
-      onPress={() => { void shareGame(game, settings.language); }}
+      onPress={() => sheet.open({ appid: game.appid, name: game.name, headerImage: game.headerImage, genres: game.genres })}
       accessibilityRole="button"
       accessibilityLabel={copy.share}
       hitSlop={8}

@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
-import { Linking, Share } from 'react-native';
+import { Linking } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as expoVideo from 'expo-video';
+import { ShareSheetContext } from '../src/social/ShareSheetProvider';
 import { MuteProvider } from '../src/feed/MuteProvider';
 import { GameDetailsView } from '../src/components/GameDetailsView';
 import { useSaved } from '../src/saved/SavedProvider';
@@ -260,15 +261,21 @@ test('the details page shows the heart with its count and Share next to Save', a
 });
 
 test('a saved game that left the catalog still shows Share, with no heart', async () => {
-  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
-  try {
-    await renderView(50, { extra: <SaveOnMount saved={gone} /> });
-    await fireEvent.press(await screen.findByLabelText(copy.share));
-    expect(share).toHaveBeenCalledWith({ message: 'Check out Gone Game on Steam — https://store.steampowered.com/app/50/' });
-    expect(screen.queryByLabelText(copy.like)).toBeNull();
-  } finally {
-    share.mockRestore();
-  }
+  const open = jest.fn();
+  const fetchFn = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs });
+  await render(
+    <ShareSheetContext.Provider value={{ open, close: () => {}, target: null }}>
+      <MuteProvider>
+        <CatalogDataProvider region="us" deps={{ fetchFn, store: memoryStore() }}>
+          <SaveOnMount saved={gone} />
+          <GameDetailsView appid={50} active focused />
+        </CatalogDataProvider>
+      </MuteProvider>
+    </ShareSheetContext.Provider>,
+  );
+  await fireEvent.press(await screen.findByLabelText(copy.share));
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({ appid: 50, name: 'Gone Game' }));
+  expect(screen.queryByLabelText(copy.like)).toBeNull();
 });
 
 test('the details page has the comments button with the count', async () => {

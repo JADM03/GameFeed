@@ -8,6 +8,7 @@ import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
 import { CatalogDataProvider, useCatalog } from '../src/data/CatalogDataProvider';
 import { CommentsSheet } from '../src/components/CommentsSheet';
+import { ShareSheet } from '../src/components/ShareSheet';
 import { OfflineOverlay } from '../src/components/OfflineOverlay';
 import { SaveActionProvider } from '../src/components/FolderSheet';
 import { ToastProvider } from '../src/components/Toast';
@@ -20,6 +21,7 @@ import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider'
 import { IdentityProvider } from '../src/social/IdentityProvider';
 import { ChatProvider } from '../src/social/ChatProvider';
 import { CommentsProvider } from '../src/social/CommentsProvider';
+import { ShareSheetProvider } from '../src/social/ShareSheetProvider';
 import { LikesProvider } from '../src/social/LikesProvider';
 
 // The splash screen stays up until settings are loaded and the catalog has answered (or SPLASH_CAP_MS).
@@ -56,6 +58,7 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                       <LikesProvider>
                         <CommentsProvider>
                           <ChatProvider>
+                           <ShareSheetProvider>
                             <StatusBar style="light" />
                             <View style={{ flex: 1 }}>
                               <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
@@ -63,7 +66,9 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                               </Stack>
                               <OfflineOverlay />
                               <CommentsSheet />
+                              <ShareSheet />
                             </View>
+                           </ShareSheetProvider>
                           </ChatProvider>
                         </CommentsProvider>
                       </LikesProvider>

@@ -128,6 +128,9 @@ type RenderOptions = NonNullable<Parameters<typeof import('@testing-library/reac
 /** A comments API with the sheet closed, for tests that render trailers without the real provider. */
 export const fakeComments = { open: () => {}, close: () => {}, target: null, countFor: (g: { comments?: number; offCatalog?: true }) => (g.offCatalog ? null : g.comments ?? 0) };
 
+/** A share sheet that never opens, for tests that render buttons without the real provider. */
+export const fakeShare = { open: () => {}, close: () => {}, target: null };
+
 /** A likes API with nobody liking anything, for tests that render trailers without the real provider. */
 export const fakeLikes = { isLiked: () => false, count: (g: { likes?: number }) => g.likes ?? 0, toggle: () => {} };
 
@@ -150,7 +153,9 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
       const { LikesContext } = require('../src/social/LikesProvider') as typeof import('../src/social/LikesProvider');
       const { CommentsContext } = require('../src/social/CommentsProvider') as typeof import('../src/social/CommentsProvider');
       const { ChatContext } = require('../src/social/ChatProvider') as typeof import('../src/social/ChatProvider');
-      const withChat = React.createElement(ChatContext.Provider, { value: fakeChat, children });
+      const { ShareSheetContext } = require('../src/social/ShareSheetProvider') as typeof import('../src/social/ShareSheetProvider');
+      const withShare = React.createElement(ShareSheetContext.Provider, { value: fakeShare, children });
+      const withChat = React.createElement(ChatContext.Provider, { value: fakeChat, children: withShare });
       const withComments = React.createElement(CommentsContext.Provider, { value: fakeComments, children: withChat });
       const likes = React.createElement(LikesContext.Provider, { value: fakeLikes, children: withComments });
       const actions = React.createElement(SaveActionProvider, { children: likes });

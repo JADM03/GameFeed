@@ -20,8 +20,9 @@ import { SettingsProvider } from '../src/settings/SettingsProvider';
 import { catalog, prices } from './fixtures';
 import { ChatContext } from '../src/social/ChatProvider';
 import { CommentsContext } from '../src/social/CommentsProvider';
+import { ShareSheetContext } from '../src/social/ShareSheetProvider';
 import { LikesContext } from '../src/social/LikesProvider';
-import { enSettings, fakeChat, fakeComments, fakeFetch, fakeLikes, memoryStore } from './helpers';
+import { enSettings, fakeChat, fakeComments, fakeFetch, fakeLikes, fakeShare, memoryStore } from './helpers';
 import type { KeyValueStore } from '../src/data/catalogClient';
 
 /** The saved-games API of the app being rendered, for tests that seed or change saved games. */
@@ -51,10 +52,12 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
                      <LikesContext.Provider value={fakeLikes}>
                       <CommentsContext.Provider value={fakeComments}>
                       <ChatContext.Provider value={fakeChat}>
+                      <ShareSheetContext.Provider value={fakeShare}>
                       <SavedProbe />
                       <GestureHandlerRootView style={{ flex: 1 }}>
                         <Stack screenOptions={{ headerShown: false }} />
                       </GestureHandlerRootView>
+                      </ShareSheetContext.Provider>
                       </ChatContext.Provider>
                       </CommentsContext.Provider>
                      </LikesContext.Provider>
