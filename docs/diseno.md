@@ -74,7 +74,7 @@ Todo pasa en el móvil; no hay recomendación en servidor.
 
 ## Social
 
-Por ahora están el nombre de usuario, los likes y Compartir; los comentarios y el chat vienen después. Solo las cuentas con correo escriben; las anónimas solo leen.
+Por ahora están el nombre de usuario, los likes, Compartir y los comentarios; el chat viene después. Solo las cuentas con correo escriben; las anónimas solo leen.
 
 - **Nombre de usuario único.** Cada nombre es un documento propio (`usernames/{nombre}`) y las reglas no dejan crear uno que ya existe, aunque dos personas lo intenten a la vez. Descarté comprobar antes de guardar: dos registros simultáneos podían quedarse con el mismo. Son 3 a 20 caracteres (`a-z`, `0-9`, `_`) y la app los pasa a minúsculas antes de enviarlos. Cada cuenta tiene una sola reserva: crear o borrar el nombre exige cambiar `profiles/{uid}` en la misma operación.
 - **Likes.** Cada like es un documento del usuario (`users/{uid}/likes/{appid}`) y, en la misma operación, el contador público del juego (`likeCounts/{appid}`) sube o baja 1. Las reglas atan las dos cosas en los dos sentidos: no se puede dar like sin sumar ni quitarlo sin restar, y el contador no baja de 0. Así nadie aporta más de 1 por juego.
@@ -82,6 +82,13 @@ Por ahora están el nombre de usuario, los likes y Compartir; los comentarios y 
 - **El corazón es optimista.** Si pulsas dos veces seguidas gana el último toque y solo se garantiza el estado final: un segundo toque mientras la primera escritura sigue en curso puede provocar una segunda escritura. Si el servidor lo rechaza, vuelve atrás y avisa. Con una cuenta anónima sale un aviso con un botón a Ajustes.
 - **Empujón en «Para ti».** Dar like cuenta como señal fuerte, igual que el carrito, y quitarlo no resta. Además los juegos con muchos likes suben algo en el feed de todos, con una curva logarítmica y un tope, para que nunca pesen más que tus gustos.
 - **Compartir** usa el menú del sistema con el nombre del juego y su enlace de Steam. Funciona también sin cuenta.
+- **Comentarios.** Cada juego tiene su hilo en `games/{appid}/comments`, con las respuestas (a un solo nivel) en una subcolección. Se ordenan por likes y, a igualdad, por fecha; las respuestas, de más antigua a más nueva. Leer es público; comentar, responder y dar like a un comentario exige cuenta con correo. El texto tiene de 1 a 500 caracteres tras quitar espacios, y lo mismo comprueban las reglas.
+- **El documento de control.** Cada contador (`commentCounts/{appid}`, las `replies` de un comentario, los `likes`) solo se mueve ±1 junto al documento que lo justifica, como con los likes de tráiler. El problema es que las reglas no pueden buscar un comentario nuevo cuyo id no conocen, y sin eso cualquiera podía inflar los contadores. Por eso hay un documento por persona y juego (`users/{uid}/commentSeq/{appid}`) con cuántos ha escrito y cuál fue el último. El id de cada comentario sale de ahí (`{uid}_{n}`), así que las reglas pueden nombrar el documento que justifica cada contador. Descarté guardar todo el hilo en un solo documento: tiene tope de 1 MB y dos escrituras a la vez se pisan.
+- **Diez segundos entre comentarios.** Sin moderación, es la forma barata de que una sola cuenta no se gaste las escrituras gratuitas. Lo comprueban las reglas con la hora del servidor guardada en el documento de control; la app solo avisa de que espere.
+- **Borrar siempre es suave.** El comentario queda con `deleted: true` y sin texto, y el contador baja 1. Si tenía respuestas, se ve «Comentario eliminado» y las respuestas se quedan. Si no, desaparece. Nunca se borra el documento: así las respuestas no se quedan huérfanas.
+- **El nombre se queda.** Cada comentario guarda el nombre de su autor al escribirlo. Si luego lo cambia, los antiguos conservan el anterior: las reglas no dejan que otros los editen y reescribirlos todos costaría muchas escrituras.
+- **El número del 💬 sale del catálogo.** La ingesta copia `commentCounts` en cada juego igual que `likeCounts`; un catálogo antiguo sin el campo cuenta como 0. Deslizar el feed no lee Firestore. Al abrir la hoja de un juego, su número se actualiza en vivo (el resto sigue con el del catálogo).
+- **Coste.** Comentar son 3 escrituras (comentario, contador y documento de control), responder 4 (suma el comentario padre) y dar like a un comentario 2. Abrir la hoja cuesta unas 21 lecturas (el contador y 20 comentarios) y cada «Ver respuestas», hasta 20. Publicar cuenta para «Para ti» como señal fuerte, una vez por juego y sesión; dar like a un comentario no cuenta.
 - El chat de Steam no se puede integrar: no hay forma pública de leerlo ni de escribir en él.
 
 ## Pendiente
@@ -90,7 +97,7 @@ Por ahora están el nombre de usuario, los likes y Compartir; los comentarios y 
 - Reproducción en web (los tráilers son HLS y hay que integrar hls.js).
 - Comprobar en Android que la página de pago de Steam carga bien dentro del navegador integrado.
 - Versión instalable: APK en GitHub Releases y, si se puede, TestFlight.
-- Comentarios con respuestas y likes en los comentarios.
+- Moderación y denuncias de comentarios, si la app crece.
 - Chat entre usuarios de GameFeed.
 - Un juego guardado que ya no está en el catálogo no tiene corazón (sí tiene Compartir).
 - Los likes hechos desde otro dispositivo, o con el reloj del móvil mal puesto, pueden salir con ±1 de diferencia hasta el siguiente catálogo.

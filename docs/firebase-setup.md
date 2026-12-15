@@ -36,18 +36,35 @@ GameFeed usa Firebase para guardar el carrito, los juegos guardados, las carpeta
 
 Estas reglas permiten que cada persona lea y escriba solo sus propios datos (`users/{uid}`, su carrito `users/{uid}/cart`, sus juegos guardados `users/{uid}/saved` y sus carpetas `users/{uid}/folders`) y validan los tipos básicos de lo que se guarda.
 
-Además hay cuatro colecciones para lo social:
+Además hay colecciones para lo social:
 
 - `usernames/{nombre}`: la reserva de un nombre de usuario (guarda el `uid` de su dueño).
 - `profiles/{uid}`: el perfil público, de momento solo el nombre.
 - `users/{uid}/likes/{appid}`: los juegos a los que has dado like (solo los lees tú).
 - `likeCounts/{appid}`: cuántos likes tiene cada juego. Es público, también sin sesión, porque la ingesta lo lee para copiarlo al catálogo.
 
-Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas con correo (no anónimas) pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego.
+- `games/{appid}/comments`: los comentarios de cada juego, con sus respuestas dentro. Es público.
+- `commentCounts/{appid}`: cuántos comentarios tiene cada juego. También es público, por lo mismo que `likeCounts`.
+- `users/{uid}/commentLikes` y `users/{uid}/commentSeq`: los comentarios que te gustan y un documento de control por juego. Solo los lees tú.
+
+Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas con correo (no anónimas) pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego. Con los comentarios pasa igual: cada contador sube o baja 1 junto al documento que lo justifica.
 
 ## Cuando cambian las reglas
 
-Cada vez que `firebase/firestore.rules` cambia (por ejemplo, al añadir guardados o likes), hay que volver a publicarlo: copia el archivo entero en Firestore → Reglas → Publicar. Si no, Firestore rechaza los datos nuevos y no se sincronizan.
+Cada vez que `firebase/firestore.rules` cambia (por ejemplo, al añadir guardados, likes o comentarios), hay que volver a publicarlo: copia el archivo entero en Firestore → Reglas → Publicar. Si no, Firestore rechaza los datos nuevos y no se sincronizan.
+
+## Crear el índice de comentarios
+
+Los comentarios se ordenan por likes y por fecha, y Firestore necesita un índice compuesto para esa consulta. Sin él, la hoja de comentarios da error al abrirse.
+
+1. En Firestore entra en **Índices → Compuesto** y pulsa **Agregar índice**.
+2. Colección: `comments`. Ámbito de la consulta: **Colección**.
+3. Campos: `likes` descendente y `createdAt` descendente.
+4. Pulsa **Crear** y espera a que el estado pase a «Habilitado» (tarda un par de minutos).
+
+Si prefieres no hacerlo a mano: el primer error de índice que sale en la consola de desarrollo de la app trae un enlace que lo crea con un clic.
+
+El mismo índice está en `firebase/firestore.indexes.json`, por si despliegas con la CLI de Firebase.
 
 ## Probar las reglas
 

@@ -14,6 +14,7 @@ Hecha con React Native y Expo, Firebase en el plan gratuito y un catálogo que g
 - **Guardados y carpetas.** Para apartar juegos sin comprarlos, organizados en carpetas.
 - **Carrito y «Llevar a Steam».** Steam no tiene una API pública para rellenar su carrito, así que la app te lleva juego por juego por la tienda oficial dentro de un navegador integrado. La app nunca toca tu sesión de Steam.
 - **Perfil, likes y Compartir.** Las cuentas con correo eligen un nombre de usuario único. Cada tráiler tiene un corazón con el número de likes de todos, y un botón para compartir el juego con su enlace de Steam. Los likes empujan un poco «Para ti», sin pasar por encima de tus gustos.
+- **Comentarios.** Cada juego tiene su hilo, con respuestas y likes en cada comentario. Se leen sin cuenta; para escribir hace falta una con correo.
 - **Región e idioma.** Precios en 13 regiones y la app en inglés y español.
 
 ## Cómo está montado
@@ -27,7 +28,7 @@ App Expo  ◄──────────────────────�
  ├─ descarga el catálogo y lo guarda en el móvil
  ├─ ordena el feed en el propio móvil
  ├─ reproduce los tráilers desde el CDN de Steam
- └─ Firebase: cuenta (anónima o con correo), carrito, guardados, nombres y likes
+ └─ Firebase: cuenta (anónima o con correo), carrito, guardados, nombres, likes y comentarios
 ```
 
 Algunas decisiones que creo que vale la pena explicar:
@@ -80,6 +81,5 @@ Para usar tu propio Firebase, sigue [docs/firebase-setup.md](docs/firebase-setup
 
 ## Lo siguiente
 
-- Comentarios con respuestas (y sus likes).
 - Chat entre usuarios de GameFeed.
 - Avisos de bajada de precio y una versión instalable (APK / TestFlight).
