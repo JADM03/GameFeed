@@ -182,7 +182,7 @@ describe('send', () => {
     expect(result.current.convo.messages).toEqual([msg('u1_1', 'u1', { text: 'hello', createdAt: NOW + 50 })]);
   });
 
-  test('a failure leaves the message as failed with a toast; retry sends it again with the same n', async () => {
+  test('a failure leaves the message as failed with a toast; retry sends it again', async () => {
     const remote = fakeChatRemote();
     remote.fail.add('send');
     const { result } = await mount(remote);
@@ -202,46 +202,130 @@ describe('send', () => {
     expect(result.current.convo.messages.map((m) => [m.id, m.status])).toEqual([['u1_1', undefined]]);
   });
 
-  test('a duplicate counts as sent (the server already had it)', async () => {
+  test('an answer lost after the write: the retry finds the message on the server and marks it sent; the next send waits out the gap', async () => {
+    jest.useFakeTimers({ now: NOW });
     const remote = fakeChatRemote();
     remote.failAfterWrite.add('send');
-    const { result } = await mount(remote);
+    const { result } = await mount(remote, CHAT, () => Date.now());
     await act(async () => { await result.current.convo.send('hello'); });
-    await settle();
-    expect(result.current.convo.messages[0].status).toBe('failed');
-    clockNow += 2000;
+    expect(result.current.convo.messages.map((m) => [m.id, m.status])).toEqual([['u1_1', 'failed']]);
     await act(async () => { result.current.convo.retry('u1_1'); });
     await settle();
-    expect(result.current.convo.messages.map((m) => [m.id, m.status])).toEqual([['u1_1', undefined]]);
-    expect(mockShow).toHaveBeenCalledTimes(1);
-    remote.hold.add('send');
-    clockNow += 2000;
-    let p: Promise<unknown> = Promise.resolve();
-    await act(async () => { p = result.current.convo.send('again'); });
+    // The gap counts from the lost attempt too.
+    expect(sends(remote)).toEqual(['send:u1_u2:u1_1:hello']);
+    await act(async () => { jest.advanceTimersByTime(1000); });
     await settle();
-    remote.written[CHAT].add('u1_2');
-    await act(async () => { remote.release('send'); });
+    expect(sends(remote)).toEqual(['send:u1_u2:u1_1:hello', 'send:u1_u2:u1_1:hello']);
+    expect(result.current.convo.messages.map((m) => [m.id, m.status])).toEqual([['u1_1', undefined]]);
+    expect(remote.written[CHAT]).toEqual({ u1_1: 'hello' });
+    expect(mockShow).toHaveBeenCalledTimes(1);
+    let p: Promise<unknown> = Promise.resolve();
+    await act(async () => { p = result.current.convo.send('two'); });
+    await settle();
+    expect(sends(remote)).toHaveLength(2);
+    await act(async () => { jest.advanceTimersByTime(1000); });
     await settle();
     await expect(p).resolves.toBe('sent');
+    expect(remote.written[CHAT]).toEqual({ u1_1: 'hello', u1_2: 'two' });
   });
 
-  test('the next n comes from chatSeq the first time and then grows in memory; a failed one keeps its n', async () => {
+  test('the next n comes from chatSeq the first time and then grows in memory; after a failure it is read again', async () => {
     const remote = fakeChatRemote({ seq: { [CHAT]: { u1: 4, u2: 9 } } });
     const { result } = await mount(remote);
     await act(async () => { await result.current.convo.send('one'); });
     clockNow += 2000;
-    remote.fail.add('send');
     await act(async () => { await result.current.convo.send('two'); });
+    expect(count(remote, 'chatSeq')).toBe(1);
     clockNow += 2000;
+    remote.fail.add('send');
     await act(async () => { await result.current.convo.send('three'); });
     clockNow += 2000;
-    await act(async () => { result.current.convo.retry('u1_6'); });
+    // A new message while one is failed goes out with a fresh number; the failed one keeps none.
+    await act(async () => { await result.current.convo.send('four'); });
+    const failed = result.current.convo.messages.find((m) => m.text === 'three');
+    expect(failed?.status).toBe('failed');
+    expect(failed?.id.startsWith('u1_')).toBe(false);
+    clockNow += 2000;
+    await act(async () => { result.current.convo.retry(failed?.id ?? ''); });
     await settle();
-    expect(count(remote, 'chatSeq')).toBe(1);
     expect(sends(remote)).toEqual([
-      'send:u1_u2:u1_5:one', 'send:u1_u2:u1_6:two', 'send:u1_u2:u1_7:three', 'send:u1_u2:u1_6:two',
+      'send:u1_u2:u1_5:one', 'send:u1_u2:u1_6:two', 'send:u1_u2:u1_7:three', 'send:u1_u2:u1_7:four', 'send:u1_u2:u1_8:three',
     ]);
-    expect(result.current.convo.messages.map((m) => [m.id, m.status])).toEqual([['u1_5', undefined], ['u1_6', undefined], ['u1_7', undefined]]);
+    expect(result.current.convo.messages.map((m) => [m.text, m.id, m.status])).toEqual([
+      ['one', 'u1_5', undefined], ['two', 'u1_6', undefined], ['three', 'u1_8', undefined], ['four', 'u1_7', undefined],
+    ]);
+    expect(remote.written[CHAT]).toEqual({ u1_5: 'one', u1_6: 'two', u1_7: 'four', u1_8: 'three' });
+  });
+
+  test('two failed messages retried in reverse order both end sent with distinct ids', async () => {
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote);
+    remote.fail.add('send');
+    await act(async () => { await result.current.convo.send('first'); });
+    clockNow += 2000;
+    remote.fail.add('send');
+    await act(async () => { await result.current.convo.send('second'); });
+    const failedIds = () => result.current.convo.messages.filter((m) => m.status === 'failed').map((m) => m.id);
+    expect(failedIds()).toHaveLength(2);
+    expect(new Set(failedIds()).size).toBe(2);
+    const [first, second] = failedIds();
+    clockNow += 2000;
+    await act(async () => { result.current.convo.retry(second); });
+    await settle();
+    clockNow += 2000;
+    await act(async () => { result.current.convo.retry(first); });
+    await settle();
+    expect(result.current.convo.messages.map((m) => [m.text, m.id, m.status])).toEqual([
+      ['first', 'u1_2', undefined], ['second', 'u1_1', undefined],
+    ]);
+    expect(remote.written[CHAT]).toEqual({ u1_1: 'second', u1_2: 'first' });
+  });
+
+  test('closing the conversation right after a send that then fails, and opening it again, lets the next send go out', async () => {
+    const remote = fakeChatRemote();
+    remote.hold.add('send');
+    const { result, rerender } = await mount(remote);
+    await act(async () => { void result.current.convo.send('lost'); });
+    await settle();
+    await rerender({ chatId: null });
+    await act(async () => { remote.refuse('send'); });
+    await settle();
+    await rerender({ chatId: CHAT });
+    await settle();
+    expect(result.current.convo.messages).toEqual([]);
+    remote.hold.clear();
+    clockNow += 2000;
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.convo.send('next'); });
+    expect(outcome).toBe('sent');
+    expect(remote.written[CHAT]).toEqual({ u1_1: 'next' });
+  });
+
+  test('a number gone stale behind the client: the send is refused, the next one and the retry go out', async () => {
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote);
+    await act(async () => { await result.current.convo.send('one'); });
+    // Another installation sent two messages meanwhile.
+    remote.seq[CHAT].u1 = 3;
+    remote.written[CHAT].u1_2 = 'elsewhere';
+    remote.written[CHAT].u1_3 = 'elsewhere';
+    clockNow += 2000;
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.convo.send('two'); });
+    expect(outcome).toBe('failed');
+    clockNow += 2000;
+    await act(async () => { outcome = await result.current.convo.send('three'); });
+    expect(outcome).toBe('sent');
+    clockNow += 2000;
+    const failed = result.current.convo.messages.find((m) => m.status === 'failed');
+    await act(async () => { result.current.convo.retry(failed?.id ?? ''); });
+    await settle();
+    expect(result.current.convo.messages.map((m) => [m.text, m.id, m.status])).toEqual([
+      ['one', 'u1_1', undefined], ['two', 'u1_5', undefined], ['three', 'u1_4', undefined],
+    ]);
+    expect(sends(remote)).toEqual([
+      'send:u1_u2:u1_1:one', 'send:u1_u2:u1_2:two', 'send:u1_u2:u1_4:three', 'send:u1_u2:u1_2:two', 'send:u1_u2:u1_5:two',
+    ]);
   });
 
   test('waits out the gap between two messages of the same chat before writing the next one', async () => {
@@ -320,6 +404,32 @@ describe('mark read', () => {
 });
 
 describe('foreground', () => {
+  test('a delayed read mark cut short by the background is sent when the conversation comes back', async () => {
+    jest.useFakeTimers({ now: NOW });
+    const remote = fakeChatRemote();
+    await mount(remote, CHAT, () => Date.now());
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    await settle();
+    expect(count(remote, 'markRead')).toBe(1);
+    await act(async () => { jest.advanceTimersByTime(1000); remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2')]); });
+    await act(async () => { appState.emit('background'); });
+    await act(async () => { jest.advanceTimersByTime(10_000); });
+    expect(count(remote, 'markRead')).toBe(1);
+    await act(async () => { appState.emit('active'); });
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2')]); });
+    await settle();
+    expect(count(remote, 'markRead')).toBe(2);
+  });
+
+  test("'inactive' (app switcher, Control Center) keeps the listeners", async () => {
+    const remote = fakeChatRemote();
+    await mount(remote);
+    await act(async () => { appState.emit('inactive'); });
+    expect(remote.inboxListeners.size).toBe(1);
+    expect(remote.messageListeners.size).toBe(1);
+    expect(remote.calls.filter((c) => c.startsWith('unwatch'))).toEqual([]);
+  });
+
   test('the background cuts the listeners; coming back resumes them without duplicating messages', async () => {
     const remote = fakeChatRemote();
     const { result } = await mount(remote);
@@ -377,7 +487,7 @@ describe('sendGame', () => {
     expect(result.current.profile.profile.weights).toEqual({ RPG: 3 });
   });
 
-  test('a failure resolves false without a toast', async () => {
+  test('a failure resolves false without a toast, and the next one goes out with the number read again', async () => {
     const remote = fakeChatRemote();
     remote.fail.add('send');
     const { result } = await mount(remote);
@@ -386,6 +496,10 @@ describe('sendGame', () => {
     expect(ok).toBe(false);
     expect(mockShow).not.toHaveBeenCalled();
     expect(result.current.profile.profile.weights).toEqual({});
+    clockNow += 2000;
+    await act(async () => { ok = await result.current.chat.sendGame(CHAT, QUEST, ['RPG']); });
+    expect(ok).toBe(true);
+    expect(sends(remote)).toEqual(['send:u1_u2:u1_1:game:5', 'send:u1_u2:u1_1:game:5']);
   });
 });
 

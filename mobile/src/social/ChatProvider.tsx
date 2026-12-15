@@ -55,10 +55,8 @@ interface Scope {
   key: string;
   names: Map<string, string | null>;
   askedNames: Set<string>;
-  /** Last message number reserved per chat. */
+  /** Last message number used per chat; dropped after any rejected send, so the next one reads the chat again. */
   seq: Map<string, number>;
-  /** The lowest base a new read of the chat's seq may give (a released number may have been written after all). */
-  floor: Map<string, number>;
   seqReads: Map<string, Promise<number>>;
   lastSent: Map<string, number>;
   lastRead: Map<string, number>;
@@ -81,7 +79,10 @@ interface Internal {
   /** The next number if it is already known (reserving it), else null. */
   takeN(scope: Scope, chatId: string): number | null;
   reserveN(scope: Scope, chatId: string, uid: string): Promise<number>;
-  /** Waits out the gap since the last message of the chat, then writes. */
+  /**
+   * Waits out the gap since the last attempt in the chat, then writes. A rejection drops the chat's number, so the next
+   * message reads it again (it may be stale: another device, or an answer lost after the write).
+   */
   write(scope: Scope, chatId: string, uid: string, n: number, msg: OutgoingMessage): Promise<'sent' | 'duplicate'>;
 }
 
@@ -90,12 +91,14 @@ const InternalContext = createContext<Internal | null>(null);
 
 const sessionKeyOf = (s: { uid: string; anonymous: boolean } | null) => (s ? `${s.anonymous ? 'a' : 'r'}:${s.uid}` : '');
 const newScope = (key: string): Scope => ({
-  key, names: new Map(), askedNames: new Set(), seq: new Map(), floor: new Map(), seqReads: new Map(), lastSent: new Map(),
+  key, names: new Map(), askedNames: new Set(), seq: new Map(), seqReads: new Map(), lastSent: new Map(),
   lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(), blockBusy: new Set(),
 });
 const isMember = (chatId: string, uid: string) => chatId.split('_').includes(uid);
-// currentState can be 'unknown' (or unset) right at startup; only a known non-foreground state pauses.
-const inForeground = (s: AppStateStatus | string | null | undefined) => s !== 'background' && s !== 'inactive';
+// currentState can be 'unknown' (or unset) right at startup. Only 'background' pauses: 'inactive' is the app switcher or
+// Control Center on iOS, with the app still on screen.
+const inForeground = (s: AppStateStatus | string | null | undefined) => s !== 'background';
+const isDenied = (e: unknown) => (e as { code?: unknown } | null)?.code === 'permission-denied';
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
 interface Props {
@@ -181,7 +184,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
           read.then(clear, clear);
         }
         const base = await read;
-        if (!scope.seq.has(chatId)) scope.seq.set(chatId, Math.max(base, scope.floor.get(chatId) ?? 0));
+        if (!scope.seq.has(chatId)) scope.seq.set(chatId, base);
         return takeN(scope, chatId) as number;
       },
       async write(scope, chatId, me, n, msg) {
@@ -190,9 +193,17 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
           const left = last + MESSAGE_GAP_MS - nowRef.current();
           if (left > 0) await wait(left);
         }
-        const result = await getRemote().send(chatId, me, n, msg);
-        scope.lastSent.set(chatId, nowRef.current());
-        return result;
+        try {
+          const result = await getRemote().send(chatId, me, n, msg);
+          scope.lastSent.set(chatId, nowRef.current());
+          return result;
+        } catch (e) {
+          scope.seq.delete(chatId);
+          // The server may have the message even when the answer was lost, so the gap counts from that attempt too;
+          // a refusal wrote nothing.
+          if (!isDenied(e)) scope.lastSent.set(chatId, nowRef.current());
+          throw e;
+        }
       },
     };
   }, [getRemote, getScope, uid, sessionKey, active]);
@@ -216,9 +227,8 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     const scope = getScope();
     if (scope.busy.has(chatId)) return false;
     scope.busy.add(chatId);
-    let n: number | null = null;
     try {
-      n = await internal.reserveN(scope, chatId, uid);
+      const n = await internal.reserveN(scope, chatId, uid);
       await internal.write(scope, chatId, uid, n, { kind: 'game', game });
       if (getScope() === scope && genres.length > 0 && !scope.recorded.has(game.appid)) {
         scope.recorded.add(game.appid);
@@ -226,11 +236,6 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
       }
       return true;
     } catch {
-      // Nothing keeps this number for a retry: the next message reads the seq again, from this one at least.
-      if (n !== null && scope.seq.get(chatId) === n) {
-        scope.seq.delete(chatId);
-        scope.floor.set(chatId, n - 1);
-      }
       return false;
     } finally {
       scope.busy.delete(chatId);
@@ -333,6 +338,8 @@ interface Epoch {
   olderLoaded: boolean;
   loadingOlder: boolean;
   readTimer: ReturnType<typeof setTimeout> | null;
+  /** A delayed read mark the background cut short; the first delivery after coming back sends it. */
+  readOwed: boolean;
   pending: number;
 }
 
@@ -347,6 +354,38 @@ function mergeMessages(list: ChatMessage[], incoming: ChatMessage[]): ChatMessag
   for (const m of incoming) byId.set(m.id, m);
   return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt);
 }
+
+const sameContent = (a: ChatMessage, b: ChatMessage) =>
+  a.from === b.from && a.kind === b.kind && a.text === b.text && (a.game?.appid ?? null) === (b.game?.appid ?? null);
+
+/**
+ * Failed messages whose id the server holds: the same message means it was written after all (sent); another one means
+ * that number now belongs to it, so the failed one gives the id up until it is retried.
+ */
+function settleFailed(s: ConversationState, epoch: Epoch): ConversationState {
+  const byId = new Map(s.server.map((m) => [m.id, m]));
+  const local = s.local.flatMap((m) => {
+    const there = m.status === 'failed' ? byId.get(m.id) : undefined;
+    if (!there) return [m];
+    if (sameContent(there, m)) return [];
+    epoch.pending += 1;
+    return [{ ...m, id: `${PENDING}${epoch.pending}` }];
+  });
+  return { ...s, local };
+}
+
+/** Gives `id` to the local message `from`; another local message holding it (a failed one) gives it up. */
+function renameLocal(s: ConversationState, epoch: Epoch, from: string, id: string): ConversationState {
+  return {
+    ...s,
+    local: s.local.map((m) => {
+      if (m.id === from) return { ...m, id };
+      if (m.id === id) { epoch.pending += 1; return { ...m, id: `${PENDING}${epoch.pending}` }; }
+      return m;
+    }),
+  };
+}
+
 
 export function useConversation(chatId: string | null): ConversationApi {
   const internal = useContext(InternalContext);
@@ -369,7 +408,9 @@ export function useConversation(chatId: string | null): ConversationApi {
   }, []);
 
   useEffect(() => {
-    const epoch: Epoch = { chatId: id, uid, seen: new Set(), delivered: false, olderLoaded: false, loadingOlder: false, readTimer: null, pending: 0 };
+    const epoch: Epoch = {
+      chatId: id, uid, seen: new Set(), delivered: false, olderLoaded: false, loadingOlder: false, readTimer: null, readOwed: false, pending: 0,
+    };
     epochRef.current = epoch;
     stateRef.current = emptyConversation(id, sessionKey);
     setState(stateRef.current);
@@ -409,21 +450,23 @@ export function useConversation(chatId: string | null): ConversationApi {
         if (epochRef.current !== epoch) return;
         const first = !epoch.delivered;
         const fromOther = list.some((m) => m.from !== me && !epoch.seen.has(m.id));
+        const owed = epoch.readOwed;
         epoch.delivered = true;
+        epoch.readOwed = false;
         for (const m of list) epoch.seen.add(m.id);
         commit(epoch, (s) => {
           const got = new Set(list.map((m) => m.id));
-          return {
+          return settleFailed({
             ...s,
             ready: true,
             error: false,
             server: mergeMessages(s.server, list),
             local: s.local.filter((m) => m.status !== undefined || !got.has(m.id)),
             hasOlder: first && !epoch.olderLoaded ? list.length >= CHAT_PAGE : s.hasOlder,
-          };
+          }, epoch);
         });
         // Opening the conversation (once it has messages) and each new message from the other person mark it read.
-        if (list.length > 0 && (first || fromOther)) requestRead(epoch);
+        if (list.length > 0 && (first || fromOther || owed)) requestRead(epoch);
       },
       (err) => {
         if (__DEV__) console.warn(err);
@@ -432,7 +475,11 @@ export function useConversation(chatId: string | null): ConversationApi {
     );
     return () => {
       stop();
-      if (epoch.readTimer !== null) { clearTimeout(epoch.readTimer); epoch.readTimer = null; }
+      if (epoch.readTimer !== null) {
+        clearTimeout(epoch.readTimer);
+        epoch.readTimer = null;
+        epoch.readOwed = true;
+      }
     };
   }, [id, uid, sessionKey, active, commit, requestRead]);
 
@@ -447,40 +494,59 @@ export function useConversation(chatId: string | null): ConversationApi {
         if (epochRef.current !== epoch) return;
         epoch.loadingOlder = false;
         epoch.olderLoaded = true;
-        commit(epoch, (cur) => ({ ...cur, server: mergeMessages(page, cur.server), hasOlder: page.length >= CHAT_PAGE }));
+        commit(epoch, (cur) => settleFailed({ ...cur, server: mergeMessages(page, cur.server), hasOlder: page.length >= CHAT_PAGE }, epoch));
       },
       () => { epoch.loadingOlder = false; },
     );
   }, [commit]);
 
-  /** Writes one of your messages (already shown as sending); `n` is null when its number is not known yet. */
-  const deliver = useCallback(async (epoch: Epoch, scope: Scope, msg: ChatMessage, known: number | null): Promise<'sent' | 'failed'> => {
+  /**
+   * Writes one of your messages (already shown as sending). `known` is its number when already reserved; null takes the
+   * next one. A retry reads the chat's number first: the server may already have this message (an answer lost after the
+   * write), otherwise it goes out with the next number.
+   */
+  const deliver = useCallback(async (epoch: Epoch, scope: Scope, msg: ChatMessage, plan: { n: number | null; retry: boolean }): Promise<'sent' | 'failed'> => {
     const inn = live.current.internal;
     const c = epoch.chatId as string;
     const me = epoch.uid as string;
+    const out: OutgoingMessage = msg.kind === 'game' && msg.game ? { kind: 'game', game: msg.game } : { kind: 'text', text: msg.text };
+    const prefix = `${me}_`;
     let mid = msg.id;
-    const setLocal = (fn: (m: ChatMessage) => ChatMessage | null) => commit(epoch, (s) => ({
-      ...s,
-      local: s.local.flatMap((m) => {
-        if (m.id !== mid) return [m];
-        const next = fn(m);
-        return next ? [next] : [];
-      }),
-    }));
-    try {
-      const n = known ?? await inn.reserveN(scope, c, me);
-      if (known === null) {
-        const from = mid;
-        mid = `${me}_${n}`;
-        commit(epoch, (s) => ({ ...s, local: s.local.map((m) => (m.id === from ? { ...m, id: mid } : m)) }));
-      }
-      const out: OutgoingMessage = msg.kind === 'game' && msg.game ? { kind: 'game', game: msg.game } : { kind: 'text', text: msg.text };
-      await inn.write(scope, c, me, n, out);
+    const sent = () => {
       const brought = stateRef.current.server.some((m) => m.id === mid);
-      setLocal((m) => (brought ? null : { ...m, status: undefined }));
+      commit(epoch, (s) => ({ ...s, local: s.local.flatMap((m) => (m.id !== mid ? [m] : brought ? [] : [{ ...m, status: undefined }])) }));
+    };
+    try {
+      let n = plan.n;
+      if (plan.retry) {
+        const server = await inn.remote().chatSeq(c, me);
+        const tried = mid.startsWith(prefix) ? Number(mid.slice(prefix.length)) : NaN;
+        if (Number.isInteger(tried) && tried > 0 && tried <= server) {
+          try {
+            await inn.write(scope, c, me, tried, out);
+            scope.seq.set(c, Math.max(server, tried));
+            sent();
+            return 'sent';
+          } catch (e) {
+            // Refused: that number holds another message. Anything else is a plain failure.
+            if (!isDenied(e)) throw e;
+          }
+        }
+        n = server + 1;
+        scope.seq.set(c, n);
+      }
+      if (n === null) n = await inn.reserveN(scope, c, me);
+      const next = `${me}_${n}`;
+      if (next !== mid) {
+        const from = mid;
+        mid = next;
+        commit(epoch, (s) => renameLocal(s, epoch, from, next));
+      }
+      await inn.write(scope, c, me, n, out);
+      sent();
       return 'sent';
     } catch {
-      setLocal((m) => ({ ...m, status: 'failed' }));
+      commit(epoch, (s) => settleFailed({ ...s, local: s.local.map((m) => (m.id === mid ? { ...m, status: 'failed' } : m)) }, epoch));
       if (epochRef.current === epoch) live.current.show(live.current.copy.chatFailed);
       return 'failed';
     } finally {
@@ -498,13 +564,12 @@ export function useConversation(chatId: string | null): ConversationApi {
     scope.busy.add(epoch.chatId);
     const n = inn.takeN(scope, epoch.chatId);
     epoch.pending += 1;
-    const msg: ChatMessage = {
-      id: n !== null ? `${epoch.uid}_${n}` : `${PENDING}${epoch.pending}`,
-      from: epoch.uid, kind: 'text', text: text.trim(), game: null, createdAt: inn.now(), status: 'sending',
-    };
-    commit(epoch, (s) => ({ ...s, local: [...s.local, msg] }));
+    const temp = `${PENDING}${epoch.pending}`;
+    const msg: ChatMessage = { id: temp, from: epoch.uid, kind: 'text', text: text.trim(), game: null, createdAt: inn.now(), status: 'sending' };
+    const mid = n !== null ? `${epoch.uid}_${n}` : temp;
+    commit(epoch, (s) => renameLocal({ ...s, local: [...s.local, msg] }, epoch, temp, mid));
     onAccepted?.();
-    return deliver(epoch, scope, msg, n);
+    return deliver(epoch, scope, { ...msg, id: mid }, { n, retry: false });
   }, [commit, deliver]);
 
   const retry = useCallback((mid: string) => {
@@ -514,10 +579,8 @@ export function useConversation(chatId: string | null): ConversationApi {
     const scope = live.current.internal.scope();
     if (scope.busy.has(epoch.chatId)) return;
     scope.busy.add(epoch.chatId);
-    const prefix = `${epoch.uid}_`;
-    const n = mid.startsWith(prefix) ? Number(mid.slice(prefix.length)) : NaN;
     commit(epoch, (s) => ({ ...s, local: s.local.map((m) => (m.id === mid ? { ...m, status: 'sending' } : m)) }));
-    void deliver(epoch, scope, { ...msg, status: 'sending' }, Number.isInteger(n) && n > 0 ? n : null);
+    void deliver(epoch, scope, { ...msg, status: 'sending' }, { n: null, retry: true });
   }, [commit, deliver]);
 
   // Data of another chat or session (before the effect above replaces them) render as an empty conversation.
@@ -526,7 +589,7 @@ export function useConversation(chatId: string | null): ConversationApi {
   return useMemo<ConversationApi>(() => {
     const mine = new Map(view.local.map((m) => [m.id, m]));
     const fromServer = new Set(view.server.map((m) => m.id));
-    // Your copy wins while it is sending or failed; the server's otherwise.
+    // Your copy wins while it is sending; the server's otherwise.
     const messages = [
       ...view.server.map((m) => { const l = mine.get(m.id); return l?.status ? l : m; }),
       ...view.local.filter((m) => !fromServer.has(m.id)),

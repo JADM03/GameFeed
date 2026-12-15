@@ -350,17 +350,17 @@ interface HeldCall { method: string; label: string; resolve(): void; reject(e: E
 export interface FakeChatRemote extends ChatRemote {
   /** Calls in order, e.g. 'watchInbox:u1', 'send:u1_u2:u1_3:hello', 'markRead:u1_u2:u1'. */
   calls: string[];
-  /** Methods whose next call fails. */
+  /** Methods whose next call fails as if offline (code 'unavailable'). */
   fail: Set<string>;
-  /** Methods whose next send writes the message and then fails (a lost answer from the server). */
+  /** Methods whose next send writes the message and then fails as if offline (a lost answer from the server). */
   failAfterWrite: Set<string>;
   /** Methods whose calls wait until released or refused. */
   hold: Set<string>;
   held: HeldCall[];
   /** seq[chatId][uid]: messages each person has sent. */
   seq: Record<string, Record<string, number>>;
-  /** Message ids written per chat. */
-  written: Record<string, Set<string>>;
+  /** Messages written per chat: id -> content ('hello' or 'game:5'). */
+  written: Record<string, Record<string, string>>;
   names: Record<string, string>;
   /** username -> uid */
   users: Record<string, string>;
@@ -378,9 +378,10 @@ export interface FakeChatRemote extends ChatRemote {
 
 export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Record<string, Record<string, number>> } = {}): FakeChatRemote {
   let subs = 0;
+  const failure = (code: string) => Object.assign(new Error(code), { code });
   const run = <T,>(method: string, label: string, value: () => T): Promise<T> => {
     r.calls.push(label);
-    if (r.fail.delete(method)) return Promise.reject(new Error('denied'));
+    if (r.fail.delete(method)) return Promise.reject(failure('unavailable'));
     if (!r.hold.has(method)) return Promise.resolve().then(value);
     return new Promise<T>((resolve, reject) => {
       r.held.push({ method, label, resolve: () => { try { resolve(value()); } catch (e) { reject(e as Error); } }, reject });
@@ -417,13 +418,19 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
     olderMessages: (chatId, before) => run('olderMessages', `olderMessages:${chatId}:${before}`, () => []),
     send(chatId, uid, n, msg) {
       const mid = `${uid}_${n}`;
-      return run('send', `send:${chatId}:${mid}:${what(msg)}`, () => {
-        const done = (r.written[chatId] ??= new Set());
-        if (done.has(mid)) return 'duplicate' as const;
-        done.add(mid);
+      const content = what(msg);
+      return run('send', `send:${chatId}:${mid}:${content}`, () => {
+        // Like the rules: the same message again is a duplicate; otherwise the number must be the previous one + 1.
+        const done = (r.written[chatId] ??= {});
+        if (done[mid] !== undefined) {
+          if (done[mid] === content) return 'duplicate' as const;
+          throw failure('permission-denied');
+        }
         const seqs = (r.seq[chatId] ??= {});
-        seqs[uid] = Math.max(seqs[uid] ?? 0, n);
-        if (r.failAfterWrite.delete('send')) throw new Error('unavailable');
+        if (n !== (seqs[uid] ?? 0) + 1) throw failure('permission-denied');
+        done[mid] = content;
+        seqs[uid] = n;
+        if (r.failAfterWrite.delete('send')) throw failure('unavailable');
         return 'sent' as const;
       });
     },
@@ -438,7 +445,7 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
     unblock: (me, other) => run('unblock', `unblock:${me}:${other}`, () => { r.blocks.delete(`${me}>${other}`); }),
     isBlocked: (me, other) => run('isBlocked', `isBlocked:${me}:${other}`, () => r.blocks.has(`${me}>${other}`)),
     release: (method) => take(method).resolve(),
-    refuse: (method) => take(method).reject(new Error('denied')),
+    refuse: (method) => take(method).reject(failure('unavailable')),
   };
   return r;
 }
