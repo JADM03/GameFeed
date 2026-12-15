@@ -9,7 +9,7 @@ export interface Profile {
   hidden: number[];
 }
 
-export type SignalKind = 'complete' | 'replay' | 'interest' | 'cart' | 'like' | 'filter' | 'skip' | 'save' | 'interested' | 'notInterested' | 'comment';
+export type SignalKind = 'complete' | 'replay' | 'interest' | 'cart' | 'like' | 'filter' | 'skip' | 'save' | 'interested' | 'notInterested' | 'comment' | 'share';
 
 export function emptyProfile(): Profile {
   return { version: 1, weights: {}, signalCount: 0, seen: [], hidden: [] };
