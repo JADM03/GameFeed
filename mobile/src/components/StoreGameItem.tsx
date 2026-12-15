@@ -12,6 +12,7 @@ import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
 import { PriceLine } from './GameOverlay';
+import { CommentButton } from './CommentButton';
 import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
@@ -130,6 +131,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
             </Pressable>
           )}
           {eligible && <LikeButton game={game} />}
+          {eligible && <CommentButton game={{ appid: game.appid, name: game.name, genres: game.genres, offCatalog: true }} />}
           {eligible && <SaveButton game={game} />}
           <ShareButton game={game} />
           {eligible && (

@@ -55,7 +55,7 @@ interface Internal {
   bumpLive(appid: number, owner: object, delta: number): void;
 }
 
-const CommentsContext = createContext<CommentsApi | null>(null);
+export const CommentsContext = createContext<CommentsApi | null>(null);
 const InternalContext = createContext<Internal | null>(null);
 
 const sessionKeyOf = (s: { uid: string; anonymous: boolean } | null) => (s ? `${s.anonymous ? 'a' : 'r'}:${s.uid}` : '');

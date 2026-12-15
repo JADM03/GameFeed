@@ -18,8 +18,9 @@ import { ProfileProvider } from '../src/feed/ProfileProvider';
 import { SavedProvider, useSaved, type SavedApi } from '../src/saved/SavedProvider';
 import { SettingsProvider } from '../src/settings/SettingsProvider';
 import { catalog, prices } from './fixtures';
+import { CommentsContext } from '../src/social/CommentsProvider';
 import { LikesContext } from '../src/social/LikesProvider';
-import { enSettings, fakeFetch, fakeLikes, memoryStore } from './helpers';
+import { enSettings, fakeComments, fakeFetch, fakeLikes, memoryStore } from './helpers';
 import type { KeyValueStore } from '../src/data/catalogClient';
 
 /** The saved-games API of the app being rendered, for tests that seed or change saved games. */
@@ -47,10 +48,12 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
                   <ToastProvider>
                     <SaveActionProvider>
                      <LikesContext.Provider value={fakeLikes}>
+                      <CommentsContext.Provider value={fakeComments}>
                       <SavedProbe />
                       <GestureHandlerRootView style={{ flex: 1 }}>
                         <Stack screenOptions={{ headerShown: false }} />
                       </GestureHandlerRootView>
+                      </CommentsContext.Provider>
                      </LikesContext.Provider>
                     </SaveActionProvider>
                   </ToastProvider>

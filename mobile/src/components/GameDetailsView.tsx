@@ -16,6 +16,7 @@ import { useSaved } from '../saved/SavedProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import { ErrorState } from './ErrorState';
 import { useSaveAction } from './FolderSheet';
+import { CommentButton } from './CommentButton';
 import { LikeButton } from './LikeButton';
 import { ShareButton } from './ShareButton';
 import { useToast } from './Toast';
@@ -168,6 +169,7 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
             <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
           </Pressable>
           <LikeButton game={game} variant="row" />
+          <CommentButton game={game} variant="row" />
           <ShareButton game={game} variant="row" />
         </View>
         {game.releaseDateRaw !== '' && <Text style={styles.meta}>{game.releaseDateRaw}</Text>}
@@ -227,6 +229,7 @@ function MissingDetails({ game: record }: { game: SavedGame }) {
             <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
             <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
           </Pressable>
+          <CommentButton game={{ appid, name, offCatalog: true }} variant="row" />
           <ShareButton game={{ appid, name }} variant="row" />
         </View>
       </View>

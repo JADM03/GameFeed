@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
 import { CatalogDataProvider, useCatalog } from '../src/data/CatalogDataProvider';
+import { CommentsSheet } from '../src/components/CommentsSheet';
 import { OfflineOverlay } from '../src/components/OfflineOverlay';
 import { SaveActionProvider } from '../src/components/FolderSheet';
 import { ToastProvider } from '../src/components/Toast';
@@ -59,6 +60,7 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                               <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
                             </Stack>
                             <OfflineOverlay />
+                            <CommentsSheet />
                           </View>
                         </CommentsProvider>
                       </LikesProvider>

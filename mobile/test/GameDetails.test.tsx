@@ -11,7 +11,7 @@ import GameDetails from '../app/game/[appid]';
 import { en as copy } from '../src/i18n/strings';
 import { TIMELINE_HEIGHT } from '../src/components/Timeline';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
-import { game, fakeFetch, memoryStore } from './helpers';
+import { game, fakeFetch, fakeComments, memoryStore } from './helpers';
 
 const mockBack = jest.fn();
 let mockAppid = '10';
@@ -268,5 +268,24 @@ test('a saved game that left the catalog still shows Share, with no heart', asyn
     expect(screen.queryByLabelText(copy.like)).toBeNull();
   } finally {
     share.mockRestore();
+  }
+});
+
+test('the details page has the comments button with the count', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  expect(await screen.findByLabelText(copy.comments)).toBeTruthy();
+  expect(screen.getByText(`${copy.comments} (0)`)).toBeTruthy();
+});
+
+test('a saved game that left the catalog opens comments as off catalog, with no number', async () => {
+  const open = jest.spyOn(fakeComments, 'open');
+  try {
+    await renderView(50, { extra: <SaveOnMount saved={gone} /> });
+    await fireEvent.press(await screen.findByLabelText(copy.comments));
+    expect(screen.getByText(copy.comments)).toBeTruthy();
+    expect(open).toHaveBeenCalledWith({ appid: 50, name: 'Gone Game', offCatalog: true });
+  } finally {
+    open.mockRestore();
   }
 });

@@ -125,6 +125,9 @@ export const enSettings: Settings = { version: 1, region: 'us', language: 'en', 
 
 type RenderOptions = NonNullable<Parameters<typeof import('@testing-library/react-native').render>[1]>;
 
+/** A comments API with the sheet closed, for tests that render trailers without the real provider. */
+export const fakeComments = { open: () => {}, close: () => {}, target: null, countFor: (g: { comments?: number; offCatalog?: true }) => (g.offCatalog ? null : g.comments ?? 0) };
+
 /** A likes API with nobody liking anything, for tests that render trailers without the real provider. */
 export const fakeLikes = { isLiked: () => false, count: (g: { likes?: number }) => g.likes ?? 0, toggle: () => {} };
 
@@ -145,7 +148,9 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
       const { ToastProvider } = require('../src/components/Toast') as typeof import('../src/components/Toast');
       const { SaveActionProvider } = require('../src/components/FolderSheet') as typeof import('../src/components/FolderSheet');
       const { LikesContext } = require('../src/social/LikesProvider') as typeof import('../src/social/LikesProvider');
-      const likes = React.createElement(LikesContext.Provider, { value: fakeLikes, children });
+      const { CommentsContext } = require('../src/social/CommentsProvider') as typeof import('../src/social/CommentsProvider');
+      const withComments = React.createElement(CommentsContext.Provider, { value: fakeComments, children });
+      const likes = React.createElement(LikesContext.Provider, { value: fakeLikes, children: withComments });
       const actions = React.createElement(SaveActionProvider, { children: likes });
       const toasts = React.createElement(ToastProvider, { children: actions });
       const saved = React.createElement(SavedProvider, { store: memoryStore(), children: toasts });

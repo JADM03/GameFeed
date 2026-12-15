@@ -5,7 +5,7 @@ import { StoreGameItem } from '../src/components/StoreGameItem';
 import type { StoreStub } from '../src/feed/entry';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { fetchLiveGame, type LiveOutcome } from '../src/steam/storeApi';
-import { game, prices as priceMap, renderWithSettings as render } from './helpers';
+import { fakeComments, game, prices as priceMap, renderWithSettings as render } from './helpers';
 import * as expoVideo from 'expo-video';
 
 jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchLiveGame: jest.fn() }));
@@ -155,8 +155,21 @@ test('the no-trailer page shows heart, Save and Share', async () => {
   await render(<StoreGameItem {...makeProps()} />);
   expect(await screen.findByText('$9.99')).toBeTruthy();
   expect(screen.getByLabelText('Like')).toBeTruthy();
+  expect(screen.getByLabelText('Comments')).toBeTruthy();
   expect(screen.getByLabelText('Save')).toBeTruthy();
   expect(screen.getByLabelText('Share')).toBeTruthy();
+});
+
+test('the comments button opens the sheet for the store game as off catalog', async () => {
+  const open = jest.spyOn(fakeComments, 'open');
+  try {
+    fetchLive.mockResolvedValue(live({ trailer: null }));
+    await render(<StoreGameItem {...makeProps()} />);
+    await fireEvent.press(await screen.findByLabelText('Comments'));
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ appid: 777, name: 'Store Game', genres: ['Indie'], offCatalog: true }));
+  } finally {
+    open.mockRestore();
+  }
 });
 
 test('a game not sold in the region keeps Share but has no heart', async () => {
@@ -164,4 +177,5 @@ test('a game not sold in the region keeps Share but has no heart', async () => {
   await render(<StoreGameItem {...makeProps()} stub={tapped} />);
   expect(await screen.findByLabelText('Share')).toBeTruthy();
   expect(screen.queryByLabelText('Like')).toBeNull();
+  expect(screen.queryByLabelText('Comments')).toBeNull();
 });
