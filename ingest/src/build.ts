@@ -40,6 +40,8 @@ export interface IngestState {
   previousPrices: Record<string, RegionPrices>;
   /** appid -> likes from the previously published catalog; the fallback when counts cannot be read. */
   previousLikes: Record<string, number>;
+  /** When the previous catalog's counts were read; reused with previousLikes so the app keeps comparing right. */
+  previousLikesAt?: string;
   /** When every paid game last got a fresh price; absent before the first recorded full refresh. */
   lastFullPriceRefreshAt?: string;
 }
@@ -160,11 +162,13 @@ export interface IngestOptions {
   likeCounts?: () => Promise<Record<string, number>>;
 }
 
-// Fills game.likes from the fresh counts, else the previous catalog, else 0. Returns the instant the counts were
-// read (ISO) so the app knows which likes they include, or undefined when no counts were read this run.
+// Fills game.likes from the fresh counts, else the previous catalog, else 0. Returns the instant the counts in use
+// were read (ISO) so the app knows which likes they include: this run's read, else the previous catalog's (its
+// counts are the ones reused), else undefined.
 async function applyLikes(
   games: CatalogGame[],
   previous: Record<string, number>,
+  previousAt: string | undefined,
   load: IngestOptions['likeCounts'],
   readAt: () => string,
 ): Promise<string | undefined> {
@@ -176,7 +180,6 @@ async function applyLikes(
       counts = await load();
       console.log(`like counts read: ${Object.keys(counts).length}`);
     } catch (err) {
-      likesAt = undefined;
       console.warn(`like counts failed; keeping previous likes: ${errMsg(err)}`);
     }
   }
@@ -184,7 +187,7 @@ async function applyLikes(
     const key = String(g.appid);
     g.likes = counts ? (counts[key] ?? 0) : (previous[key] ?? 0);
   }
-  return likesAt;
+  return counts ? likesAt : previousAt;
 }
 
 export async function runIngest(
@@ -276,7 +279,7 @@ export async function runIngest(
   logPhase('tags', phaseStart);
 
   // 4c. like counts from Firestore (public collection, read through REST)
-  const likesAt = await applyLikes(games, state.previousLikes, options.likeCounts,
+  const likesAt = await applyLikes(games, state.previousLikes, state.previousLikesAt, options.likeCounts,
     () => new Date(now.getTime() + clock() - runStart).toISOString());
 
   // 5. prices per region
@@ -365,6 +368,7 @@ export async function runIngest(
     prices,
     state: {
       detailsCache, tagsCache, history, previousPrices: prices, previousLikes,
+      ...(likesAt !== undefined ? { previousLikesAt: likesAt } : {}),
       ...(fullRefresh ? { lastFullPriceRefreshAt: nowIso } : last !== undefined ? { lastFullPriceRefreshAt: last } : {}),
     },
   };

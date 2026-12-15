@@ -70,10 +70,10 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
   const live = useRef({ session, identity, record, show, router, copy, now });
   live.current = { session, identity, record, show, router, copy, now };
 
-  // The likes the catalog's counts include are those made before they were read.
-  const likesAtMs = catalog.status === 'ready'
-    ? Date.parse(catalog.data.catalog.likesAt ?? catalog.data.catalog.generatedAt) || 0
-    : 0;
+  // The likes the catalog's counts include are those made before they were read. A catalog without likesAt never
+  // read them (its counts include none of this device's likes), however new it is.
+  const likesAtIso = catalog.status === 'ready' ? catalog.data.catalog.likesAt : undefined;
+  const likesAtMs = likesAtIso !== undefined ? Date.parse(likesAtIso) || 0 : 0;
   const likesAtRef = useRef(likesAtMs);
   likesAtRef.current = likesAtMs;
 

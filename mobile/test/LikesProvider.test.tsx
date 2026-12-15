@@ -24,9 +24,10 @@ jest.mock('../src/settings/SettingsProvider', () => ({
 const GEN = Date.parse('2026-12-10T00:00:00Z');
 const NOW = GEN + 5000;
 let clockNow = NOW;
-const readyAt = (generatedAt: number, likesAt?: number): typeof mockCatalog => ({
+// A catalog whose counts were read at likesAt (by default when it was generated); null: counts never read.
+const readyAt = (generatedAt: number, likesAt: number | null = generatedAt): typeof mockCatalog => ({
   status: 'ready',
-  data: { catalog: { generatedAt: new Date(generatedAt).toISOString(), ...(likesAt !== undefined ? { likesAt: new Date(likesAt).toISOString() } : {}) } },
+  data: { catalog: { generatedAt: new Date(generatedAt).toISOString(), ...(likesAt !== null ? { likesAt: new Date(likesAt).toISOString() } : {}) } },
 });
 
 interface Deferred { resolve(): void; reject(e: Error): void }
@@ -69,7 +70,7 @@ beforeEach(() => {
   clockNow = NOW;
   mockSession = { uid: 'u1', anonymous: false };
   mockIdentity = { status: 'ready', username: 'juan' };
-  mockCatalog = { status: 'ready', data: { catalog: { generatedAt: '2026-12-10T00:00:00Z' } } };
+  mockCatalog = readyAt(GEN);
   mockRequire.mockResolvedValue('juan');
 });
 
@@ -265,7 +266,7 @@ test('switching accounts loads the new uid state, not the previous one', async (
   expect(hook.result.current.likes.isLiked(9)).toBe(true);
 });
 
-test('count uses generatedAt of the ready catalog, 0 while it is not ready, and a missing likes as 0', async () => {
+test('count uses likesAt of the ready catalog, 0 while it is not ready, and a missing likes as 0', async () => {
   mockCatalog = { status: 'loading' };
   const remote = fakeRemote({ u1: { '5': 10 } });
   const { result } = await mount(remote);
@@ -382,6 +383,13 @@ describe('the count follows a catalog that changes', () => {
     expect(result.current.likes.count(game({ appid: 5, likes: 11 }))).toBe(11);
     expect(result.current.likes.count(game({ appid: 5, likes: 11 }))).not.toBe(12);
   });
+});
+
+test('a catalog whose counts were never read (no likesAt) still adds your own like, even if it is newer than the like', async () => {
+  mockCatalog = readyAt(NOW + 1000, null);
+  const remote = fakeRemote({ u1: { '5': NOW - 100 } });
+  const { result } = await mount(remote);
+  expect(result.current.likes.count(game({ appid: 5, likes: 0 }))).toBe(1);
 });
 
 test('a game that is not in the catalog shows only your own like, whatever the catalog date', async () => {

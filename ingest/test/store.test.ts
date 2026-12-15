@@ -66,6 +66,15 @@ describe('store', () => {
     expect((await readState(tmp, ['us'])).previousLikes).toEqual({ '1': 5 });
   });
 
+  it('reads the previous likesAt from the published catalog', async () => {
+    const result = makeResult();
+    await writeOutputs(tmp, result);
+    expect((await readState(tmp, ['us'])).previousLikesAt).toBeUndefined();
+    result.catalog.likesAt = '2026-12-01T00:00:00.000Z';
+    await writeOutputs(tmp, result);
+    expect((await readState(tmp, ['us'])).previousLikesAt).toBe('2026-12-01T00:00:00.000Z');
+  });
+
   it('reads and writes the tags cache', async () => {
     const result = makeResult();
     await writeOutputs(tmp, result);

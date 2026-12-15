@@ -46,6 +46,7 @@ export async function readState(dataDir: string, regions: string[]): Promise<Ing
   const meta = await readJson<{ lastFullPriceRefreshAt?: unknown }>(join(dataDir, 'state/price-meta.json'));
   if (typeof meta?.lastFullPriceRefreshAt === 'string') state.lastFullPriceRefreshAt = meta.lastFullPriceRefreshAt;
   const catalog = await readJson<Partial<Catalog>>(join(dataDir, 'public/catalog.json'));
+  if (typeof catalog?.likesAt === 'string') state.previousLikesAt = catalog.likesAt;
   for (const g of Array.isArray(catalog?.games) ? catalog.games : []) {
     if (typeof g?.appid === 'number' && typeof g.likes === 'number' && g.likes >= 0) state.previousLikes[String(g.appid)] = g.likes;
   }

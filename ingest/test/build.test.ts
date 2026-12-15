@@ -168,6 +168,24 @@ describe('runIngest', () => {
     expect(res.catalog).not.toHaveProperty('likesAt');
   });
 
+  it('keeps the previous likesAt when the previous likes are reused', async () => {
+    const prev = '2026-12-01T00:00:00.000Z';
+    const failing = emptyState();
+    failing.previousLikesAt = prev;
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, failing, cfg, NOW, Date.now, { likeCounts: async () => { throw new Error('boom'); } });
+    expect(res.catalog.likesAt).toBe(prev);
+    const none = emptyState();
+    none.previousLikesAt = prev;
+    const { http: http2 } = fakeHttp(baseTable());
+    expect((await runIngest(http2, none, cfg, NOW)).catalog.likesAt).toBe(prev);
+    const fresh = emptyState();
+    fresh.previousLikesAt = prev;
+    const { http: http3 } = fakeHttp(baseTable());
+    const read = await runIngest(http3, fresh, cfg, NOW, () => 0, { likeCounts: async () => ({}) });
+    expect(read.catalog.likesAt).toBe(NOW.toISOString());
+  });
+
   it('keeps going when the counts read fails', async () => {
     const state = emptyState();
     state.previousLikes = { '1': 9 };
