@@ -33,13 +33,14 @@ function makeResult(): IngestResult {
       history: { us: {} },
       previousPrices: { us },
       previousLikes: {},
+      previousComments: {},
     },
   };
 }
 
 describe('store', () => {
   it('readState devuelve estado vacío si no hay nada', async () => {
-    expect(await readState(tmp, ['us'])).toEqual({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {}, previousLikes: {} });
+    expect(await readState(tmp, ['us'])).toEqual({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {}, previousLikes: {}, previousComments: {} });
   });
 
   it('writeOutputs + readState hacen ida y vuelta', async () => {
@@ -64,6 +65,17 @@ describe('store', () => {
     result.catalog.games = [{ ...base, likes: 5 }, { ...base, appid: 2 }, { ...base, appid: 3, likes: -1 }];
     await writeOutputs(tmp, result);
     expect((await readState(tmp, ['us'])).previousLikes).toEqual({ '1': 5 });
+  });
+
+  it('reads previous comments from the published catalog', async () => {
+    const result = makeResult();
+    const base = { appid: 1 } as unknown as IngestResult['catalog']['games'][number];
+    result.catalog.games = [
+      { ...base, comments: 5 }, { ...base, appid: 2 }, { ...base, appid: 3, comments: -1 },
+      { ...base, appid: 4, comments: '7' as unknown as number },
+    ];
+    await writeOutputs(tmp, result);
+    expect((await readState(tmp, ['us'])).previousComments).toEqual({ '1': 5 });
   });
 
   it('reads the previous likesAt from the published catalog', async () => {

@@ -83,3 +83,12 @@ test('catalog without likes reads 0 for every game, and likes are kept when pres
   const kept = await fetchFresh(fakeFetch({ '/catalog.json': liked, '/prices/es.json': pricesEs }), memoryStore(), 'es');
   expect(kept.catalog.games[0].likes).toBe(7);
 });
+
+test('catalog without comments reads 0 for every game, and comments are kept when present', async () => {
+  const old = { ...catalog, games: [1, 2].map((appid) => { const { comments: _c, ...rest } = game({ appid }); return rest; }) };
+  const fresh = await fetchFresh(fakeFetch({ '/catalog.json': old, '/prices/es.json': pricesEs }), memoryStore(), 'es');
+  expect(fresh.catalog.games.map((g) => g.comments)).toEqual([0, 0]);
+  const withC = { ...catalog, games: [game({ appid: 1, comments: 4 })] };
+  const kept = await fetchFresh(fakeFetch({ '/catalog.json': withC, '/prices/es.json': pricesEs }), memoryStore(), 'es');
+  expect(kept.catalog.games[0].comments).toBe(4);
+});

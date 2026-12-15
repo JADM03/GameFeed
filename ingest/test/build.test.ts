@@ -77,7 +77,7 @@ function fakeHttp(table: Table) {
   return { http, urls };
 }
 
-const emptyState = (): IngestState => ({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {}, previousLikes: {} });
+const emptyState = (): IngestState => ({ detailsCache: {}, tagsCache: {}, history: {}, previousPrices: {}, previousLikes: {}, previousComments: {} });
 
 function addPopular(t: Table, top: number[], reviewed: number[]) {
   t[searchUrl('popular', 0, 100)] = html(top);
@@ -204,6 +204,30 @@ describe('runIngest', () => {
     const { http } = fakeHttp(baseTable());
     const res = await runIngest(http, state, cfg, NOW);
     expect(res.catalog.games.map((g) => [g.appid, g.likes]).sort()).toEqual([[1, 0], [5, 2]]);
+  });
+
+  it('writes comments from counts and 0 when missing', async () => {
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, emptyState(), cfg, NOW, Date.now, { commentCounts: async () => ({ '1': 3 }) });
+    expect(res.catalog.games.map((g) => [g.appid, g.comments]).sort()).toEqual([[1, 3], [5, 0]]);
+    expect(res.state.previousComments).toEqual({ '1': 3, '5': 0 });
+  });
+
+  it('keeps previous comments when the read fails', async () => {
+    const state = emptyState();
+    state.previousComments = { '1': 9 };
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, state, cfg, NOW, Date.now, {
+      commentCounts: async () => { throw new Error('boom'); },
+    });
+    expect(res.catalog.games.map((g) => [g.appid, g.comments]).sort()).toEqual([[1, 9], [5, 0]]);
+    expect(res.state.previousComments).toEqual({ '1': 9, '5': 0 });
+  });
+
+  it('comments are 0 without loader and without previous', async () => {
+    const { http } = fakeHttp(baseTable());
+    const res = await runIngest(http, emptyState(), cfg, NOW);
+    expect(res.catalog.games.map((g) => g.comments)).toEqual([0, 0]);
   });
 
   it('usa la caché vigente sin pedir detalles', async () => {

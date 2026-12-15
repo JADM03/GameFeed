@@ -27,11 +27,12 @@ function isPrices(v: unknown): v is RegionPrices {
 }
 
 /**
- * Catalogs published before tags or likes existed lack them: every game gets an empty tag list
- * and 0 likes so nothing downstream breaks.
+ * Catalogs published before tags, likes or comments existed lack them: every game gets an empty tag list
+ * and 0 likes and comments so nothing downstream breaks.
  */
 function withTags(catalog: Catalog): Catalog {
-  const complete = (g: CatalogGame) => Array.isArray(g.tags) && typeof g.likes === 'number';
+  const complete = (g: CatalogGame) => Array.isArray(g.tags) && typeof g.likes === 'number'
+    && typeof g.comments === 'number';
   if (catalog.games.every(complete)) return catalog;
   return {
     ...catalog,
@@ -39,6 +40,7 @@ function withTags(catalog: Catalog): Catalog {
       ...g,
       tags: Array.isArray(g.tags) ? g.tags : [],
       likes: typeof g.likes === 'number' ? g.likes : 0,
+      comments: typeof g.comments === 'number' ? g.comments : 0,
     })),
   };
 }

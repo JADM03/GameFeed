@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { HttpClient } from '../src/http.js';
-import { fetchLikeCounts } from '../src/firebase/likeCounts.js';
+import { fetchCounts, fetchLikeCounts } from '../src/firebase/likeCounts.js';
 
 const DOCS = 'projects/p/databases/(default)/documents/likeCounts';
 const doc = (id: string, fields: unknown) => ({ name: `${DOCS}/${id}`, fields });
@@ -71,5 +71,17 @@ describe('fetchLikeCounts', () => {
   it('returns {} for an empty collection', async () => {
     const { http } = fakeHttp([{}]);
     expect(await fetchLikeCounts(http, 'p', 'k')).toEqual({});
+  });
+});
+
+describe('fetchCounts', () => {
+  it('reads the commentCounts collection', async () => {
+    const { http, urls } = fakeHttp([
+      { documents: [{ name: 'projects/p/databases/(default)/documents/commentCounts/730', fields: count('4') }] },
+    ]);
+    expect(await fetchCounts(http, 'p', 'k', 'commentCounts')).toEqual({ '730': 4 });
+    expect(urls[0]).toBe(
+      'https://firestore.googleapis.com/v1/projects/p/databases/(default)/documents/commentCounts?pageSize=300&key=k',
+    );
   });
 });

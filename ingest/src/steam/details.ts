@@ -6,7 +6,7 @@ import { CONFIG } from '../config.js';
 export type { SteamAppData };
 export { parseSteamDate } from '../../../shared/steam.js';
 
-export type GameDetails = Omit<CatalogGame, 'groups' | 'quality' | 'likes'>;
+export type GameDetails = Omit<CatalogGame, 'groups' | 'quality' | 'likes' | 'comments'>;
 
 interface AppDetailsEntry {
   success: boolean;

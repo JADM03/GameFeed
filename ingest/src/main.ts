@@ -2,7 +2,7 @@ import { CONFIG, type IngestConfig } from './config.js';
 import { createHttpClient } from './http.js';
 import { runIngest, CatalogTooSmallError } from './build.js';
 import { parseArgs } from './args.js';
-import { fetchLikeCounts } from './firebase/likeCounts.js';
+import { fetchCounts, fetchLikeCounts } from './firebase/likeCounts.js';
 import { readState, writeOutputs } from './store.js';
 
 const USAGE = 'Usage: tsx src/main.ts --data <dir> [--limit N]';
@@ -30,7 +30,8 @@ async function main(): Promise<void> {
     const apiKey = process.env.FIREBASE_WEB_API_KEY;
     const likeCounts = projectId && apiKey ? () => fetchLikeCounts(http, projectId, apiKey) : undefined;
     if (!likeCounts) console.warn('FIREBASE_PROJECT_ID / FIREBASE_WEB_API_KEY missing; keeping previous likes');
-    const result = await runIngest(http, state, cfg, new Date(), Date.now, { likeCounts });
+    const commentCounts = projectId && apiKey ? () => fetchCounts(http, projectId, apiKey, 'commentCounts') : undefined;
+    const result = await runIngest(http, state, cfg, new Date(), Date.now, { likeCounts, commentCounts });
     await writeOutputs(args.data, result);
     console.log(
       `Ingest complete: ${result.catalog.games.length} games, regions written: ${Object.keys(result.prices).join(', ') || 'none'}`,

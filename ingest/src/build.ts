@@ -42,6 +42,8 @@ export interface IngestState {
   previousLikes: Record<string, number>;
   /** When the previous catalog's counts were read; reused with previousLikes so the app keeps comparing right. */
   previousLikesAt?: string;
+  /** appid -> comments from the previously published catalog; the fallback when counts cannot be read. */
+  previousComments: Record<string, number>;
   /** When every paid game last got a fresh price; absent before the first recorded full refresh. */
   lastFullPriceRefreshAt?: string;
 }
@@ -160,6 +162,8 @@ function idsToRefresh(
 export interface IngestOptions {
   /** Reads the like counts (appid -> likes). Absent: games keep their previous likes. */
   likeCounts?: () => Promise<Record<string, number>>;
+  /** Reads the comment counts (appid -> comments). Absent: games keep their previous comments. */
+  commentCounts?: () => Promise<Record<string, number>>;
 }
 
 // Fills game.likes from the fresh counts, else the previous catalog, else 0. Returns the instant the counts in use
@@ -188,6 +192,27 @@ async function applyLikes(
     g.likes = counts ? (counts[key] ?? 0) : (previous[key] ?? 0);
   }
   return counts ? likesAt : previousAt;
+}
+
+// Fills game.comments from the fresh counts, else the previous catalog, else 0.
+async function applyComments(
+  games: CatalogGame[],
+  previous: Record<string, number>,
+  load: IngestOptions['commentCounts'],
+): Promise<void> {
+  let counts: Record<string, number> | null = null;
+  if (load) {
+    try {
+      counts = await load();
+      console.log(`comment counts read: ${Object.keys(counts).length}`);
+    } catch (err) {
+      console.warn(`comment counts failed; keeping previous comments: ${errMsg(err)}`);
+    }
+  }
+  for (const g of games) {
+    const key = String(g.appid);
+    g.comments = counts ? (counts[key] ?? 0) : (previous[key] ?? 0);
+  }
 }
 
 export async function runIngest(
@@ -259,7 +284,7 @@ export async function runIngest(
       if (!details) continue;
       const quality = classifyQuality(details, groups, now, cfg);
       if (!quality) continue;
-      games.push({ ...details, groups, quality, likes: 0 });
+      games.push({ ...details, groups, quality, likes: 0, comments: 0 });
     } catch (err) {
       console.warn(`skipping app ${appid}: ${errMsg(err)}`);
     }
@@ -281,6 +306,7 @@ export async function runIngest(
   // 4c. like counts from Firestore (public collection, read through REST)
   const likesAt = await applyLikes(games, state.previousLikes, state.previousLikesAt, options.likeCounts,
     () => new Date(now.getTime() + clock() - runStart).toISOString());
+  await applyComments(games, state.previousComments, options.commentCounts);
 
   // 5. prices per region
   phaseStart = performance.now();
@@ -362,12 +388,14 @@ export async function runIngest(
 
   const previousLikes: Record<string, number> = {};
   for (const g of games) previousLikes[String(g.appid)] = g.likes;
+  const previousComments: Record<string, number> = {};
+  for (const g of games) previousComments[String(g.appid)] = g.comments;
 
   return {
     catalog: { version: 1, generatedAt: nowIso, ...(likesAt !== undefined ? { likesAt } : {}), games },
     prices,
     state: {
-      detailsCache, tagsCache, history, previousPrices: prices, previousLikes,
+      detailsCache, tagsCache, history, previousPrices: prices, previousLikes, previousComments,
       ...(likesAt !== undefined ? { previousLikesAt: likesAt } : {}),
       ...(fullRefresh ? { lastFullPriceRefreshAt: nowIso } : last !== undefined ? { lastFullPriceRefreshAt: last } : {}),
     },
