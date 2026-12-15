@@ -51,7 +51,7 @@ Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuen
 
 ## Cuando cambian las reglas
 
-Cada vez que `firebase/firestore.rules` cambia (por ejemplo, al añadir guardados, likes o comentarios), hay que volver a publicarlo: copia el archivo entero en Firestore → Reglas → Publicar. Si no, Firestore rechaza los datos nuevos y no se sincronizan.
+Cada vez que `firebase/firestore.rules` cambia (por ejemplo, al añadir guardados, likes, comentarios o el chat), hay que volver a publicarlo: copia el archivo entero en Firestore → Reglas → Publicar. Si no, Firestore rechaza los datos nuevos y no se sincronizan.
 
 ## Crear el índice de comentarios
 
@@ -65,6 +65,20 @@ Los comentarios se ordenan por likes y por fecha, y Firestore necesita un índic
 Si prefieres no hacerlo a mano: el primer error de índice que sale en la consola de desarrollo de la app trae un enlace que lo crea con un clic.
 
 El mismo índice está en `firebase/firestore.indexes.json`, por si despliegas con la CLI de Firebase.
+
+## Crear el índice del chat
+
+La bandeja del chat pide «las conversaciones donde estoy, de la más reciente a la más antigua», y esa consulta también necesita un índice. Sin él, la bandeja da error al abrirse. Los nombres son los de la consola en inglés:
+
+1. En Firestore entra en **Indexes** y pulsa **Create index**.
+2. Elige **Structured index**.
+3. Collection ID: `chats`. Query scope: **Collection**.
+4. Campos: `members` con **Array contains** y `lastAt` con **Descending**.
+5. Pulsa **Create** y espera a que el estado pase a «Enabled».
+
+También está en `firebase/firestore.indexes.json`.
+
+El chat usa estas colecciones: `chats/{id}` (una por conversación), `chats/{id}/messages` (los mensajes) y `users/{uid}/blocks` (a quién has bloqueado). No hay que crearlas a mano: aparecen con el primer mensaje.
 
 ## Probar las reglas
 
