@@ -45,6 +45,182 @@ service cloud.firestore {
       return existsAfter(likeCountPath(appid)) ? getAfter(likeCountPath(appid)).data.count : 0;
     }
 
+    // ---- Comments ----
+    // games/{appid}/comments/{cid} and .../replies/{rid} have ids {uid}_{n}, where n
+    // comes from the author's control document users/{uid}/commentSeq/{appid}
+    // = { n, lastId, lastParent, lastOp, lastAt, lastCreateAt }. Every post or soft
+    // delete rewrites that document in the same batch (lastAt == request.time), so
+    // each counter rule can name the exact comment or reply that justifies it.
+
+    function commentSeqPath(uid, appid) {
+      return /databases/$(database)/documents/users/$(uid)/commentSeq/$(appid);
+    }
+
+    function commentPath(appid, cid) {
+      return /databases/$(database)/documents/games/$(appid)/comments/$(cid);
+    }
+
+    function replyPath(appid, cid, rid) {
+      return /databases/$(database)/documents/games/$(appid)/comments/$(cid)/replies/$(rid);
+    }
+
+    function commentCountPath(appid) {
+      return /databases/$(database)/documents/commentCounts/$(appid);
+    }
+
+    function commentLikePath(uid, key) {
+      return /databases/$(database)/documents/users/$(uid)/commentLikes/$(key);
+    }
+
+    // The comment (lastParent == '') or reply a control document points at.
+    function seqTargetPath(appid, seq) {
+      return seq.lastParent == ''
+        ? commentPath(appid, seq.lastId)
+        : replyPath(appid, seq.lastParent, seq.lastId);
+    }
+
+    // The caller's control document after the batch; only trusted together with
+    // seqWrittenNow, which proves this request rewrote it.
+    function seqAfter(appid) {
+      return getAfter(commentSeqPath(request.auth.uid, appid)).data;
+    }
+
+    function seqWrittenNow(seq) {
+      return seq.lastAt == request.time;
+    }
+
+    // The post named by seq appears in this batch.
+    function seqTargetCreated(appid, seq) {
+      return seq.lastOp == 'create'
+        && !exists(seqTargetPath(appid, seq))
+        && existsAfter(seqTargetPath(appid, seq));
+    }
+
+    // The post named by seq goes from visible to soft-deleted in this batch.
+    function seqTargetDeleted(appid, seq) {
+      return seq.lastOp == 'delete'
+        && get(seqTargetPath(appid, seq)).data.deleted == false
+        && getAfter(seqTargetPath(appid, seq)).data.deleted == true;
+    }
+
+    function isCommentSeqShape(data) {
+      return data.keys().hasOnly(['n', 'lastId', 'lastParent', 'lastOp', 'lastAt', 'lastCreateAt'])
+        && data.keys().hasAll(['n', 'lastId', 'lastParent', 'lastOp', 'lastAt', 'lastCreateAt'])
+        && data.n is int && data.n >= 1
+        && data.lastId is string && data.lastId.matches('^[^/]+$')
+        && data.lastParent is string && data.lastParent.matches('^[^/]*$')
+        && data.lastOp in ['create', 'delete']
+        && data.lastAt is timestamp
+        && data.lastCreateAt is timestamp;
+    }
+
+    // 1 to 500 characters with at least one that is not whitespace.
+    function isCommentText(text) {
+      return text is string && text.size() <= 500 && text.trim().size() >= 1;
+    }
+
+    function commentCountBefore(appid) {
+      return exists(commentCountPath(appid)) ? get(commentCountPath(appid)).data.count : 0;
+    }
+
+    // commentCounts/{appid} moves by exactly delta in this batch.
+    function commentCountMoves(appid, delta) {
+      return getAfter(commentCountPath(appid)).data.count == commentCountBefore(appid) + delta;
+    }
+
+    // A new comment (parent == '') or reply (parent == its cid) with id `id`: the
+    // control document names it with the next n, the fields are the initial ones
+    // and commentCounts goes up by exactly 1.
+    function isNewPost(appid, id, parent, keys) {
+      let data = request.resource.data;
+      let seq = seqAfter(appid);
+      return isRegistered()
+        && isValidAppid(appid)
+        && data.keys().hasOnly(keys) && data.keys().hasAll(keys)
+        && data.uid == request.auth.uid
+        && isCommentText(data.text)
+        && data.createdAt == request.time
+        && data.likes is int && data.likes == 0
+        && data.deleted == false
+        && seqWrittenNow(seq)
+        && seq.lastOp == 'create'
+        && seq.lastId == id
+        && seq.lastParent == parent
+        && id == request.auth.uid + '_' + string(seq.n)
+        && data.username == get(profilePath(request.auth.uid)).data.username
+        && commentCountMoves(appid, 1);
+    }
+
+    // The author's soft delete: only deleted (false -> true) and text (-> '') change,
+    // the control document notes it and commentCounts goes down by exactly 1.
+    function isSoftDelete(appid, id, parent) {
+      let seq = seqAfter(appid);
+      return isRegistered()
+        && resource.data.uid == request.auth.uid
+        && resource.data.deleted == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text'])
+        && request.resource.data.deleted == true
+        && request.resource.data.text == ''
+        && seqWrittenNow(seq)
+        && seq.lastOp == 'delete'
+        && seq.lastId == id
+        && seq.lastParent == parent
+        && commentCountMoves(appid, -1);
+    }
+
+    // likes moves by exactly 1 together with the caller's commentLikes/{key}:
+    // +1 when it appears (never on a deleted post), -1 when it disappears.
+    function isLikeMove(key) {
+      let likes = request.resource.data.likes;
+      return isRegistered()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && likes is int && likes >= 0
+        && ((likes == resource.data.likes + 1
+              && resource.data.deleted == false
+              && !exists(commentLikePath(request.auth.uid, key))
+              && existsAfter(commentLikePath(request.auth.uid, key)))
+            || (likes == resource.data.likes - 1
+              && exists(commentLikePath(request.auth.uid, key))
+              && !existsAfter(commentLikePath(request.auth.uid, key))));
+    }
+
+    // A comment's replies moves by exactly 1 together with the reply the caller's
+    // control document names under it: +1 when it is created (never under a deleted
+    // comment), -1 when it is soft-deleted.
+    function isRepliesMove(appid, cid) {
+      let replies = request.resource.data.replies;
+      let seq = seqAfter(appid);
+      return isRegistered()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies'])
+        && replies is int && replies >= 0
+        && seqWrittenNow(seq)
+        && seq.lastParent == cid
+        && ((replies == resource.data.replies + 1
+              && resource.data.deleted == false
+              && seqTargetCreated(appid, seq))
+            || (replies == resource.data.replies - 1
+              && seqTargetDeleted(appid, seq)));
+    }
+
+    // The comment's replies moves by exactly delta in this batch.
+    function parentRepliesMoves(appid, cid, delta) {
+      return getAfter(commentPath(appid, cid)).data.replies
+        == get(commentPath(appid, cid)).data.replies + delta;
+    }
+
+    // commentLikes/{key} names a comment (rid == '') or reply by its fields.
+    function commentLikeTarget(data) {
+      return data.rid == ''
+        ? commentPath(string(data.appid), data.cid)
+        : replyPath(string(data.appid), data.cid, data.rid);
+    }
+
+    function commentLikeKey(data) {
+      return data.rid == ''
+        ? string(data.appid) + '_' + data.cid
+        : string(data.appid) + '_' + data.cid + '_' + data.rid;
+    }
+
     // usernames/{name} = { uid }. A name is created only together with the
     // profile pointing at it, and deleted only when the profile stops pointing at it.
     match /usernames/{name} {
@@ -108,6 +284,54 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Public; written only through the batches described above.
+    match /games/{appid}/comments/{cid} {
+      allow read: if true;
+      allow create: if isNewPost(appid, cid, '',
+          ['uid', 'username', 'text', 'createdAt', 'likes', 'replies', 'deleted'])
+        && request.resource.data.replies is int && request.resource.data.replies == 0;
+      allow update: if isLikeMove(appid + '_' + cid)
+        || isRepliesMove(appid, cid)
+        || isSoftDelete(appid, cid, '');
+      allow delete: if false;
+
+      match /replies/{rid} {
+        allow read: if true;
+        allow create: if isNewPost(appid, rid, cid,
+            ['uid', 'username', 'text', 'createdAt', 'likes', 'deleted'])
+          && get(commentPath(appid, cid)).data.deleted == false
+          && parentRepliesMoves(appid, cid, 1);
+        allow update: if isLikeMove(appid + '_' + cid + '_' + rid)
+          || (isSoftDelete(appid, rid, cid) && parentRepliesMoves(appid, cid, -1));
+        allow delete: if false;
+      }
+    }
+
+    // commentCounts/{appid} = { count }: visible comments plus replies. +1 only when
+    // the caller's control document names a post created in this batch; -1 only when
+    // it names a post soft-deleted in this batch.
+    match /commentCounts/{appid} {
+      allow read: if true;
+      allow create: if isRegistered()
+        && isValidAppid(appid)
+        && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count is int
+        && request.resource.data.count == 1
+        && seqWrittenNow(seqAfter(appid))
+        && seqTargetCreated(appid, seqAfter(appid));
+      allow update: if isRegistered()
+        && isValidAppid(appid)
+        && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count is int
+        && request.resource.data.count >= 0
+        && seqWrittenNow(seqAfter(appid))
+        && ((request.resource.data.count == resource.data.count + 1
+              && seqTargetCreated(appid, seqAfter(appid)))
+            || (request.resource.data.count == resource.data.count - 1
+              && seqTargetDeleted(appid, seqAfter(appid))));
+      allow delete: if false;
+    }
+
     match /users/{uid} {
       allow read: if isOwner(uid);
       allow create, update: if isOwner(uid)
@@ -166,6 +390,61 @@ service cloud.firestore {
           && exists(likeCountPath(appid))
           && countAfter(appid) is int
           && countAfter(appid) == countBefore(appid) - 1;
+      }
+
+      // commentSeq/{appid}: the control document described above. Creating a post
+      // takes n + 1 (1 when the document is new), stamps lastAt and lastCreateAt with
+      // the server time at least 10 s after the previous post in this game, and the
+      // post it names must appear in this batch. A delete keeps n and lastCreateAt and
+      // the post it names must be soft-deleted in this batch.
+      match /commentSeq/{appid} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isRegistered()
+          && isValidAppid(appid)
+          && isCommentSeqShape(request.resource.data)
+          && request.resource.data.n == 1
+          && request.resource.data.lastId == uid + '_1'
+          && request.resource.data.lastOp == 'create'
+          && request.resource.data.lastAt == request.time
+          && request.resource.data.lastCreateAt == request.time
+          && seqTargetCreated(appid, request.resource.data);
+        allow update: if isOwner(uid) && isRegistered()
+          && isValidAppid(appid)
+          && isCommentSeqShape(request.resource.data)
+          && request.resource.data.lastAt == request.time
+          && ((request.resource.data.lastOp == 'create'
+                && request.resource.data.n == resource.data.n + 1
+                && request.resource.data.lastId == uid + '_' + string(request.resource.data.n)
+                && request.resource.data.lastCreateAt == request.time
+                && request.time > resource.data.lastCreateAt + duration.value(10, 's')
+                && seqTargetCreated(appid, request.resource.data))
+              || (request.resource.data.lastOp == 'delete'
+                && request.resource.data.n == resource.data.n
+                && request.resource.data.lastCreateAt == resource.data.lastCreateAt
+                && seqTargetDeleted(appid, request.resource.data)));
+        allow delete: if false;
+      }
+
+      // commentLikes/{key} = { appid, cid, rid, likedAt }, key = {appid}_{cid} for a
+      // comment or {appid}_{cid}_{rid} for a reply (rid == '' for a comment). Creating
+      // or deleting it must move that post's likes by exactly +1 / -1 in the same batch.
+      match /commentLikes/{key} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isRegistered()
+          && request.resource.data.keys().hasOnly(['appid', 'cid', 'rid', 'likedAt'])
+          && request.resource.data.keys().hasAll(['appid', 'cid', 'rid', 'likedAt'])
+          && request.resource.data.appid is int
+          && request.resource.data.cid is string && request.resource.data.cid.matches('^[^/]+$')
+          && request.resource.data.rid is string && request.resource.data.rid.matches('^[^/]*$')
+          && request.resource.data.likedAt is int
+          && key == commentLikeKey(request.resource.data)
+          && get(commentLikeTarget(request.resource.data)).data.deleted == false
+          && getAfter(commentLikeTarget(request.resource.data)).data.likes
+            == get(commentLikeTarget(request.resource.data)).data.likes + 1;
+        allow update: if false;
+        allow delete: if isOwner(uid) && isRegistered()
+          && getAfter(commentLikeTarget(resource.data)).data.likes
+            == get(commentLikeTarget(resource.data)).data.likes - 1;
       }
 
       match /folders/{folderId} {
