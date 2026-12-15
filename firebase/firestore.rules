@@ -221,6 +221,83 @@ service cloud.firestore {
         : string(data.appid) + '_' + data.cid + '_' + data.rid;
     }
 
+    // ---- Chat ----
+    // chats/{chatId}, chatId = {smaller uid}_{larger uid}, = { members, seq, lastMid,
+    // lastText, lastKind, lastFrom, lastAt, sentAt, readAt, createdAt }. A message
+    // chats/{chatId}/messages/{uid}_{n} is always sent in one batch with the chat,
+    // where seq[uid] == n and lastMid names it: the chat rule checks the message with
+    // getAfter and the message rule checks the chat with getAfter.
+
+    function chatPath(chatId) {
+      return /databases/$(database)/documents/chats/$(chatId);
+    }
+
+    function messagePath(chatId, mid) {
+      return /databases/$(database)/documents/chats/$(chatId)/messages/$(mid);
+    }
+
+    function blockPath(uid, other) {
+      return /databases/$(database)/documents/users/$(uid)/blocks/$(other);
+    }
+
+    // Membership from the id itself, so it also works when the chat does not exist.
+    function isChatMember(chatId) {
+      let parts = chatId.split('_');
+      return request.auth != null
+        && parts.size() == 2
+        && request.auth.uid in parts;
+    }
+
+    // The other uid in the id; only meaningful together with isChatMember.
+    function chatPeer(chatId) {
+      let parts = chatId.split('_');
+      return parts[0] == request.auth.uid ? parts[1] : parts[0];
+    }
+
+    // 1 to 1000 characters with at least one that is not whitespace.
+    function isMessageText(text) {
+      return text is string && text.size() <= 1000 && text.trim().size() >= 1;
+    }
+
+    function isMessageGame(game) {
+      return game is map
+        && game.keys().hasOnly(['appid', 'name', 'image'])
+        && game.keys().hasAll(['appid', 'name', 'image'])
+        && game.appid is int
+        && game.name is string && game.name.size() >= 1 && game.name.size() <= 200
+        && game.image is string && game.image.size() <= 500
+        && game.image.matches('^https://.+');
+    }
+
+    // A send of the caller's message number prevSeq + 1, stamped now, at least 1 s
+    // after their previous send (prevSentAt is the stored sentAt map, {} when new).
+    // The chat names {uid}_{n}, that message is created in this batch (its createdAt
+    // is now and messages never change) and the preview is copied from it.
+    function isChatSend(chatId, prevSeq, prevSentAt) {
+      let uid = request.auth.uid;
+      let data = request.resource.data;
+      let mid = uid + '_' + string(prevSeq + 1);
+      return data.seq[uid] == prevSeq + 1
+        && data.lastMid == mid
+        && data.lastFrom == uid
+        && data.lastAt == request.time
+        && data.sentAt[uid] == request.time
+        && (!(uid in prevSentAt) || request.time > prevSentAt[uid] + duration.value(1, 's'))
+        && getAfter(messagePath(chatId, mid)).data.from == uid
+        && getAfter(messagePath(chatId, mid)).data.createdAt == request.time
+        && data.lastKind == getAfter(messagePath(chatId, mid)).data.kind
+        && data.lastText == (data.lastKind == 'game'
+          ? getAfter(messagePath(chatId, mid)).data.game.name
+          : getAfter(messagePath(chatId, mid)).data.text);
+    }
+
+    // Only the caller's entry of a members-keyed map changes.
+    function onlyOwnEntry(after, before, members) {
+      return after is map
+        && after.keys().hasOnly(members)
+        && after.diff(before).affectedKeys().hasOnly([request.auth.uid]);
+    }
+
     // usernames/{name} = { uid }. A name is created only together with the
     // profile pointing at it, and deleted only when the profile stops pointing at it.
     match /usernames/{name} {
@@ -330,6 +407,68 @@ service cloud.firestore {
             || (request.resource.data.count == resource.data.count - 1
               && seqTargetDeleted(appid, seqAfter(appid))));
       allow delete: if false;
+    }
+
+    // A chat is created only together with its first message, between two different
+    // uids in order, and the other one must have a profile. After that it changes
+    // only with a send (seq, sentAt and the preview) or when a member marks it read.
+    // Never deleted.
+    match /chats/{chatId} {
+      allow get: if isChatMember(chatId);
+      allow list: if request.auth != null && request.auth.uid in resource.data.members;
+      allow create: if isRegistered()
+        && isChatMember(chatId)
+        && request.resource.data.keys().hasOnly(['members', 'seq', 'lastMid', 'lastText',
+          'lastKind', 'lastFrom', 'lastAt', 'sentAt', 'createdAt'])
+        && request.resource.data.keys().hasAll(['members', 'seq', 'lastMid', 'lastText',
+          'lastKind', 'lastFrom', 'lastAt', 'sentAt', 'createdAt'])
+        && request.resource.data.members is list
+        && request.resource.data.members.size() == 2
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && chatId == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && request.resource.data.createdAt == request.time
+        && onlyOwnEntry(request.resource.data.seq, {}, request.resource.data.members)
+        && onlyOwnEntry(request.resource.data.sentAt, {}, request.resource.data.members)
+        && exists(profilePath(chatPeer(chatId)))
+        && isChatSend(chatId, 0, {});
+      allow update: if isRegistered()
+        && isChatMember(chatId)
+        && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seq', 'lastMid',
+              'lastText', 'lastKind', 'lastFrom', 'lastAt', 'sentAt'])
+            && onlyOwnEntry(request.resource.data.seq, resource.data.seq, resource.data.members)
+            && onlyOwnEntry(request.resource.data.sentAt, resource.data.sentAt, resource.data.members)
+            && isChatSend(chatId, resource.data.seq.get(request.auth.uid, 0), resource.data.sentAt))
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+            && onlyOwnEntry(request.resource.data.readAt, resource.data.get('readAt', {}),
+              resource.data.members)
+            && request.resource.data.readAt[request.auth.uid] == request.time));
+      allow delete: if false;
+
+      // { from, kind, text, game, createdAt }: text 1-1000 with game null, or a game
+      // with text ''. Created only by a member, in the batch that moves the chat to
+      // it, while neither member has blocked the other. Never edited or deleted; a
+      // retry of the same id is rejected because the document already exists.
+      match /messages/{mid} {
+        allow read: if isChatMember(chatId);
+        allow create: if isRegistered()
+          && isChatMember(chatId)
+          && request.resource.data.keys().hasOnly(['from', 'kind', 'text', 'game', 'createdAt'])
+          && request.resource.data.keys().hasAll(['from', 'kind', 'text', 'game', 'createdAt'])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && ((request.resource.data.kind == 'text'
+                && isMessageText(request.resource.data.text)
+                && request.resource.data.game == null)
+              || (request.resource.data.kind == 'game'
+                && request.resource.data.text == ''
+                && isMessageGame(request.resource.data.game)))
+          && getAfter(chatPath(chatId)).data.lastMid == mid
+          && getAfter(chatPath(chatId)).data.lastAt == request.time
+          && mid == request.auth.uid + '_' + string(getAfter(chatPath(chatId)).data.seq[request.auth.uid])
+          && !exists(blockPath(chatPeer(chatId), request.auth.uid))
+          && !exists(blockPath(request.auth.uid, chatPeer(chatId)));
+        allow update, delete: if false;
+      }
     }
 
     match /users/{uid} {
@@ -445,6 +584,18 @@ service cloud.firestore {
         allow delete: if isOwner(uid) && isRegistered()
           && getAfter(commentLikeTarget(resource.data)).data.likes
             == get(commentLikeTarget(resource.data)).data.likes - 1;
+      }
+
+      // blocks/{other} = { blockedAt }: stops chat sends in both directions. Only
+      // the owner reads or writes it.
+      match /blocks/{other} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isRegistered()
+          && other != uid
+          && request.resource.data.keys().hasOnly(['blockedAt'])
+          && request.resource.data.blockedAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(uid);
       }
 
       match /folders/{folderId} {
