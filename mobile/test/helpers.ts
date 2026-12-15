@@ -378,7 +378,8 @@ export interface FakeChatRemote extends ChatRemote {
   emitMessages(chatId: string, msgs: ChatMessage[]): void;
   /** Settles the oldest held call of a method; wrap it in act(). */
   release(method: string): void;
-  refuse(method: string): void;
+  /** Rejects a held call; the error code defaults to 'unavailable'. */
+  refuse(method: string, code?: string): void;
 }
 
 export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Record<string, Record<string, number>> } = {}): FakeChatRemote {
@@ -450,7 +451,7 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
     unblock: (me, other) => run('unblock', `unblock:${me}:${other}`, () => { r.blocks.delete(`${me}>${other}`); }),
     isBlocked: (me, other) => run('isBlocked', `isBlocked:${me}:${other}`, () => r.blocks.has(`${me}>${other}`)),
     release: (method) => take(method).resolve(),
-    refuse: (method) => take(method).reject(failure('unavailable')),
+    refuse: (method, code = 'unavailable') => take(method).reject(failure(code)),
   };
   return r;
 }

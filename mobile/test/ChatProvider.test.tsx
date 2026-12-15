@@ -182,6 +182,26 @@ describe('send', () => {
     expect(result.current.convo.messages).toEqual([msg('u1_1', 'u1', { text: 'hello', createdAt: NOW + 50 })]);
   });
 
+  test('a refused send the listener showed and then took back ends as failed with Retry and keeps its text', async () => {
+    const remote = fakeChatRemote();
+    remote.hold.add('send');
+    const { result } = await mount(remote);
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    let p: Promise<unknown> = Promise.resolve();
+    await act(async () => { p = result.current.convo.send('hello'); });
+    await settle();
+    // Firestore applies the batch locally first, then takes it back when the server refuses it.
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u1_1', 'u1', { text: 'hello', createdAt: NOW })]); });
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    await act(async () => { remote.refuse('send', 'permission-denied'); });
+    await settle();
+    await expect(p).resolves.toBe('failed');
+    expect(result.current.convo.messages.map((m) => [m.id, m.text, m.status])).toEqual([
+      ['u2_1', 'text u2_1', undefined],
+      ['u1_1', 'hello', 'failed'],
+    ]);
+  });
+
   test('a failure leaves the message as failed with a toast; retry sends it again', async () => {
     const remote = fakeChatRemote();
     remote.fail.add('send');

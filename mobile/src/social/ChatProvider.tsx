@@ -319,7 +319,7 @@ interface ConversationState {
   /** The conversation these data belong to; any other renders as empty. */
   chatId: string | null;
   sessionKey: string;
-  /** Every message the server has sent while open, oldest first. */
+  /** The listener's latest window plus older pages loaded while open, oldest first. */
   server: ChatMessage[];
   /** Your own messages: sending, failed, or sent and not brought by the listener yet. */
   local: ChatMessage[];
@@ -353,6 +353,17 @@ function mergeMessages(list: ChatMessage[], incoming: ChatMessage[]): ChatMessag
   const byId = new Map(list.map((m) => [m.id, m]));
   for (const m of incoming) byId.set(m.id, m);
   return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/**
+ * The listener's window replaces the newest part of what is held, so a message it takes back (a write the server refused)
+ * goes away; pages loaded from before the window stay.
+ */
+function withWindow(held: ChatMessage[], list: ChatMessage[]): ChatMessage[] {
+  if (list.length === 0) return [];
+  const oldest = Math.min(...list.map((m) => m.createdAt));
+  const got = new Set(list.map((m) => m.id));
+  return mergeMessages(held.filter((m) => !got.has(m.id) && m.createdAt < oldest), list);
 }
 
 const sameContent = (a: ChatMessage, b: ChatMessage) =>
@@ -460,7 +471,7 @@ export function useConversation(chatId: string | null): ConversationApi {
             ...s,
             ready: true,
             error: false,
-            server: mergeMessages(s.server, list),
+            server: withWindow(s.server, list),
             local: s.local.filter((m) => m.status !== undefined || !got.has(m.id)),
             hasOlder: first && !epoch.olderLoaded ? list.length >= CHAT_PAGE : s.hasOlder,
           }, epoch);

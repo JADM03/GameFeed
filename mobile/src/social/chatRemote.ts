@@ -98,7 +98,15 @@ export function firestoreChatRemote(): ChatRemote {
     watchMessages(chatId, _uid, cb, onError) {
       const { collection, limit, onSnapshot, orderBy, query } = fs();
       const q = query(collection(getFirebase().db, 'chats', chatId, 'messages'), orderBy('createdAt', 'desc'), limit(CHAT_PAGE));
-      return onSnapshot(q, (snap) => cb(messagesFromDocs(read(snap)).reverse()), onError);
+      // Firestore shows a batch locally before the server answers and takes it back if the server refuses it, so only
+      // confirmed messages count; the app already shows its own while they are sent. Metadata changes are included so the
+      // confirmation always arrives.
+      return onSnapshot(
+        q,
+        { includeMetadataChanges: true },
+        (snap) => cb(messagesFromDocs(read({ docs: snap.docs.filter((d) => !d.metadata.hasPendingWrites) })).reverse()),
+        onError,
+      );
     },
     async olderMessages(chatId, before) {
       const { Timestamp, collection, getDocs, limit, orderBy, query, where } = fs();

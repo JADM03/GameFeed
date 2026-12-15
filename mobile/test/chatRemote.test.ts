@@ -1,5 +1,6 @@
 const mockBatch = { set: jest.fn(), commit: jest.fn() };
 const mockGetDoc = jest.fn();
+const mockOnSnapshot = jest.fn();
 
 jest.mock('../src/firebase/app', () => ({ getFirebase: () => ({ db: 'db' }) }));
 jest.mock('firebase/firestore', () => ({
@@ -7,6 +8,11 @@ jest.mock('firebase/firestore', () => ({
   getDoc: (ref: unknown) => mockGetDoc(ref),
   serverTimestamp: () => 'TS',
   writeBatch: () => mockBatch,
+  collection: (_db: unknown, ...path: string[]) => ({ path: path.join('/') }),
+  limit: (n: number) => ({ limit: n }),
+  orderBy: (field: string, dir: string) => ({ orderBy: [field, dir] }),
+  query: (ref: unknown, ...parts: unknown[]) => ({ ref, parts }),
+  onSnapshot: (...args: unknown[]) => mockOnSnapshot(...args),
 }));
 
 import { firestoreChatRemote, messagesFromDocs, summariesFromDocs } from '../src/social/chatRemote';
@@ -137,5 +143,25 @@ describe('send', () => {
     mockBatch.commit.mockRejectedValueOnce(net);
     await expect(remote.send('a_b', 'a', 1, { kind: 'text', text: 'hi' })).rejects.toBe(net);
     expect(mockGetDoc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('watchMessages', () => {
+  const remote = firestoreChatRemote();
+  const snapDoc = (id: string, createdAt: number, pending = false) => ({
+    id,
+    metadata: { hasPendingWrites: pending },
+    data: () => ({ from: id.split('_')[0], kind: 'text', text: id, game: null, createdAt: ts(createdAt) }),
+  });
+
+  it('leaves out messages the server has not confirmed yet (a refused batch would take them back)', () => {
+    mockOnSnapshot.mockReset().mockReturnValue(() => {});
+    const cb = jest.fn();
+    remote.watchMessages('a_b', 'a', cb, () => {});
+    const onNext = mockOnSnapshot.mock.calls[0].find((a: unknown) => typeof a === 'function') as (snap: unknown) => void;
+    onNext({ docs: [snapDoc('a_2', 30, true), snapDoc('b_1', 20)] });
+    expect(cb).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'b_1' })]);
+    onNext({ docs: [snapDoc('a_2', 31), snapDoc('b_1', 20)] });
+    expect(cb.mock.calls[1][0].map((m: { id: string }) => m.id)).toEqual(['b_1', 'a_2']);
   });
 });
