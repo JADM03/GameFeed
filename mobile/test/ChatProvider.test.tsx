@@ -421,6 +421,52 @@ describe('mark read', () => {
     await settle();
     expect(count(remote, 'markRead')).toBe(3);
   });
+  test('leaving the conversation sends a delayed read mark at once', async () => {
+    jest.useFakeTimers({ now: NOW });
+    const remote = fakeChatRemote();
+    const { unmount } = await mount(remote, CHAT, () => Date.now());
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    await settle();
+    expect(count(remote, 'markRead')).toBe(1);
+    await act(async () => { jest.advanceTimersByTime(2000); remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2')]); });
+    await act(async () => { jest.advanceTimersByTime(1000); });
+    expect(count(remote, 'markRead')).toBe(1);
+    await act(async () => { unmount(); });
+    await settle();
+    expect(count(remote, 'markRead')).toBe(2);
+    await act(async () => { jest.advanceTimersByTime(10_000); });
+    expect(count(remote, 'markRead')).toBe(2);
+  });
+
+  test('changing to another chat sends the delayed read mark of the previous one at once', async () => {
+    jest.useFakeTimers({ now: NOW });
+    const remote = fakeChatRemote();
+    const { rerender } = await mount(remote, CHAT, () => Date.now());
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    await act(async () => { jest.advanceTimersByTime(2000); remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2')]); });
+    await settle();
+    expect(remote.calls.filter((c) => c.startsWith('markRead'))).toEqual(['markRead:u1_u2:u1']);
+    await rerender({ chatId: 'u1_u3' });
+    await settle();
+    expect(remote.calls.filter((c) => c.startsWith('markRead'))).toEqual(['markRead:u1_u2:u1', 'markRead:u1_u2:u1']);
+    await act(async () => { jest.advanceTimersByTime(10_000); });
+    expect(count(remote, 'markRead')).toBe(2);
+  });
+
+  test('a delayed read mark is not sent for another session', async () => {
+    jest.useFakeTimers({ now: NOW });
+    const remote = fakeChatRemote();
+    const { rerender } = await mount(remote, CHAT, () => Date.now());
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    await act(async () => { jest.advanceTimersByTime(2000); remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2')]); });
+    await settle();
+    mockSession = { uid: 'a2', anonymous: true };
+    mockIdentity = { status: 'none', username: null };
+    await rerender({ chatId: CHAT });
+    await settle();
+    await act(async () => { jest.advanceTimersByTime(10_000); });
+    expect(count(remote, 'markRead')).toBe(1);
+  });
 });
 
 describe('foreground', () => {

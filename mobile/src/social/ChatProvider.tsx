@@ -338,6 +338,8 @@ interface Epoch {
   olderLoaded: boolean;
   loadingOlder: boolean;
   readTimer: ReturnType<typeof setTimeout> | null;
+  /** Sends the delayed read mark now, if the session is still the one that asked for it. */
+  readNow: (() => void) | null;
   /** A delayed read mark the background cut short; the first delivery after coming back sends it. */
   readOwed: boolean;
   pending: number;
@@ -420,7 +422,7 @@ export function useConversation(chatId: string | null): ConversationApi {
 
   useEffect(() => {
     const epoch: Epoch = {
-      chatId: id, uid, seen: new Set(), delivered: false, olderLoaded: false, loadingOlder: false, readTimer: null, readOwed: false, pending: 0,
+      chatId: id, uid, seen: new Set(), delivered: false, olderLoaded: false, loadingOlder: false, readTimer: null, readNow: null, readOwed: false, pending: 0,
     };
     epochRef.current = epoch;
     stateRef.current = emptyConversation(id, sessionKey);
@@ -442,8 +444,10 @@ export function useConversation(chatId: string | null): ConversationApi {
     const last = scope.lastRead.get(c);
     const at = inn.now();
     if (last === undefined || at - last >= READ_THROTTLE_MS) { mark(); return; }
+    epoch.readNow = () => { if (live.current.internal.scope() === scope) mark(); };
     epoch.readTimer = setTimeout(() => {
       epoch.readTimer = null;
+      epoch.readNow = null;
       if (epochRef.current === epoch && live.current.internal.active && live.current.internal.scope() === scope) mark();
     }, last + READ_THROTTLE_MS - at);
   }, []);
@@ -489,7 +493,11 @@ export function useConversation(chatId: string | null): ConversationApi {
       if (epoch.readTimer !== null) {
         clearTimeout(epoch.readTimer);
         epoch.readTimer = null;
-        epoch.readOwed = true;
+        const readNow = epoch.readNow;
+        epoch.readNow = null;
+        // The background owes it to the next delivery; leaving the conversation or changing chat sends it now.
+        if (!live.current.internal.active) epoch.readOwed = true;
+        else readNow?.();
       }
     };
   }, [id, uid, sessionKey, active, commit, requestRead]);
