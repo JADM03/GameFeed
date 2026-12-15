@@ -480,8 +480,11 @@ export function useConversation(chatId: string | null): ConversationApi {
             hasOlder: first && !epoch.olderLoaded ? list.length >= CHAT_PAGE : s.hasOlder,
           }, epoch);
         });
-        // Opening the conversation (once it has messages) and each new message from the other person mark it read.
-        if (list.length > 0 && (first || fromOther || owed)) requestRead(epoch);
+        // Opening the conversation (once it has messages) and each new message from the other person mark it read. On
+        // opening, a chat the inbox already shows as read needs no mark, unless a message is newer than the inbox knows.
+        const known = first ? live.current.chat.inbox.find((x) => x.id === c) : undefined;
+        const alreadyRead = known !== undefined && !isUnread(known, me) && !list.some((m) => m.from !== me && m.createdAt > known.lastAt);
+        if (list.length > 0 && (first ? !alreadyRead : fromOther || owed)) requestRead(epoch);
       },
       (err) => {
         if (__DEV__) console.warn(err);

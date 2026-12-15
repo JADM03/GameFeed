@@ -421,6 +421,28 @@ describe('mark read', () => {
     await settle();
     expect(count(remote, 'markRead')).toBe(3);
   });
+  test('opening a chat the inbox already shows as read does not mark it again', async () => {
+    const remote = fakeChatRemote();
+    const { rerender } = await mount(remote, null);
+    await act(async () => {
+      remote.emitInbox('u1', [summary(CHAT, { lastAt: NOW - 60_000, readAt: NOW - 1000 }), summary('u1_u3', { lastAt: NOW - 60_000, readAt: 0 })]);
+    });
+    await rerender({ chatId: CHAT });
+    await settle();
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    await settle();
+    expect(count(remote, 'markRead')).toBe(0);
+    // A message the inbox did not know about yet still marks it.
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2', { createdAt: NOW })]); });
+    await settle();
+    expect(count(remote, 'markRead')).toBe(1);
+    await rerender({ chatId: 'u1_u3' });
+    await settle();
+    await act(async () => { remote.emitMessages('u1_u3', [msg('u3_1', 'u3')]); });
+    await settle();
+    expect(remote.calls.filter((c) => c.startsWith('markRead'))).toEqual(['markRead:u1_u2:u1', 'markRead:u1_u3:u1']);
+  });
+
   test('leaving the conversation sends a delayed read mark at once', async () => {
     jest.useFakeTimers({ now: NOW });
     const remote = fakeChatRemote();
