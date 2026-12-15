@@ -18,6 +18,7 @@ import { NetworkProvider } from '../src/net/NetworkProvider';
 import { SavedProvider } from '../src/saved/SavedProvider';
 import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider';
 import { IdentityProvider } from '../src/social/IdentityProvider';
+import { ChatProvider } from '../src/social/ChatProvider';
 import { CommentsProvider } from '../src/social/CommentsProvider';
 import { LikesProvider } from '../src/social/LikesProvider';
 
@@ -54,14 +55,16 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                     <IdentityProvider>
                       <LikesProvider>
                         <CommentsProvider>
-                          <StatusBar style="light" />
-                          <View style={{ flex: 1 }}>
-                            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
-                              <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
-                            </Stack>
-                            <OfflineOverlay />
-                            <CommentsSheet />
-                          </View>
+                          <ChatProvider>
+                            <StatusBar style="light" />
+                            <View style={{ flex: 1 }}>
+                              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
+                                <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
+                              </Stack>
+                              <OfflineOverlay />
+                              <CommentsSheet />
+                            </View>
+                          </ChatProvider>
                         </CommentsProvider>
                       </LikesProvider>
                     </IdentityProvider>

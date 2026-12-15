@@ -1,0 +1,536 @@
+import { useRouter } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
+import { useReadySession } from '../auth/AuthProvider';
+import { useToast } from '../components/Toast';
+import { useProfile } from '../feed/ProfileProvider';
+import { useCopy } from '../settings/SettingsProvider';
+import {
+  CHAT_PAGE, MESSAGE_GAP_MS, READ_THROTTLE_MS, isUnread, otherMember, validMessageText,
+  type ChatMessage, type ChatSummary, type SharedGame,
+} from './chat';
+import { firestoreChatRemote, type ChatRemote, type OutgoingMessage } from './chatRemote';
+import { useIdentity } from './IdentityProvider';
+import { normalizeUsername, usernameProblem } from './username';
+
+export interface ChatApi {
+  /** Registered accounts only. */
+  canChat: boolean;
+  /** The most recent conversations, newest first (live while the app is in the foreground). */
+  inbox: ChatSummary[];
+  /** Some conversation of the inbox has a message from the other person you have not read. */
+  unread: boolean;
+  /** The cached username, or null while it is read (one read per person and session). */
+  nameOf(uid: string): string | null;
+  /** True with an account; otherwise shows the notice with a Settings action and returns false. */
+  requireAccount(): boolean;
+  /** Exact username lookup; null for a malformed name, nobody, or yourself. */
+  findUser(name: string): Promise<{ uid: string; username: string } | null>;
+  /** Sends a game; `genres` feed the share signal (once per game and session). Resolves false on failure, without a toast. */
+  sendGame(chatId: string, game: SharedGame, genres?: string[]): Promise<boolean>;
+  /** Whether you blocked the other person; false until known (read once per conversation and session). */
+  blocked(chatId: string): boolean;
+  /** Rejects when the write fails. */
+  setBlocked(chatId: string, on: boolean): Promise<void>;
+}
+
+export interface ConversationApi {
+  /** Oldest first: what the server sent, then your own messages it has not brought yet. */
+  messages: ChatMessage[];
+  ready: boolean;
+  error: boolean;
+  hasOlder: boolean;
+  loadOlder(): void;
+  /**
+   * `onAccepted` runs synchronously when the message is shown as sending (every check passed). Resolves 'skipped' when
+   * nothing was attempted, 'failed' when the message stays as failed (it can be retried) and 'sent' once the server has it.
+   */
+  send(text: string, onAccepted?: () => void): Promise<'sent' | 'failed' | 'skipped'>;
+  /** Sends a failed message again with the same id. */
+  retry(id: string): void;
+}
+
+/** What belongs to one signed-in session across conversations. */
+interface Scope {
+  key: string;
+  names: Map<string, string | null>;
+  askedNames: Set<string>;
+  /** Last message number reserved per chat. */
+  seq: Map<string, number>;
+  /** The lowest base a new read of the chat's seq may give (a released number may have been written after all). */
+  floor: Map<string, number>;
+  seqReads: Map<string, Promise<number>>;
+  lastSent: Map<string, number>;
+  lastRead: Map<string, number>;
+  /** Chats with a message being written (one at a time per chat). */
+  busy: Set<string>;
+  recorded: Set<number>;
+  blocks: Map<string, boolean>;
+  askedBlocks: Set<string>;
+  blockBusy: Set<string>;
+}
+
+interface Internal {
+  remote(): ChatRemote;
+  now(): number;
+  scope(): Scope;
+  /** The registered uid that can chat, else null. */
+  uid: string | null;
+  sessionKey: string;
+  active: boolean;
+  /** The next number if it is already known (reserving it), else null. */
+  takeN(scope: Scope, chatId: string): number | null;
+  reserveN(scope: Scope, chatId: string, uid: string): Promise<number>;
+  /** Waits out the gap since the last message of the chat, then writes. */
+  write(scope: Scope, chatId: string, uid: string, n: number, msg: OutgoingMessage): Promise<'sent' | 'duplicate'>;
+}
+
+export const ChatContext = createContext<ChatApi | null>(null);
+const InternalContext = createContext<Internal | null>(null);
+
+const sessionKeyOf = (s: { uid: string; anonymous: boolean } | null) => (s ? `${s.anonymous ? 'a' : 'r'}:${s.uid}` : '');
+const newScope = (key: string): Scope => ({
+  key, names: new Map(), askedNames: new Set(), seq: new Map(), floor: new Map(), seqReads: new Map(), lastSent: new Map(),
+  lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(), blockBusy: new Set(),
+});
+const isMember = (chatId: string, uid: string) => chatId.split('_').includes(uid);
+// currentState can be 'unknown' (or unset) right at startup; only a known non-foreground state pauses.
+const inForeground = (s: AppStateStatus | string | null | undefined) => s !== 'background' && s !== 'inactive';
+const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+interface Props {
+  children: ReactNode;
+  /** Defaults to Firestore, created the first time it is needed. */
+  remote?: ChatRemote;
+  now?: () => number;
+}
+
+export function ChatProvider({ children, remote, now = Date.now }: Props) {
+  const session = useReadySession();
+  const identity = useIdentity();
+  const { record } = useProfile();
+  const { show } = useToast();
+  const router = useRouter();
+  const copy = useCopy();
+  const registered = session && !session.anonymous ? session.uid : null;
+  const canChat = registered !== null && identity.status !== 'none';
+  const uid = canChat ? registered : null;
+  const sessionKey = sessionKeyOf(session);
+  const [active, setActive] = useState(() => inForeground(AppState.currentState));
+  const [inbox, setInbox] = useState<{ key: string; list: ChatSummary[] }>({ key: '', list: [] });
+  const [version, setVersion] = useState(0);
+  const bump = useCallback(() => setVersion((v) => v + 1), []);
+
+  const remoteRef = useRef<ChatRemote | null>(remote ?? null);
+  const nowRef = useRef(now);
+  nowRef.current = now;
+  const keyRef = useRef(sessionKey);
+  keyRef.current = sessionKey;
+  const scopeRef = useRef<Scope>(newScope(sessionKey));
+  const live = useRef({ record, show, router, copy });
+  live.current = { record, show, router, copy };
+
+  const getRemote = useCallback(() => (remoteRef.current ??= firestoreChatRemote()), []);
+  const getScope = useCallback(() => {
+    if (scopeRef.current.key !== keyRef.current) scopeRef.current = newScope(keyRef.current);
+    return scopeRef.current;
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => setActive(inForeground(s)));
+    return () => sub.remove();
+  }, []);
+
+  // The inbox is live only with an account and while the app is in the foreground.
+  useEffect(() => {
+    if (uid === null) { setInbox({ key: '', list: [] }); return undefined; }
+    if (!active) return undefined;
+    let on = true;
+    const key = sessionKey;
+    const stop = getRemote().watchInbox(
+      uid,
+      (list) => { if (on) setInbox({ key, list }); },
+      (err) => { if (__DEV__) console.warn(err); },
+    );
+    return () => { on = false; stop(); };
+  }, [uid, sessionKey, active, getRemote]);
+
+  const internal = useMemo<Internal>(() => {
+    const takeN = (scope: Scope, chatId: string) => {
+      const last = scope.seq.get(chatId);
+      if (last === undefined) return null;
+      scope.seq.set(chatId, last + 1);
+      return last + 1;
+    };
+    return {
+      remote: getRemote,
+      now: () => nowRef.current(),
+      scope: getScope,
+      uid,
+      sessionKey,
+      active,
+      takeN,
+      async reserveN(scope, chatId, me) {
+        const known = takeN(scope, chatId);
+        if (known !== null) return known;
+        let read = scope.seqReads.get(chatId);
+        if (!read) {
+          read = getRemote().chatSeq(chatId, me);
+          scope.seqReads.set(chatId, read);
+          const clear = () => { scope.seqReads.delete(chatId); };
+          read.then(clear, clear);
+        }
+        const base = await read;
+        if (!scope.seq.has(chatId)) scope.seq.set(chatId, Math.max(base, scope.floor.get(chatId) ?? 0));
+        return takeN(scope, chatId) as number;
+      },
+      async write(scope, chatId, me, n, msg) {
+        const last = scope.lastSent.get(chatId);
+        if (last !== undefined) {
+          const left = last + MESSAGE_GAP_MS - nowRef.current();
+          if (left > 0) await wait(left);
+        }
+        const result = await getRemote().send(chatId, me, n, msg);
+        scope.lastSent.set(chatId, nowRef.current());
+        return result;
+      },
+    };
+  }, [getRemote, getScope, uid, sessionKey, active]);
+
+  const requireAccount = useCallback(() => {
+    if (canChat) return true;
+    const { show: toast, copy: c, router: r } = live.current;
+    toast(c.chatNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+    return false;
+  }, [canChat]);
+
+  const findUser = useCallback(async (raw: string) => {
+    const name = normalizeUsername(raw.trim().replace(/^@/, ''));
+    if (uid === null || usernameProblem(name) !== null) return null;
+    const found = await getRemote().findUser(name);
+    return found && found.uid !== uid ? found : null;
+  }, [uid, getRemote]);
+
+  const sendGame = useCallback(async (chatId: string, game: SharedGame, genres: string[] = []) => {
+    if (uid === null || !isMember(chatId, uid)) return false;
+    const scope = getScope();
+    if (scope.busy.has(chatId)) return false;
+    scope.busy.add(chatId);
+    let n: number | null = null;
+    try {
+      n = await internal.reserveN(scope, chatId, uid);
+      await internal.write(scope, chatId, uid, n, { kind: 'game', game });
+      if (getScope() === scope && genres.length > 0 && !scope.recorded.has(game.appid)) {
+        scope.recorded.add(game.appid);
+        live.current.record('share', genres);
+      }
+      return true;
+    } catch {
+      // Nothing keeps this number for a retry: the next message reads the seq again, from this one at least.
+      if (n !== null && scope.seq.get(chatId) === n) {
+        scope.seq.delete(chatId);
+        scope.floor.set(chatId, n - 1);
+      }
+      return false;
+    } finally {
+      scope.busy.delete(chatId);
+    }
+  }, [uid, getScope, internal]);
+
+  const setBlocked = useCallback(async (chatId: string, on: boolean) => {
+    if (uid === null || !isMember(chatId, uid)) return;
+    const scope = getScope();
+    if (scope.blockBusy.has(chatId)) return;
+    scope.blockBusy.add(chatId);
+    const other = otherMember(chatId, uid);
+    try {
+      // A block that already exists cannot be written again, so the current state is read first.
+      let current = scope.blocks.get(chatId);
+      if (current === undefined) current = await getRemote().isBlocked(uid, other);
+      if (getScope() !== scope) return;
+      scope.blocks.set(chatId, current);
+      if (current !== on) {
+        if (on) await getRemote().block(uid, other); else await getRemote().unblock(uid, other);
+        if (getScope() === scope) scope.blocks.set(chatId, on);
+      }
+    } finally {
+      scope.blockBusy.delete(chatId);
+      bump();
+    }
+  }, [uid, getScope, getRemote, bump]);
+
+  const list = uid !== null && inbox.key === sessionKey ? inbox.list : [];
+  const api = useMemo<ChatApi>(() => ({
+    canChat,
+    inbox: list,
+    unread: uid !== null && list.some((c) => isUnread(c, uid)),
+    nameOf: (who) => {
+      const scope = getScope();
+      if (scope.names.has(who)) return scope.names.get(who) ?? null;
+      if (uid !== null && !scope.askedNames.has(who)) {
+        scope.askedNames.add(who);
+        getRemote().profileName(who).then(
+          (name) => { if (getScope() === scope) { scope.names.set(who, name); bump(); } },
+          () => {},
+        );
+      }
+      return null;
+    },
+    requireAccount,
+    findUser,
+    sendGame,
+    blocked: (chatId) => {
+      const scope = getScope();
+      const known = scope.blocks.get(chatId);
+      if (known !== undefined) return known;
+      if (uid !== null && isMember(chatId, uid) && !scope.askedBlocks.has(chatId)) {
+        scope.askedBlocks.add(chatId);
+        getRemote().isBlocked(uid, otherMember(chatId, uid)).then(
+          (on) => { if (getScope() === scope && !scope.blocks.has(chatId)) { scope.blocks.set(chatId, on); bump(); } },
+          () => { scope.askedBlocks.delete(chatId); },
+        );
+      }
+      return false;
+    },
+    setBlocked,
+    // A new version gives a new value, so consumers read the names and blocks again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [canChat, list, uid, requireAccount, findUser, sendGame, setBlocked, getScope, getRemote, bump, version]);
+
+  return (
+    <InternalContext.Provider value={internal}>
+      <ChatContext.Provider value={api}>{children}</ChatContext.Provider>
+    </InternalContext.Provider>
+  );
+}
+
+export function useChat(): ChatApi {
+  const ctx = useContext(ChatContext);
+  if (!ctx) throw new Error('useChat must be used inside <ChatProvider>');
+  return ctx;
+}
+
+interface ConversationState {
+  /** The conversation these data belong to; any other renders as empty. */
+  chatId: string | null;
+  sessionKey: string;
+  /** Every message the server has sent while open, oldest first. */
+  server: ChatMessage[];
+  /** Your own messages: sending, failed, or sent and not brought by the listener yet. */
+  local: ChatMessage[];
+  ready: boolean;
+  error: boolean;
+  hasOlder: boolean;
+}
+
+/** One open conversation; a new one on any chat or session change orphans late results. */
+interface Epoch {
+  chatId: string | null;
+  uid: string | null;
+  /** Ids the listener has brought. */
+  seen: Set<string>;
+  delivered: boolean;
+  olderLoaded: boolean;
+  loadingOlder: boolean;
+  readTimer: ReturnType<typeof setTimeout> | null;
+  pending: number;
+}
+
+const emptyConversation = (chatId: string | null, sessionKey: string): ConversationState => ({
+  chatId, sessionKey, server: [], local: [], ready: false, error: false, hasOlder: false,
+});
+const PENDING = 'pending:';
+
+/** Adds or replaces by id, oldest first. */
+function mergeMessages(list: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map(list.map((m) => [m.id, m]));
+  for (const m of incoming) byId.set(m.id, m);
+  return [...byId.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
+
+export function useConversation(chatId: string | null): ConversationApi {
+  const internal = useContext(InternalContext);
+  const chat = useContext(ChatContext);
+  if (!internal || !chat) throw new Error('useConversation must be used inside <ChatProvider>');
+  const { show } = useToast();
+  const copy = useCopy();
+  const { uid, sessionKey, active } = internal;
+  const id = chatId !== null && uid !== null && isMember(chatId, uid) ? chatId : null;
+  const [state, setState] = useState<ConversationState>(() => emptyConversation(id, sessionKey));
+  const stateRef = useRef(state);
+  const epochRef = useRef<Epoch | null>(null);
+  const live = useRef({ internal, chat, show, copy });
+  live.current = { internal, chat, show, copy };
+
+  const commit = useCallback((epoch: Epoch, fn: (s: ConversationState) => ConversationState) => {
+    if (epochRef.current !== epoch) return;
+    stateRef.current = fn(stateRef.current);
+    setState(stateRef.current);
+  }, []);
+
+  useEffect(() => {
+    const epoch: Epoch = { chatId: id, uid, seen: new Set(), delivered: false, olderLoaded: false, loadingOlder: false, readTimer: null, pending: 0 };
+    epochRef.current = epoch;
+    stateRef.current = emptyConversation(id, sessionKey);
+    setState(stateRef.current);
+    return () => { if (epochRef.current === epoch) epochRef.current = null; };
+  }, [id, uid, sessionKey]);
+
+  /** At most one read mark every READ_THROTTLE_MS per chat, the last one delayed; only in the foreground. */
+  const requestRead = useCallback((epoch: Epoch) => {
+    const inn = live.current.internal;
+    if (!inn.active || epoch.chatId === null || epoch.uid === null || epoch.readTimer !== null) return;
+    const c = epoch.chatId;
+    const me = epoch.uid;
+    const scope = inn.scope();
+    const mark = () => {
+      scope.lastRead.set(c, live.current.internal.now());
+      live.current.internal.remote().markRead(c, me).catch(() => {});
+    };
+    const last = scope.lastRead.get(c);
+    const at = inn.now();
+    if (last === undefined || at - last >= READ_THROTTLE_MS) { mark(); return; }
+    epoch.readTimer = setTimeout(() => {
+      epoch.readTimer = null;
+      if (epochRef.current === epoch && live.current.internal.active && live.current.internal.scope() === scope) mark();
+    }, last + READ_THROTTLE_MS - at);
+  }, []);
+
+  // The open conversation is live only while the app is in the foreground.
+  useEffect(() => {
+    const epoch = epochRef.current;
+    if (!epoch || epoch.chatId === null || epoch.uid === null || !active) return undefined;
+    const c = epoch.chatId;
+    const me = epoch.uid;
+    const stop = live.current.internal.remote().watchMessages(
+      c,
+      me,
+      (list) => {
+        if (epochRef.current !== epoch) return;
+        const first = !epoch.delivered;
+        const fromOther = list.some((m) => m.from !== me && !epoch.seen.has(m.id));
+        epoch.delivered = true;
+        for (const m of list) epoch.seen.add(m.id);
+        commit(epoch, (s) => {
+          const got = new Set(list.map((m) => m.id));
+          return {
+            ...s,
+            ready: true,
+            error: false,
+            server: mergeMessages(s.server, list),
+            local: s.local.filter((m) => m.status !== undefined || !got.has(m.id)),
+            hasOlder: first && !epoch.olderLoaded ? list.length >= CHAT_PAGE : s.hasOlder,
+          };
+        });
+        // Opening the conversation (once it has messages) and each new message from the other person mark it read.
+        if (list.length > 0 && (first || fromOther)) requestRead(epoch);
+      },
+      (err) => {
+        if (__DEV__) console.warn(err);
+        commit(epoch, (s) => ({ ...s, error: true }));
+      },
+    );
+    return () => {
+      stop();
+      if (epoch.readTimer !== null) { clearTimeout(epoch.readTimer); epoch.readTimer = null; }
+    };
+  }, [id, uid, sessionKey, active, commit, requestRead]);
+
+  const loadOlder = useCallback(() => {
+    const epoch = epochRef.current;
+    const s = stateRef.current;
+    const oldest = s.server[0];
+    if (!epoch || epoch.chatId === null || !s.hasOlder || epoch.loadingOlder || !oldest) return;
+    epoch.loadingOlder = true;
+    live.current.internal.remote().olderMessages(epoch.chatId, oldest.createdAt).then(
+      (page) => {
+        if (epochRef.current !== epoch) return;
+        epoch.loadingOlder = false;
+        epoch.olderLoaded = true;
+        commit(epoch, (cur) => ({ ...cur, server: mergeMessages(page, cur.server), hasOlder: page.length >= CHAT_PAGE }));
+      },
+      () => { epoch.loadingOlder = false; },
+    );
+  }, [commit]);
+
+  /** Writes one of your messages (already shown as sending); `n` is null when its number is not known yet. */
+  const deliver = useCallback(async (epoch: Epoch, scope: Scope, msg: ChatMessage, known: number | null): Promise<'sent' | 'failed'> => {
+    const inn = live.current.internal;
+    const c = epoch.chatId as string;
+    const me = epoch.uid as string;
+    let mid = msg.id;
+    const setLocal = (fn: (m: ChatMessage) => ChatMessage | null) => commit(epoch, (s) => ({
+      ...s,
+      local: s.local.flatMap((m) => {
+        if (m.id !== mid) return [m];
+        const next = fn(m);
+        return next ? [next] : [];
+      }),
+    }));
+    try {
+      const n = known ?? await inn.reserveN(scope, c, me);
+      if (known === null) {
+        const from = mid;
+        mid = `${me}_${n}`;
+        commit(epoch, (s) => ({ ...s, local: s.local.map((m) => (m.id === from ? { ...m, id: mid } : m)) }));
+      }
+      const out: OutgoingMessage = msg.kind === 'game' && msg.game ? { kind: 'game', game: msg.game } : { kind: 'text', text: msg.text };
+      await inn.write(scope, c, me, n, out);
+      const brought = stateRef.current.server.some((m) => m.id === mid);
+      setLocal((m) => (brought ? null : { ...m, status: undefined }));
+      return 'sent';
+    } catch {
+      setLocal((m) => ({ ...m, status: 'failed' }));
+      if (epochRef.current === epoch) live.current.show(live.current.copy.chatFailed);
+      return 'failed';
+    } finally {
+      scope.busy.delete(c);
+    }
+  }, [commit]);
+
+  const send = useCallback(async (text: string, onAccepted?: () => void) => {
+    const { chat: api, internal: inn } = live.current;
+    if (!api.requireAccount()) return 'skipped';
+    const epoch = epochRef.current;
+    if (!epoch || epoch.chatId === null || epoch.uid === null || !validMessageText(text)) return 'skipped';
+    const scope = inn.scope();
+    if (scope.busy.has(epoch.chatId)) return 'skipped';
+    scope.busy.add(epoch.chatId);
+    const n = inn.takeN(scope, epoch.chatId);
+    epoch.pending += 1;
+    const msg: ChatMessage = {
+      id: n !== null ? `${epoch.uid}_${n}` : `${PENDING}${epoch.pending}`,
+      from: epoch.uid, kind: 'text', text: text.trim(), game: null, createdAt: inn.now(), status: 'sending',
+    };
+    commit(epoch, (s) => ({ ...s, local: [...s.local, msg] }));
+    onAccepted?.();
+    return deliver(epoch, scope, msg, n);
+  }, [commit, deliver]);
+
+  const retry = useCallback((mid: string) => {
+    const epoch = epochRef.current;
+    const msg = stateRef.current.local.find((m) => m.id === mid && m.status === 'failed');
+    if (!epoch || epoch.chatId === null || epoch.uid === null || !msg) return;
+    const scope = live.current.internal.scope();
+    if (scope.busy.has(epoch.chatId)) return;
+    scope.busy.add(epoch.chatId);
+    const prefix = `${epoch.uid}_`;
+    const n = mid.startsWith(prefix) ? Number(mid.slice(prefix.length)) : NaN;
+    commit(epoch, (s) => ({ ...s, local: s.local.map((m) => (m.id === mid ? { ...m, status: 'sending' } : m)) }));
+    void deliver(epoch, scope, { ...msg, status: 'sending' }, Number.isInteger(n) && n > 0 ? n : null);
+  }, [commit, deliver]);
+
+  // Data of another chat or session (before the effect above replaces them) render as an empty conversation.
+  const view = state.chatId === id && state.sessionKey === sessionKey ? state : emptyConversation(id, sessionKey);
+
+  return useMemo<ConversationApi>(() => {
+    const mine = new Map(view.local.map((m) => [m.id, m]));
+    const fromServer = new Set(view.server.map((m) => m.id));
+    // Your copy wins while it is sending or failed; the server's otherwise.
+    const messages = [
+      ...view.server.map((m) => { const l = mine.get(m.id); return l?.status ? l : m; }),
+      ...view.local.filter((m) => !fromServer.has(m.id)),
+    ];
+    return { messages, ready: view.ready, error: view.error, hasOlder: view.hasOlder, loadOlder, send, retry };
+  }, [view, loadOlder, send, retry]);
+}

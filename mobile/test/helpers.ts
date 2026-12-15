@@ -149,7 +149,9 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
       const { SaveActionProvider } = require('../src/components/FolderSheet') as typeof import('../src/components/FolderSheet');
       const { LikesContext } = require('../src/social/LikesProvider') as typeof import('../src/social/LikesProvider');
       const { CommentsContext } = require('../src/social/CommentsProvider') as typeof import('../src/social/CommentsProvider');
-      const withComments = React.createElement(CommentsContext.Provider, { value: fakeComments, children });
+      const { ChatContext } = require('../src/social/ChatProvider') as typeof import('../src/social/ChatProvider');
+      const withChat = React.createElement(ChatContext.Provider, { value: fakeChat, children });
+      const withComments = React.createElement(CommentsContext.Provider, { value: fakeComments, children: withChat });
       const likes = React.createElement(LikesContext.Provider, { value: fakeLikes, children: withComments });
       const actions = React.createElement(SaveActionProvider, { children: likes });
       const toasts = React.createElement(ToastProvider, { children: actions });
@@ -339,3 +341,117 @@ export function fakeIdentityRemote(initial: Record<string, string> = {}): FakeId
   Object.defineProperty(remote, 'names', { get: () => Object.fromEntries(Object.entries(owners).map(([n, u]) => [u, n])) });
   return remote;
 }
+
+import type { ChatMessage, ChatSummary } from '../src/social/chat';
+import type { ChatRemote, OutgoingMessage } from '../src/social/chatRemote';
+
+interface HeldCall { method: string; label: string; resolve(): void; reject(e: Error): void }
+
+export interface FakeChatRemote extends ChatRemote {
+  /** Calls in order, e.g. 'watchInbox:u1', 'send:u1_u2:u1_3:hello', 'markRead:u1_u2:u1'. */
+  calls: string[];
+  /** Methods whose next call fails. */
+  fail: Set<string>;
+  /** Methods whose next send writes the message and then fails (a lost answer from the server). */
+  failAfterWrite: Set<string>;
+  /** Methods whose calls wait until released or refused. */
+  hold: Set<string>;
+  held: HeldCall[];
+  /** seq[chatId][uid]: messages each person has sent. */
+  seq: Record<string, Record<string, number>>;
+  /** Message ids written per chat. */
+  written: Record<string, Set<string>>;
+  names: Record<string, string>;
+  /** username -> uid */
+  users: Record<string, string>;
+  /** 'me>other' */
+  blocks: Set<string>;
+  /** Live listeners. */
+  inboxListeners: Map<string, (chats: ChatSummary[]) => void>;
+  messageListeners: Map<string, (msgs: ChatMessage[]) => void>;
+  emitInbox(uid: string, chats: ChatSummary[]): void;
+  emitMessages(chatId: string, msgs: ChatMessage[]): void;
+  /** Settles the oldest held call of a method; wrap it in act(). */
+  release(method: string): void;
+  refuse(method: string): void;
+}
+
+export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Record<string, Record<string, number>> } = {}): FakeChatRemote {
+  let subs = 0;
+  const run = <T,>(method: string, label: string, value: () => T): Promise<T> => {
+    r.calls.push(label);
+    if (r.fail.delete(method)) return Promise.reject(new Error('denied'));
+    if (!r.hold.has(method)) return Promise.resolve().then(value);
+    return new Promise<T>((resolve, reject) => {
+      r.held.push({ method, label, resolve: () => { try { resolve(value()); } catch (e) { reject(e as Error); } }, reject });
+    });
+  };
+  const take = (method: string) => {
+    const i = r.held.findIndex((h) => h.method === method);
+    if (i < 0) throw new Error(`nothing held for ${method}`);
+    return r.held.splice(i, 1)[0];
+  };
+  const what = (m: OutgoingMessage) => (m.kind === 'text' ? m.text : `game:${m.game.appid}`);
+  const r: FakeChatRemote = {
+    calls: [], fail: new Set(), failAfterWrite: new Set(), hold: new Set(), held: [],
+    seq: init.seq ?? {}, written: {}, names: init.names ?? {}, users: {}, blocks: new Set(),
+    inboxListeners: new Map(), messageListeners: new Map(),
+    watchInbox(uid, cb) {
+      r.calls.push(`watchInbox:${uid}`);
+      const key = `${uid}#${(subs += 1)}`;
+      r.inboxListeners.set(key, cb);
+      return () => { r.calls.push(`unwatchInbox:${uid}`); r.inboxListeners.delete(key); };
+    },
+    watchMessages(chatId, _uid, cb) {
+      r.calls.push(`watchMessages:${chatId}`);
+      const key = `${chatId}#${(subs += 1)}`;
+      r.messageListeners.set(key, cb);
+      return () => { r.calls.push(`unwatchMessages:${chatId}`); r.messageListeners.delete(key); };
+    },
+    emitInbox(uid, chats) {
+      for (const [k, cb] of r.inboxListeners) if (k.startsWith(`${uid}#`)) cb(chats);
+    },
+    emitMessages(chatId, msgs) {
+      for (const [k, cb] of r.messageListeners) if (k.startsWith(`${chatId}#`)) cb(msgs);
+    },
+    olderMessages: (chatId, before) => run('olderMessages', `olderMessages:${chatId}:${before}`, () => []),
+    send(chatId, uid, n, msg) {
+      const mid = `${uid}_${n}`;
+      return run('send', `send:${chatId}:${mid}:${what(msg)}`, () => {
+        const done = (r.written[chatId] ??= new Set());
+        if (done.has(mid)) return 'duplicate' as const;
+        done.add(mid);
+        const seqs = (r.seq[chatId] ??= {});
+        seqs[uid] = Math.max(seqs[uid] ?? 0, n);
+        if (r.failAfterWrite.delete('send')) throw new Error('unavailable');
+        return 'sent' as const;
+      });
+    },
+    markRead: (chatId, uid) => run('markRead', `markRead:${chatId}:${uid}`, () => undefined),
+    chatSeq: (chatId, uid) => run('chatSeq', `chatSeq:${chatId}:${uid}`, () => r.seq[chatId]?.[uid] ?? 0),
+    findUser: (name) => run('findUser', `findUser:${name}`, () => {
+      const uid = r.users[name];
+      return uid ? { uid, username: name } : null;
+    }),
+    profileName: (uid) => run('profileName', `profileName:${uid}`, () => r.names[uid] ?? null),
+    block: (me, other) => run('block', `block:${me}:${other}`, () => { r.blocks.add(`${me}>${other}`); }),
+    unblock: (me, other) => run('unblock', `unblock:${me}:${other}`, () => { r.blocks.delete(`${me}>${other}`); }),
+    isBlocked: (me, other) => run('isBlocked', `isBlocked:${me}:${other}`, () => r.blocks.has(`${me}>${other}`)),
+    release: (method) => take(method).resolve(),
+    refuse: (method) => take(method).reject(new Error('denied')),
+  };
+  return r;
+}
+
+/** A chat API without an account and with nothing in it, for tests that render screens without the real provider. */
+export const fakeChat = {
+  canChat: false,
+  inbox: [] as ChatSummary[],
+  unread: false,
+  nameOf: () => null,
+  requireAccount: () => false,
+  findUser: async () => null,
+  sendGame: async () => false,
+  blocked: () => false,
+  setBlocked: async () => {},
+};
