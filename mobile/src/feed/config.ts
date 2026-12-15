@@ -12,7 +12,7 @@ export const FEED_CONFIG = {
   /** Watching this long, or this share of a trailer, counts as a light sign of interest. */
   interestMs: 8000,
   interestRatio: 0.5,
-  deltas: { complete: 1, replay: 1.5, interest: 0.5, cart: 3, like: 3, filter: 0.5, skip: -0.5, save: 3, interested: 3, notInterested: -2 },
+  deltas: { complete: 1, replay: 1.5, interest: 0.5, cart: 3, like: 3, filter: 0.5, skip: -0.5, save: 3, interested: 3, notInterested: -2, comment: 3 },
   /** For you nudge from a game's like count: min(likeBoostMax, likeBoostScale * log10(1 + likes)). */
   likeBoostMax: 1.5,
   likeBoostScale: 0.5,
