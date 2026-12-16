@@ -42,19 +42,19 @@ beforeEach(() => {
   };
 });
 
-test('with an account lists up to 5 recent conversations', async () => {
+test('with an account lists up to 5 recent conversations as @name', async () => {
   await setup();
   expect(screen.getByText(copy.shareSendTo)).toBeTruthy();
-  expect(screen.getByText('ana')).toBeTruthy();
-  expect(screen.getByText('eli')).toBeTruthy();
-  expect(screen.queryByText('fran')).toBeNull();
+  expect(screen.getByText('@ana')).toBeTruthy();
+  expect(screen.getByText('@eli')).toBeTruthy();
+  expect(screen.queryByText('@fran')).toBeNull();
   expect(screen.getByText(copy.shareSearch)).toBeTruthy();
   expect(screen.getByText(copy.shareMore)).toBeTruthy();
 });
 
 test('tapping a conversation sends the game with its header image and genres, then toasts and closes', async () => {
   await setup();
-  await fireEvent.press(screen.getByText('bea'));
+  await fireEvent.press(screen.getByText('@bea'));
   expect(mockChat.sendGame).toHaveBeenCalledWith(chatIdFor('me', 'u2'), { appid: 7, name: 'Hades', image: IMG }, ['Action']);
   expect(await screen.findByText(copy.chatSentTo('bea'))).toBeTruthy();
   await waitFor(() => expect(screen.queryByText(copy.shareSendTo)).toBeNull());
@@ -64,8 +64,8 @@ test('a failed send keeps the sheet open and says so; the row is disabled while 
   let resolve!: (ok: boolean) => void;
   mockChat.sendGame = jest.fn(() => new Promise<boolean>((r) => { resolve = r; }));
   await setup();
-  await fireEvent.press(screen.getByText('ana'));
-  await fireEvent.press(screen.getByText('ana'));
+  await fireEvent.press(screen.getByText('@ana'));
+  await fireEvent.press(screen.getByText('@ana'));
   expect(mockChat.sendGame).toHaveBeenCalledTimes(1);
   await act(async () => { resolve(false); });
   expect(await screen.findByText(copy.chatSendFailed)).toBeTruthy();
@@ -102,7 +102,7 @@ test('a game without header image uses the saved one', async () => {
   await act(async () => { opener.close(); });
   await act(async () => { savedApi.save(game({ appid: 9, name: 'Off', headerImage: IMG })); });
   await act(async () => { opener.open({ appid: 9, name: 'Off' }); });
-  await fireEvent.press(screen.getByText('ana'));
+  await fireEvent.press(screen.getByText('@ana'));
   expect(mockChat.sendGame).toHaveBeenCalledWith(chatIdFor('me', 'u1'), { appid: 9, name: 'Off', image: IMG }, undefined);
 });
 

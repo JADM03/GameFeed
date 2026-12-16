@@ -114,11 +114,11 @@ export function ShareSheet() {
           <>
             <Text style={styles.section}>{copy.shareSendTo}</Text>
             {recent.map((c) => {
-              const name = chat.nameOf(c.other) ?? '…';
+              const name = chat.nameOf(c.other);
               return (
                 <Pressable key={c.id} style={[styles.row, sending === c.other && styles.rowBusy]} onPress={() => { void send(c.other); }} disabled={sending !== null} accessibilityRole="button" accessibilityState={{ disabled: sending !== null }}>
-                  <Avatar name={name} size={36} />
-                  <Text style={styles.rowText} numberOfLines={1}>{name}</Text>
+                  <Avatar name={name ?? '?'} size={36} />
+                  <Text style={styles.rowText} numberOfLines={1}>{name ? `@${name}` : '…'}</Text>
                 </Pressable>
               );
             })}
