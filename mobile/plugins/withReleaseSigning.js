@@ -13,11 +13,18 @@ const RELEASE_SIGNING = `        release {
 `;
 
 const GUARD = `
-// Never build a release with the debug key: stop if the signing keystore is missing.
+// Never build a release with the debug key: stop if the signing key is incomplete.
 gradle.taskGraph.whenReady { graph ->
-    def keystorePath = System.getenv('GAMEFEED_KEYSTORE_PATH')
-    if (graph.allTasks.any { it.name.contains('Release') } && !keystorePath) {
-        throw new GradleException("Falta la clave de firma: define GAMEFEED_KEYSTORE_PATH para compilar el release")
+    if (graph.allTasks.any { it.name.contains('Release') }) {
+        def keystorePath = System.getenv('GAMEFEED_KEYSTORE_PATH')
+        if (!keystorePath || !file(keystorePath).exists()) {
+            throw new GradleException("Falta la clave de firma: GAMEFEED_KEYSTORE_PATH no apunta a un archivo existente")
+        }
+        ['GAMEFEED_KEYSTORE_PASSWORD', 'GAMEFEED_KEY_ALIAS', 'GAMEFEED_KEY_PASSWORD'].each { name ->
+            if (!System.getenv(name)) {
+                throw new GradleException("Falta la clave de firma: define " + name + " para compilar el release")
+            }
+        }
     }
 }
 `;

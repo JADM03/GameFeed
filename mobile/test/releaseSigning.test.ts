@@ -72,4 +72,18 @@ describe('addReleaseSigning', () => {
     expect(out).toMatch(/contains\(['"]Release['"]\)/);
     expect(out).toContain("System.getenv('GAMEFEED_KEYSTORE_PATH')");
   });
+
+  it('the release guard also stops on a missing keystore file or missing passwords/alias', () => {
+    const out = add(fixture);
+    const guard = out.slice(out.indexOf('gradle.taskGraph.whenReady'));
+    expect(guard).toContain('exists()');
+    for (const v of [
+      'GAMEFEED_KEYSTORE_PASSWORD',
+      'GAMEFEED_KEY_ALIAS',
+      'GAMEFEED_KEY_PASSWORD',
+    ]) {
+      expect(guard).toContain(v);
+    }
+    expect(guard).toContain('Falta la clave de firma');
+  });
 });

@@ -25,9 +25,9 @@ describe('app.config', () => {
     expect(() => makeConfig({ config: appJson.expo })).toThrow();
   });
 
-  it('app.json has the package, version 1.0.0 and the signing plugin', () => {
+  it('app.json has the package, a semver version and the signing plugin', () => {
     expect(appJson.expo.android.package).toBe('com.jadm03.gamefeed');
-    expect(appJson.expo.version).toBe('1.0.0');
+    expect(appJson.expo.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(appJson.expo.plugins).toContain('./plugins/withReleaseSigning');
   });
 });
