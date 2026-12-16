@@ -73,6 +73,20 @@ describe('inbox', () => {
     await fireEvent.press(screen.getByLabelText(copy.chatNew));
     expect(mockPush).toHaveBeenCalledWith('/chats/new');
   });
+  test('before the first load there is no empty message', async () => {
+    mockChat.inboxReady = false;
+    await render(<ChatInbox />);
+    expect(screen.queryByText(copy.chatEmpty)).toBeNull();
+    expect(screen.queryByText(copy.loadError)).toBeNull();
+  });
+
+  test('a load error says so instead of the empty message', async () => {
+    mockChat.inboxReady = false;
+    mockChat.inboxError = true;
+    await render(<ChatInbox />);
+    expect(screen.getByText(copy.loadError)).toBeTruthy();
+    expect(screen.queryByText(copy.chatEmpty)).toBeNull();
+  });
 });
 
 describe('new message', () => {

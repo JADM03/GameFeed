@@ -126,6 +126,23 @@ describe('inbox', () => {
     expect(result.current.chat.unread).toBe(true);
   });
 
+  test('is not ready before the first load; a listener error is reported until a load arrives', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote, null);
+    expect(result.current.chat.inboxReady).toBe(false);
+    expect(result.current.chat.inboxError).toBe(false);
+    await act(async () => { remote.failInbox('u1'); });
+    expect(result.current.chat.inboxReady).toBe(false);
+    expect(result.current.chat.inboxError).toBe(true);
+    await act(async () => { appState.emit('background'); });
+    await act(async () => { appState.emit('active'); });
+    await act(async () => { remote.emitInbox('u1', [summary(CHAT)]); });
+    expect(result.current.chat.inboxReady).toBe(true);
+    expect(result.current.chat.inboxError).toBe(false);
+    (console.warn as jest.Mock).mockRestore();
+  });
+
   test('nameOf asks profileName once per uid and session', async () => {
     const remote = fakeChatRemote({ names: { u2: 'ana' } });
     const { result } = await mount(remote, null);

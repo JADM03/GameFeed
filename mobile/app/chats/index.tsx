@@ -17,6 +17,8 @@ export default function ChatInbox() {
   const session = useReadySession();
   const chat = useChat();
   const me = session?.uid ?? '';
+  // Nothing until the first load; an error says so instead of claiming there are no conversations.
+  const empty = !chat.canChat ? copy.chatNeedsAccount : chat.inboxError ? copy.loadError : chat.inboxReady ? copy.chatEmpty : null;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const renderItem = ({ item }: { item: ChatSummary }) => {
@@ -57,7 +59,7 @@ export default function ChatInbox() {
         keyExtractor={(c) => c.id}
         renderItem={renderItem}
         contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
-        ListEmptyComponent={<Text style={styles.empty}>{chat.canChat ? copy.chatEmpty : copy.chatNeedsAccount}</Text>}
+        ListEmptyComponent={empty === null ? undefined : <Text style={styles.empty}>{empty}</Text>}
       />
     </View>
   );

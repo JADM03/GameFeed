@@ -18,6 +18,10 @@ export interface ChatApi {
   canChat: boolean;
   /** The most recent conversations, newest first (live while the app is in the foreground). */
   inbox: ChatSummary[];
+  /** The inbox has loaded at least once in this session. */
+  inboxReady: boolean;
+  /** The inbox listener failed and nothing has loaded since. */
+  inboxError: boolean;
   /** Some conversation of the inbox has a message from the other person you have not read. */
   unread: boolean;
   /** The cached username, or null while it is read (one read per person and session). */
@@ -123,7 +127,9 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
   const uid = canChat ? registered : null;
   const sessionKey = sessionKeyOf(session);
   const [active, setActive] = useState(() => inForeground(AppState.currentState));
-  const [inbox, setInbox] = useState<{ key: string; list: ChatSummary[] }>({ key: '', list: [] });
+  const [inbox, setInbox] = useState<{ key: string; list: ChatSummary[]; ready: boolean; error: boolean }>(
+    { key: '', list: [], ready: false, error: false },
+  );
   const [version, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -149,14 +155,17 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
 
   // The inbox is live only with an account and while the app is in the foreground.
   useEffect(() => {
-    if (uid === null) { setInbox({ key: '', list: [] }); return undefined; }
+    if (uid === null) { setInbox({ key: '', list: [], ready: false, error: false }); return undefined; }
     if (!active) return undefined;
     let on = true;
     const key = sessionKey;
     const stop = getRemote().watchInbox(
       uid,
-      (list) => { if (on) setInbox({ key, list }); },
-      (err) => { if (__DEV__) console.warn(err); },
+      (list) => { if (on) setInbox({ key, list, ready: true, error: false }); },
+      (err) => {
+        if (__DEV__) console.warn(err);
+        if (on) setInbox((s) => (s.key === key ? { ...s, error: true } : { key, list: [], ready: false, error: true }));
+      },
     );
     return () => { on = false; stop(); };
   }, [uid, sessionKey, active, getRemote]);
@@ -268,10 +277,15 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     }
   }, [uid, getScope, getRemote, bump]);
 
-  const list = uid !== null && inbox.key === sessionKey ? inbox.list : [];
+  const mine = uid !== null && inbox.key === sessionKey;
+  const list = mine ? inbox.list : [];
+  const inboxReady = mine && inbox.ready;
+  const inboxError = mine && inbox.error;
   const api = useMemo<ChatApi>(() => ({
     canChat,
     inbox: list,
+    inboxReady,
+    inboxError,
     unread: uid !== null && list.some((c) => isUnread(c, uid)),
     nameOf: (who) => {
       const scope = getScope();
@@ -304,7 +318,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     setBlocked,
     // A new version gives a new value, so consumers read the names and blocks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [canChat, list, uid, requireAccount, findUser, sendGame, setBlocked, getScope, getRemote, bump, version]);
+  }), [canChat, list, inboxReady, inboxError, uid, requireAccount, findUser, sendGame, setBlocked, getScope, getRemote, bump, version]);
 
   return (
     <InternalContext.Provider value={internal}>
