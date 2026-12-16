@@ -272,18 +272,16 @@ describe('conversation', () => {
     expect(mockConv.loadOlder).toHaveBeenCalled();
   });
 
-  test (`empty convo shows hint wih others name`, async () => {
-  await open();
-  expect(screen.getByText(copy.chatStart('ana'))).toBeTruthy();
+  test('an empty conversation shows a hint with the other name', async () => {
+    await open();
+    expect(screen.getByText(copy.chatStart('ana'))).toBeTruthy();
   });
 
-  test(`the hint is gone once there is a message`, async () => {
-  mockConv.messages =[msg('ana_1')];
-  await open();
-  expect(screen.queryByText(copy.chatStart('ana'))).toBeNull;
+  test('the hint is gone once there is a message', async () => {
+    mockConv.messages = [msg('ana_1')];
+    await open();
+    expect(screen.queryByText(copy.chatStart('ana'))).toBeNull();
   });
-
-
 
   test('the menu blocks, and a blocked chat swaps the field for the notice and Unblock', async () => {
     await open();
