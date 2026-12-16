@@ -143,6 +143,18 @@ describe('inbox', () => {
     (console.warn as jest.Mock).mockRestore();
   });
 
+  test('a failed profileName read is asked again next time', async () => {
+    const remote = fakeChatRemote({ names: { u2: 'ana' } });
+    remote.fail.add('profileName');
+    const { result } = await mount(remote, null);
+    expect(result.current.chat.nameOf('u2')).toBeNull();
+    await settle();
+    expect(result.current.chat.nameOf('u2')).toBeNull();
+    await settle();
+    expect(result.current.chat.nameOf('u2')).toBe('ana');
+    expect(count(remote, 'profileName')).toBe(2);
+  });
+
   test('nameOf asks profileName once per uid and session', async () => {
     const remote = fakeChatRemote({ names: { u2: 'ana' } });
     const { result } = await mount(remote, null);

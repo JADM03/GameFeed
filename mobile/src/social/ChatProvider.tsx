@@ -294,7 +294,8 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
         scope.askedNames.add(who);
         getRemote().profileName(who).then(
           (name) => { if (getScope() === scope) { scope.names.set(who, name); bump(); } },
-          () => {},
+          // Asked again the next time it is needed.
+          () => { scope.askedNames.delete(who); },
         );
       }
       return null;
