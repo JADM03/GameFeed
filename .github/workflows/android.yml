@@ -31,10 +31,6 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - run: npm ci
-      - run: npx tsc --noEmit
-      - run: npx jest --ci
-
       - name: Versión
         run: |
           VERSION=$(node -p "require('./app.json').expo.version")
@@ -62,13 +58,22 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -o pipefail
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] \
             || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
             echo "::error::Faltan secretos de firma (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
             exit 1
           fi
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gamefeed.jks"
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gamefeed.jks"; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 no es base64 válido."
+            exit 1
+          fi
+          [ -s "$RUNNER_TEMP/gamefeed.jks" ] || { echo "::error::El keystore decodificado está vacío: revisa el secreto ANDROID_KEYSTORE_BASE64."; exit 1; }
           echo "GAMEFEED_KEYSTORE_PATH=$RUNNER_TEMP/gamefeed.jks" >> "$GITHUB_ENV"
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest --ci
 
       - name: Generar proyecto nativo
         run: npx expo prebuild --platform android --no-install
@@ -84,17 +89,17 @@ jobs:
       - name: Nombrar el APK
         run: cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
 
-      - name: Publicar release
-        if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "$APK_NAME" --title "GameFeed $VERSION" --generate-notes
-
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APK_NAME }}
           path: mobile/${{ env.APK_NAME }}
           retention-days: 7
+
+      - name: Publicar release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$APK_NAME" --title "GameFeed $VERSION" --generate-notes
 
       - name: Borrar la clave
         if: always()
