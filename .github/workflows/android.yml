@@ -1,0 +1,101 @@
+name: android
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx jest --ci
+
+      - name: Versión
+        run: |
+          VERSION=$(node -p "require('./app.json').expo.version")
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "::error::La etiqueta $GITHUB_REF_NAME no coincide con v$VERSION (expo.version en app.json)."
+            exit 1
+          fi
+          # versionCode: minutes since 2026-01-01T00:00:00Z
+          VERSION_CODE=$(( ($(date -u +%s) - $(date -u -d '2026-01-01T00:00:00Z' +%s)) / 60 ))
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            APK_NAME="GameFeed-$VERSION.apk"
+          else
+            APK_NAME="GameFeed-$VERSION-test.$GITHUB_RUN_NUMBER.apk"
+          fi
+          {
+            echo "VERSION=$VERSION"
+            echo "GAMEFEED_VERSION_CODE=$VERSION_CODE"
+            echo "APK_NAME=$APK_NAME"
+          } >> "$GITHUB_ENV"
+
+      - name: Clave
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] \
+            || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Faltan secretos de firma (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD)."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gamefeed.jks"
+          echo "GAMEFEED_KEYSTORE_PATH=$RUNNER_TEMP/gamefeed.jks" >> "$GITHUB_ENV"
+
+      - name: Generar proyecto nativo
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compilar
+        working-directory: mobile/android
+        env:
+          GAMEFEED_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GAMEFEED_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GAMEFEED_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Nombrar el APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
+
+      - name: Publicar release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$APK_NAME" --title "GameFeed $VERSION" --generate-notes
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: mobile/${{ env.APK_NAME }}
+          retention-days: 7
+
+      - name: Borrar la clave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/gamefeed.jks"
