@@ -4,10 +4,11 @@ El APK lo compila y lo publica GitHub Actions (`.github/workflows/android.yml`).
 
 ## 1. Crear la clave de firma (una sola vez)
 
-`keytool` viene con Java (el mismo Java 21 que uso para los tests de las reglas). Fuera de la carpeta del repositorio, por ejemplo en Documentos:
+`keytool` viene con Java (el mismo Java 21 que uso para los tests de las reglas). Fuera de la carpeta del repositorio, en una carpeta que siempre existe:
 
 ```powershell
-cd $HOME\Documents
+New-Item -ItemType Directory -Force $HOME\gamefeed-clave
+cd $HOME\gamefeed-clave
 keytool -genkeypair -v -keystore gamefeed.jks -alias gamefeed -keyalg RSA -keysize 2048 -validity 10000
 ```
 
@@ -18,14 +19,14 @@ Guardo en un sitio seguro (un gestor de contraseñas o una copia fuera del PC):
 - la contraseña;
 - el alias, `gamefeed`.
 
-Si pierdo la clave, ningún APK nuevo podrá instalarse encima del anterior: habría que desinstalar la app. Nunca va dentro del repositorio (`*.jks` está en `.gitignore`).
+Si pierdo la clave, ningún APK nuevo podrá instalarse encima del anterior: habría que desinstalar la app. Nunca va dentro del repositorio (`*.jks` y `*.keystore` están en `.gitignore`). Después puedo mover la carpeta a un sitio seguro, siempre con una copia fuera del PC.
 
 ## 2. Pasarla a texto
 
 GitHub solo guarda texto en los secretos, así que convierto el archivo a base64 y lo copio al portapapeles:
 
 ```powershell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Documents\gamefeed.jks")) | Set-Clipboard
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\gamefeed-clave\gamefeed.jks")) | Set-Clipboard
 ```
 
 ## 3. Guardar los secretos en GitHub
@@ -39,11 +40,21 @@ En el repositorio: **Settings → Secrets and variables → Actions → New repo
 | `ANDROID_KEY_ALIAS` | `gamefeed` |
 | `ANDROID_KEY_PASSWORD` | la contraseña de la clave (la misma si pulsé Enter) |
 
-GitHub no deja volver a ver un secreto, solo reemplazarlo. Si me equivoco, el flujo para antes de compilar y dice qué secreto revisar.
+GitHub no deja volver a ver un secreto, solo reemplazarlo. Si falta un secreto o el base64 está vacío o es inválido, el flujo para antes de compilar y dice qué secreto revisar. Si la contraseña o el alias son incorrectos, falla más tarde, en el paso «Compilar», con un error que menciona el keystore: entonces reemplazo ese secreto.
 
 ## 4. Probar sin publicar
 
 **Actions → android → Run workflow**, rama `main`. Tarda unos 15–25 minutos. Al terminar, el APK de prueba está abajo en la ejecución, en **Artifacts** (dentro de un zip). Se borra a los 7 días.
+
+Con ese APK pruebo en el móvil:
+- abrir la app;
+- un tráiler a pantalla completa en horizontal;
+- «Llevar a Steam»;
+- abrir sin conexión;
+- iniciar sesión;
+- enviar un mensaje.
+
+Si la app se cierra nada más abrirla, el primer sospechoso es la reducción de código de las compilaciones release (R8), y el sitio donde mirar es el log de la ejecución.
 
 ## 5. Publicar una versión
 
