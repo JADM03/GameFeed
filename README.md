@@ -39,6 +39,8 @@ Algunas decisiones que creo que vale la pena explicar:
 - **Nada de contenido adulto.** La ingesta descarta los juegos con los descriptores de contenido sexual de Steam, y la búsqueda en vivo hace la misma comprobación antes de enseñar un resultado.
 - **Descarté leer Steam directamente desde el móvil** para todo: choca con sus límites de peticiones. La búsqueda en vivo es la excepción, porque es una consulta puntual.
 
+- **El APK se compila solo.** Al subir una etiqueta de versión, un flujo de GitHub Actions (`android.yml`) pasa los tests, genera el proyecto Android, lo firma con mi clave y publica el APK en Releases.
+
 Las notas de diseño más detalladas están en [docs/diseno.md](docs/diseno.md).
 
 ## El catálogo
@@ -56,6 +58,17 @@ Detalles prácticos:
 - Si algún día Steam empezara a pedir clave para las etiquetas, se puede crear una gratuita en https://steamcommunity.com/dev/apikey y guardarla en GitHub como secreto `STEAM_API_KEY` (Settings → Secrets and variables → Actions). Ahora mismo no hace falta.
 
 Para ejecutarla en local, desde `ingest/`: `npx tsx src/main.ts --data <carpeta> [--limit N]`.
+
+## Instalar en Android
+
+1. En la página de [Releases](https://github.com/JADM03/GameFeed/releases) descarga el último `GameFeed-x.y.z.apk` desde el móvil. Hace falta Android 7 o superior.
+2. Ábrelo. Android pedirá permiso para instalar apps desconocidas a la app desde la que lo abres (Chrome o el gestor de archivos): concédelo solo para esa app.
+3. Si Play Protect avisa de que no conoce la app, pulsa «Más detalles» → «Instalar de todos modos». Sale porque la app no viene de Google Play.
+4. Para actualizar, instala el APK nuevo encima: se conservan la sesión y los datos.
+
+El carrito abre la tienda de Steam en un navegador integrado que depende de «Android System WebView». Si esa parte se ve mal, actualízalo desde Google Play.
+
+En iPhone no hay versión instalable: haría falta la cuenta de desarrollador de Apple, que es de pago. Ahí la app se prueba con Expo Go.
 
 ## Probarla
 
@@ -83,4 +96,4 @@ Para usar tu propio Firebase, sigue [docs/firebase-setup.md](docs/firebase-setup
 ## Lo siguiente
 
 - Notificaciones de mensajes nuevos.
-- Avisos de bajada de precio y una versión instalable (APK / TestFlight).
+- Avisos de bajada de precio.

@@ -99,13 +99,21 @@ Están el nombre de usuario, los likes, Compartir, los comentarios y el chat. So
 - **Coste.** Enviar un mensaje es 1 lectura y 2 escrituras (más una lectura del contador la primera vez por conversación y sesión). Abrir una conversación son unas 31 lecturas, y mientras la app está abierta cada cambio en tus conversaciones es 1 lectura. Deslizar el feed no gasta nada.
 - El chat de Steam no se puede integrar: no hay forma pública de leerlo ni de escribir en él.
 
+## Versión para Android
+
+- **Compilada en GitHub Actions.** Descarté EAS Build (los servidores de Expo) por el cupo mensual gratuito y la cuenta extra, y compilar en mi PC porque Android Studio en Windows es una instalación pesada y la clave quedaría en un solo ordenador. Como el repositorio es público, Actions es gratis y repite lo que ya hago con el catálogo: al subir una etiqueta `v1.2.3`, `android.yml` pasa los tests, genera el proyecto, compila y publica el APK en Releases. Con el botón «Run workflow» sale un APK de prueba que se guarda 7 días, sin release.
+- **La carpeta `android/` no se guarda.** Se genera en cada compilación con `npx expo prebuild` a partir de `app.json`, que sigue siendo la única configuración. Así Expo Go sigue igual y no hay dos sitios que mantener a la vez.
+- **La firma.** Un plugin propio (`mobile/plugins/withReleaseSigning.js`) añade al proyecto generado la firma con mi clave, que llega por variables de entorno desde los secretos del repositorio. Si falta, la compilación se para: nunca sale un APK firmado con la clave de depuración. La clave es lo único que no se puede perder: Android solo instala una versión nueva encima de la anterior si está firmada con la misma, así que sin ella habría que desinstalar la app para actualizar. Cómo crearla y guardarla está en [android-release.md](android-release.md).
+- **El número de versión interno** (`versionCode`) son los minutos transcurridos desde el 1 de enero de 2026 al compilar. Descarté el contador de ejecuciones de GitHub porque vuelve a 1 si el flujo se renombra, y entonces un APK nuevo no podría instalarse encima. La versión visible sigue siendo `expo.version`, y la etiqueta tiene que coincidir con ella o el flujo falla antes de compilar.
+- Un solo APK para todas las arquitecturas, con mínimo Android 7. Lo pruebo en un Android 10.
+
 ## Pendiente
 
 - Avisos de bajada de precio (solo Android: en iPhone haría falta la cuenta de pago de Apple).
 - Reproducción en web (los tráilers son HLS y hay que integrar hls.js).
 - Comprobar en Android que la página de pago de Steam carga bien dentro del navegador integrado.
-- Versión instalable: APK en GitHub Releases y, si se puede, TestFlight.
+- Versión para iPhone (TestFlight): necesita la cuenta de desarrollador de Apple, que es de pago.
 - Moderación y denuncias de comentarios, si la app crece.
-- Notificaciones de mensajes nuevos con la app cerrada.
+- Notificaciones de mensajes nuevos con la app cerrada: el plan gratuito de Firebase no tiene funciones de servidor que las envíen.
 - Un juego guardado que ya no está en el catálogo no tiene corazón (sí tiene Compartir).
 - Los likes hechos desde otro dispositivo, o con el reloj del móvil mal puesto, pueden salir con ±1 de diferencia hasta el siguiente catálogo.
