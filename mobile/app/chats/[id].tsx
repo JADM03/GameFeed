@@ -32,10 +32,12 @@ export default function Conversation() {
   const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState<MenuSpec | null>(null);
   const inFlight = useRef(false);
+  // Shown as a disabled Send while a message is on its way (the ref guards a double tap before the next render).
+  const [sending, setSending] = useState(false);
   // Bumped when the draft stops belonging to this conversation, so a late failure does not bring it back.
   const epoch = useRef(0);
   const length = draft.trim().length;
-  const canSend = valid && conv.ready && !blocked && validMessageText(draft);
+  const canSend = valid && conv.ready && !blocked && !sending && validMessageText(draft);
 
   useEffect(() => { epoch.current += 1; setDraft(''); setMenu(null); }, [chatId, me]);
 
@@ -51,10 +53,14 @@ export default function Conversation() {
   const send = () => {
     if (!canSend || inFlight.current) return;
     inFlight.current = true;
+    setSending(true);
     const text = draft;
     const at = epoch.current;
     // The draft is cleared once the message is shown; a failed one stays as a bubble with Retry, so the text is not restored.
-    conv.send(text, () => { if (epoch.current === at) setDraft(''); }).catch(() => {}).finally(() => { inFlight.current = false; });
+    conv.send(text, () => { if (epoch.current === at) setDraft(''); }).catch(() => {}).finally(() => {
+      inFlight.current = false;
+      setSending(false);
+    });
   };
 
   const openMenu = () => setMenu({

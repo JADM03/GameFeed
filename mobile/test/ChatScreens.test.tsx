@@ -198,6 +198,18 @@ describe('conversation', () => {
     await act(async () => { finish('sent'); });
   });
 
+  test('Send is off while a message is on its way, and on again once it settles', async () => {
+    let finish!: (v: string) => void;
+    mockConv.send = jest.fn((_t: string, ok?: () => void) => { ok?.(); return new Promise((r) => { finish = r as (v: string) => void; }); });
+    await open();
+    await fireEvent.changeText(input(), 'hi');
+    await fireEvent.press(sendBtn());
+    await fireEvent.changeText(input(), 'next one');
+    expect(disabled(sendBtn())).toBe(true);
+    await act(async () => { finish('sent'); });
+    expect(disabled(sendBtn())).toBe(false);
+  });
+
   test('a failed send leaves the field empty: the failed bubble carries the text', async () => {
     mockConv.send = jest.fn(async (_t: string, ok?: () => void) => { ok?.(); return 'failed'; });
     await open();
