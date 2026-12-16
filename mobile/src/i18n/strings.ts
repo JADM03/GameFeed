@@ -159,6 +159,7 @@ export const en = {
   shareSearch: 'Search…',
   shareMore: 'More options',
   shareNeedsAccount: 'Create an account to send it to someone on GameFeed',
+  chatStart: (name:string) => `Say Hi to @${name}`,
 };
 
 export type Strings = typeof en;
@@ -322,6 +323,7 @@ export const es: Strings = {
   shareSearch: 'Buscar…',
   shareMore: 'Más opciones',
   shareNeedsAccount: 'Crea una cuenta para enviarlo a alguien de GameFeed',
+  chatStart: (name:string) => `Say Hi to @${name}`,
 };
 
 export function stringsFor(lang: Language): Strings {

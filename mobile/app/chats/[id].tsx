@@ -119,6 +119,7 @@ export default function Conversation() {
           onEndReached={() => { if (conv.hasOlder) conv.loadOlder(); }}
           onEndReachedThreshold={0.5}
           keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={<Text style={[styles.stateText, styles.state, {transform:[{scaleY: -1 }]}]}>{copy.chatStart(name ?? '...')}</Text>}
         />
       )}
       {blocked ? (
