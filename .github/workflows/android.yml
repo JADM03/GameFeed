@@ -68,7 +68,8 @@ jobs:
             echo "::error::Faltan secretos de firma o están vacíos:$MISSING. Tienen que estar en Settings → Secrets and variables → Actions → Repository secrets."
             exit 1
           fi
-          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/gamefeed.jks"; then
+          # Copying from Windows can add spaces or CR/LF line breaks; base64 -d rejects CR.
+          if ! printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d ' \t\r\n' | base64 -d > "$RUNNER_TEMP/gamefeed.jks"; then
             echo "::error::ANDROID_KEYSTORE_BASE64 no es base64 válido."
             exit 1
           fi
