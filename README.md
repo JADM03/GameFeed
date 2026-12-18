@@ -8,14 +8,15 @@ Hecha con React Native y Expo, Firebase en el plan gratuito y un catálogo que g
 
 ## Qué hace
 
-- **Feed de tráilers a pantalla completa.** Un toque pausa, doble toque añade al carrito, mantener pulsado un lado lo pone a 2x y el centro abre el menú de velocidad. Hay barra de tiempo, pantalla completa en horizontal y zoom con dos dedos (al ampliar desaparece la interfaz).
+- **Feed de tráilers a pantalla completa.** Un toque pausa, doble toque da like, mantener pulsado un lado lo pone a 2x y el centro abre un menú con la velocidad, «Pantalla completa» y «No me interesa». Hay barra de tiempo, zoom con dos dedos (al ampliar desaparece la interfaz) y, si giro el móvil a horizontal mientras el tráiler suena, se abre la pantalla completa (respeta el bloqueo de rotación). El carrito tiene su propio botón.
 - **«Para ti» y «Descubrir».** «Para ti» se ordena según lo que ves; «Descubrir» va a propósito por géneros que no sueles ver.
 - **Búsqueda.** Busca en el catálogo y, a la vez, en la tienda de Steam. Al tocar un resultado se abre un feed con ese juego y otros parecidos (por etiquetas de la comunidad).
 - **Guardados y carpetas.** Para apartar juegos sin comprarlos, organizados en carpetas.
-- **Carrito y «Llevar a Steam».** Steam no tiene una API pública para rellenar su carrito, así que la app te lleva juego por juego por la tienda oficial dentro de un navegador integrado. La app nunca toca tu sesión de Steam.
-- **Perfil, likes y Compartir.** Las cuentas con correo eligen un nombre de usuario único. Cada tráiler tiene un corazón con el número de likes de todos, y un botón para compartir el juego con su enlace de Steam. Los likes empujan un poco «Para ti», sin pasar por encima de tus gustos.
-- **Comentarios.** Cada juego tiene su hilo, con respuestas y likes en cada comentario. Se leen sin cuenta; para escribir hace falta una con correo.
-- **Chat.** Conversaciones uno a uno entre cuentas con correo, buscando a la otra persona por su `@nombre`, con punto de no leídos y opción de bloquear. Desde «Compartir» se manda un juego a alguien de tus conversaciones.
+- **Carrito y «Añadir todo».** Steam no tiene una API pública para rellenar su carrito, así que «Añadir todo» te avisa de que vas a la tienda oficial y, si continúas, te lleva juego por juego dentro de un navegador integrado. La app nunca toca tu sesión de Steam. Cada juego también tiene su botón «Abrir en Steam».
+- **Perfil, likes y Compartir.** Las cuentas con el correo verificado eligen un nombre de usuario único. Cada tráiler tiene un corazón con el número de likes de todos, y un botón para compartir el juego con su enlace de Steam. Los likes empujan un poco «Para ti», sin pasar por encima de tus gustos.
+- **Comentarios.** Cada juego tiene su hilo, con respuestas y likes en cada comentario. Se leen sin cuenta; para escribir hace falta una con el correo verificado.
+- **Chat.** Conversaciones uno a uno entre cuentas con el correo verificado, buscando a la otra persona por su `@nombre`, con punto de no leídos y opción de bloquear. Desde «Compartir» se manda un juego a alguien de tus conversaciones.
+- **Verificar el correo.** Al registrarme me llega un correo de verificación. Hasta que lo confirmo, la cuenta funciona como una anónima: no puedo dar like, comentar ni chatear, y la app me lo dice con un botón a Ajustes.
 - **Región e idioma.** Precios en 13 regiones y la app en inglés y español.
 
 ## Cómo está montado

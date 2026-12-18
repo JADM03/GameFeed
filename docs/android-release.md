@@ -49,7 +49,7 @@ GitHub no deja volver a ver un secreto, solo reemplazarlo. Si falta un secreto o
 Con ese APK pruebo en el móvil:
 - abrir la app;
 - un tráiler a pantalla completa en horizontal;
-- «Llevar a Steam»;
+- «Añadir todo» en el carrito;
 - abrir sin conexión;
 - iniciar sesión;
 - enviar un mensaje.

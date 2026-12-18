@@ -47,7 +47,7 @@ Además hay colecciones para lo social:
 - `commentCounts/{appid}`: cuántos comentarios tiene cada juego. También es público, por lo mismo que `likeCounts`.
 - `users/{uid}/commentLikes` y `users/{uid}/commentSeq`: los comentarios que te gustan y un documento de control por juego. Solo los lees tú.
 
-Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas con correo (no anónimas) pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego. Con los comentarios pasa igual: cada contador sube o baja 1 junto al documento que lo justifica.
+Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas con el correo verificado pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego. Con los comentarios pasa igual: cada contador sube o baja 1 junto al documento que lo justifica.
 
 ## Cuando cambian las reglas
 
