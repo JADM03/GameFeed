@@ -3,7 +3,7 @@ import { AuthProvider, useAuth, type AuthApi } from '../src/auth/AuthProvider';
 import { en } from '../src/i18n/strings';
 import { IdentityProvider, useIdentity, type Identity } from '../src/social/IdentityProvider';
 import { UsernameFormatError, UsernameTakenError } from '../src/social/username';
-import { fakeAuthService, fakeIdentityRemote, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
+import { fakeAuthService, fakeIdentityRemote, memoryStore, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
 
 let appState: ReturnType<typeof import('./helpers').fakeAppState> | undefined;
 // The retry test mocks AppState; its tree unmounts after the test and still needs the mocked subscription, so it is restored once the file is done.
@@ -17,14 +17,14 @@ function Probe() {
   return null;
 }
 
-async function mount(svc: FakeAuthService = fakeAuthService(), remote: FakeIdentityRemote = fakeIdentityRemote()) {
+async function mount(svc: FakeAuthService = fakeAuthService(), remote: FakeIdentityRemote = fakeIdentityRemote(), store = memoryStore()) {
   await renderWithSettings(
     <AuthProvider service={svc}>
-      <IdentityProvider remote={remote}><Probe /></IdentityProvider>
+      <IdentityProvider remote={remote} store={store}><Probe /></IdentityProvider>
     </AuthProvider>,
   );
   await waitFor(() => expect(auth.status).toBe('ready'));
-  return { svc, remote };
+  return { svc, remote, store };
 }
 
 test('anonymous: status none and no profile read', async () => {
@@ -33,22 +33,62 @@ test('anonymous: status none and no profile read', async () => {
   expect(remote.calls.filter((c) => c.startsWith('load'))).toEqual([]);
 });
 
-test('register checks the name, links, refreshes the token and reserves, in that order', async () => {
-  const { svc, remote } = await mount();
-  const order: string[] = [];
-  const link = svc.linkEmail.bind(svc);
-  svc.linkEmail = async (e, p) => { order.push('link'); await link(e, p); };
-  const refresh = svc.refreshToken.bind(svc);
-  svc.refreshToken = async () => { order.push('refresh'); await refresh(); };
-  const reserve = remote.reserve.bind(remote);
-  remote.reserve = async (u, n) => { order.push(`reserve:${n}`); await reserve(u, n); };
+test('registering an unverified account keeps the name pending and reserves nothing', async () => {
+  const { svc, remote, store } = await mount();
   const uid = svc.current()!.uid;
-
   await act(() => identity.register('a@b.co', 'secret1', ' Juan_99 '));
-  expect(order).toEqual(['link', 'refresh', 'reserve:juan_99']);
-  expect(remote.calls[0]).toBe('available:juan_99');
-  expect(remote.names[uid]).toBe('juan_99');
-  expect(identity).toMatchObject({ status: 'ready', username: 'juan_99' });
+  expect(remote.calls).toEqual(['available:juan_99']);
+  expect(remote.names[uid]).toBeUndefined();
+  expect(svc.verificationsSent).toBe(1);
+  expect(identity).toMatchObject({ status: 'none', username: null });
+  expect(await store.getItem(`pendingUsername:${uid}`)).toBe('juan_99');
+});
+
+test('the pending name is reserved once the email is verified', async () => {
+  const { svc, remote, store } = await mount();
+  const uid = svc.current()!.uid;
+  await act(() => identity.register('a@b.co', 'secret1', 'juan'));
+  svc.verify('a@b.co');
+  await act(() => auth.reloadUser());
+  await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
+  expect(remote.names[uid]).toBe('juan');
+  expect(await store.getItem(`pendingUsername:${uid}`)).toBeNull();
+});
+
+test('a pending name that was taken meanwhile is dropped', async () => {
+  const { svc, remote, store } = await mount();
+  const uid = svc.current()!.uid;
+  await act(() => identity.register('a@b.co', 'secret1', 'juan'));
+  remote.stealOnWrite.add('juan');
+  svc.verify('a@b.co');
+  await act(() => auth.reloadUser());
+  await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: null }));
+  expect(await store.getItem(`pendingUsername:${uid}`)).toBeNull();
+});
+
+test('the pending name survives a restart', async () => {
+  const store = memoryStore();
+  const first = await mount(undefined, undefined, store);
+  const uid = first.svc.current()!.uid;
+  await act(() => identity.register('a@b.co', 'secret1', 'juan'));
+  await screen.unmount();
+  const { svc, remote } = await mount(first.svc, first.remote, store);
+  expect(identity.status).toBe('none');
+  svc.verify('a@b.co');
+  await act(() => auth.reloadUser());
+  await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
+  expect(remote.names[uid]).toBe('juan');
+});
+
+test('a pending name is not reserved for another account', async () => {
+  const svc = fakeAuthService({ existing: { 'b@b.co': 'secret1' }, verified: ['b@b.co'] });
+  const { remote } = await mount(svc);
+  await act(() => identity.register('a@b.co', 'secret1', 'juan'));
+  await act(() => auth.signOut());
+  await act(() => auth.signIn('b@b.co', 'secret1'));
+  await waitFor(() => expect(identity.status).toBe('ready'));
+  expect(identity.username).toBeNull();
+  expect(remote.calls.some((c) => c.startsWith('reserve'))).toBe(false);
 });
 
 test('a name that is already taken stops before linking anything', async () => {
@@ -65,21 +105,6 @@ test('a name with spaces is rejected before any read or link', async () => {
   await expect(identity.register('a@b.co', 'secret1', 'Juan Perez')).rejects.toBeInstanceOf(UsernameFormatError);
   expect(link).not.toHaveBeenCalled();
   expect(remote.calls).toEqual([]);
-});
-
-test('losing the race for the name keeps the account and opens the username prompt', async () => {
-  const remote = fakeIdentityRemote();
-  const { svc } = await mount(fakeAuthService({ verified: ['a@b.co'] }), remote);
-  remote.stealOnWrite.add('juan');
-  await act(() => identity.register('a@b.co', 'secret1', 'juan'));
-  expect(svc.current()).toMatchObject({ email: 'a@b.co', anonymous: false });
-  expect(identity).toMatchObject({ status: 'ready', username: null });
-  expect(await screen.findByPlaceholderText(en.usernamePlaceholder)).toBeTruthy();
-
-  await fireEvent.changeText(screen.getByPlaceholderText(en.usernamePlaceholder), 'Juan2');
-  await fireEvent.press(screen.getByText(en.done));
-  await waitFor(() => expect(identity.username).toBe('juan2'));
-  expect(screen.queryByPlaceholderText(en.usernamePlaceholder)).toBeNull();
 });
 
 test('signing in loads the name and signing out clears it', async () => {
@@ -149,22 +174,6 @@ test('a failed profile read is retried when the app becomes active again', async
   await act(async () => fake.emit('background'));
   await act(async () => fake.emit('active'));
   await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
-});
-
-test('signing out while the reservation is in flight does not name the anonymous session', async () => {
-  const remote = fakeIdentityRemote();
-  const { svc } = await mount(undefined, remote);
-  let release!: () => void;
-  const gate = new Promise<void>((r) => { release = r; });
-  const reserve = remote.reserve.bind(remote);
-  remote.reserve = async (u, n) => { await gate; await reserve(u, n); };
-  let done!: Promise<void>;
-  await act(async () => { done = identity.register('a@b.co', 'secret1', 'juan'); });
-  await waitFor(() => expect(svc.current()?.anonymous).toBe(false));
-  await act(() => auth.signOut());
-  await waitFor(() => expect(svc.current()?.anonymous).toBe(true));
-  await act(async () => { release(); await done; });
-  expect(identity).toMatchObject({ status: 'none', username: null });
 });
 
 test('an unverified account has no identity', async () => {

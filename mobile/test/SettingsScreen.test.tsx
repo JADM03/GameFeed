@@ -95,8 +95,6 @@ test('anonymous user registers successfully and sees the email', async () => {
   await fireEvent.changeText(screen.getByPlaceholderText(en.usernamePlaceholder), 'Juan');
   await fireEvent.press(screen.getByText(en.createAccount));
   expect(await screen.findByText('me@x.com')).toBeTruthy();
-  expect(await screen.findByText('@juan')).toBeTruthy();
-  expect(screen.getByText('J', { includeHiddenElements: true })).toBeTruthy();
   expect(screen.getByText(en.signOut)).toBeTruthy();
   expect(screen.queryByPlaceholderText(en.password)).toBeNull();
 });

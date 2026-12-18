@@ -4,6 +4,8 @@ import { useAuth, useReadySession } from '../auth/AuthProvider';
 import { useAppActive } from '../feed/useAppActive';
 import { AuthError } from '../auth/authService';
 import { UsernamePrompt } from '../components/UsernamePrompt';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { KeyValueStore } from '../data/catalogClient';
 import { useCopy } from '../settings/SettingsProvider';
 import { firestoreIdentityRemote, type IdentityRemote } from './identityRemote';
 import { normalizeUsername, UsernameFormatError, UsernameTakenError, usernameProblem } from './username';
@@ -26,12 +28,15 @@ const IdentityContext = createContext<Identity | null>(null);
 type State = { status: 'none' | 'loading' | 'ready'; username: string | null };
 interface Pending { promise: Promise<string | null>; resolve(name: string | null): void }
 
-export function IdentityProvider({ remote, children }: { remote?: IdentityRemote; children: ReactNode }) {
+const pendingKey = (uid: string) => `pendingUsername:${uid}`;
+
+export function IdentityProvider({ remote, store, children }: { remote?: IdentityRemote; store?: KeyValueStore; children: ReactNode }) {
   const copy = useCopy();
   const auth = useAuth();
   const session = useReadySession();
   const remoteRef = useRef<IdentityRemote | null>(remote ?? null);
   const getRemote = useCallback(() => (remoteRef.current ??= firestoreIdentityRemote()), []);
+  const storeRef = useRef<KeyValueStore>(store ?? AsyncStorage);
   const uid = session && isFullAccount(session) ? session.uid : null;
   const [state, setState] = useState<State>({ status: 'none', username: null });
   const [prompting, setPrompting] = useState(false);
@@ -47,8 +52,6 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
   }, [active]);
   // Counts local writes so a profile read that started earlier cannot overwrite them.
   const epoch = useRef(0);
-  // The uid whose state register() sets itself: its sign-in change must not trigger a profile read that could race with the reservation.
-  const ownState = useRef<string | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
   const uidRef = useRef(uid);
@@ -66,8 +69,6 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
   }, []);
 
   useEffect(() => {
-    if (uid && ownState.current === uid) return;
-    ownState.current = null;
     epoch.current += 1;
     closePrompt(null);
     if (!uid) { setState({ status: 'none', username: null }); return; }
@@ -75,8 +76,25 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
     const started = epoch.current;
     let live = true;
     loadFailed.current = false;
-    getRemote().loadProfile(uid).then(
-      (profile) => { if (live && epoch.current === started) setState({ status: 'ready', username: profile?.username ?? null }); },
+    const settle = async (profile: { username: string } | null): Promise<string | null> => {
+      // A name chosen at registration is reserved now that the email is verified, then forgotten either way.
+      const kv = storeRef.current;
+      const wanted = await kv.getItem(pendingKey(uid)).catch(() => null);
+      if (wanted === null) return profile?.username ?? null;
+      if (profile?.username) { await kv.removeItem(pendingKey(uid)).catch(() => {}); return profile.username; }
+      let name: string | null = null;
+      try {
+        await getRemote().reserve(uid, wanted);
+        name = wanted;
+      } catch (e) {
+        // A refusal (taken, invalid) drops the name; anything else keeps it for the next attempt.
+        if (!(e instanceof UsernameTakenError) && !(e instanceof UsernameFormatError)) throw e;
+      }
+      await kv.removeItem(pendingKey(uid)).catch(() => {});
+      return name;
+    };
+    getRemote().loadProfile(uid).then(settle).then(
+      (username) => { if (live && epoch.current === started) setState({ status: 'ready', username }); },
       () => { if (live && epoch.current === started) loadFailed.current = true; }, // stays 'loading' until retried: better than claiming the account has no name
     );
     return () => { live = false; };
@@ -121,24 +139,10 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
     if (!(await getRemote().isAvailable(name))) throw new UsernameTakenError();
     const who = sessionUid.current;
     if (!who) throw new AuthError('network');
-    ownState.current = who;
-    try {
-      await authRef.current.register(email, password);
-      // From here on the account exists: anything that goes wrong leaves it without a name, to be chosen later.
-      try {
-        await authRef.current.refreshToken();
-        await getRemote().reserve(who, name);
-        if (sessionUid.current === who) setState({ status: 'ready', username: name });
-      } catch (e) {
-        if (sessionUid.current !== who) return;
-        setState({ status: 'ready', username: null });
-        if (e instanceof UsernameTakenError) void openPrompt();
-      }
-    } catch (e) {
-      ownState.current = null;
-      throw e;
-    }
-  }, [getRemote, openPrompt]);
+    await authRef.current.register(email, password);
+    // The rules only accept the name from a verified email: it waits on the device until then.
+    await storeRef.current.setItem(pendingKey(who), name).catch(() => {});
+  }, [getRemote]);
 
   const api = useMemo<Identity>(
     () => ({ ...state, requireUsername, rename, register, isAvailable }),
