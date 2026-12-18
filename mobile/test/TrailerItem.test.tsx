@@ -90,6 +90,21 @@ describe('double tap and cart', () => {
     expect(screen.getByTestId('play-icon')).toBeTruthy();
   });
 
+  test('the volume button only shows while paused', async () => {
+    await render(<TrailerItem {...props} />);
+    expect(screen.queryByTestId('paused-mute')).toBeNull();
+    await screen.rerender(<TrailerItem {...props} userPaused />);
+    expect(screen.getByTestId('paused-mute')).toBeTruthy();
+  });
+
+  test('tapping it toggles the sound and keeps the trailer paused', async () => {
+    await render(<TrailerItem {...props} userPaused />);
+    await fireEvent.press(screen.getByTestId('paused-mute'));
+    await wait(500);
+    expect(props.onToggleMute).toHaveBeenCalledTimes(1);
+    expect(props.onTogglePause).not.toHaveBeenCalled();
+  });
+
   test('a double tap adds to cart and does not toggle pause', async () => {
     await render(<TrailerItem {...props} />);
     expect(screen.queryByTestId('cart-burst')).toBeNull();

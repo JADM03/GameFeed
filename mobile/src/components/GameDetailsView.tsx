@@ -21,6 +21,7 @@ import { LikeButton } from './LikeButton';
 import { ShareButton } from './ShareButton';
 import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
+import { PausedControls } from './PausedControls';
 import { FullScreenButton } from './FullScreenButton';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
 import { TIMELINE_HEIGHT } from './Timeline';
@@ -132,15 +133,8 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
           </View>
         )}
         {!failed && <FullScreenButton style={styles.fullScreenButton} size={20} onPress={() => { void playerRef.current?.enterFullscreen(); }} />}
-        {!failed && (
-          <Pressable style={styles.muteButton} onPress={toggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
-            <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={22} color="#fff" />
-          </Pressable>
-        )}
         {userPaused && active && !failed && (
-          <View testID="play-icon" style={styles.playIcon}>
-            <Ionicons name="play" size={56} color="rgba(255,255,255,0.8)" />
-          </View>
+          <PausedControls muted={muted} onToggleMute={toggleMute} size={56} />
         )}
       </Pressable>
       <View style={styles.body}>
@@ -251,10 +245,8 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', padding: 24 },
   message: { color: '#fff', fontSize: 16, textAlign: 'center' },
   media: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#111', overflow: 'hidden' },
-  playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   fullScreenButton: { position: 'absolute', right: 56, bottom: TIMELINE_HEIGHT + 8, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
-  muteButton: { position: 'absolute', right: 10, bottom: TIMELINE_HEIGHT + 8, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
   cartButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007', marginTop: 6 },

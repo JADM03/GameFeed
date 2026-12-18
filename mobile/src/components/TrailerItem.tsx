@@ -1,6 +1,5 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -17,6 +16,7 @@ import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { CartBurst } from './CartBurst';
 import { GameOverlay } from './GameOverlay';
+import { PausedControls } from './PausedControls';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
 import { TIMELINE_HEIGHT } from './Timeline';
@@ -266,8 +266,6 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         game={game}
         price={prices.prices[String(game.appid)]}
         currency={prices.currency}
-        muted={muted}
-        onToggleMute={onToggleMute}
         onInfo={() => onInfo(game.appid)}
         onFullScreen={mounted && !failed ? () => { void playerRef.current?.enterFullscreen(); } : undefined}
         answers={onNotInterested && onInterested ? { interested, onNotInterested: () => onNotInterested(game), onInterested: () => onInterested(game) } : undefined}
@@ -278,9 +276,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         </View>
       )}
       {userPaused && active && (
-        <View testID="play-icon" style={styles.playIcon}>
-          <Ionicons name="play" size={64} color="rgba(255,255,255,0.8)" />
-        </View>
+        <PausedControls muted={muted} onToggleMute={onToggleMute} />
       )}
       {holding && (
         <View testID="hold-indicator" style={[styles.holdBadge, { top: insets.top + TOP_BAR_HEIGHT + 12 }]}>
@@ -309,7 +305,6 @@ const styles = StyleSheet.create({
   holdBadge: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', pointerEvents: 'none' },
   holdText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   timeline: { position: 'absolute', left: 0, right: 0 },
-  playIcon: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
   unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
   unavailableText: { color: '#fff', fontSize: 16, fontWeight: '600' },
 });

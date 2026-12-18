@@ -15,10 +15,8 @@ interface Props {
   game: CatalogGame;
   price?: PriceEntry;
   currency: string;
-  muted: boolean;
-  onToggleMute(): void;
   onInfo(): void;
-  /** Shown next to the sound button when there is a player to enlarge. */
+  /** Shown in the rail when there is a player to enlarge. */
   onFullScreen?(): void;
   /** Discover only: the answer buttons shown above Save. */
   answers?: { interested: boolean; onNotInterested(): void; onInterested(): void };
@@ -45,7 +43,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   );
 }
 
-export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo, onFullScreen, answers }: Props) {
+export function GameOverlay({ game, price, currency, onInfo, onFullScreen, answers }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   return (
@@ -83,9 +81,6 @@ export function GameOverlay({ game, price, currency, muted, onToggleMute, onInfo
         <CommentButton game={game} />
         <SaveButton game={game} />
         <ShareButton game={game} />
-        <Pressable style={styles.action} onPress={onToggleMute} accessibilityRole="button" accessibilityLabel={muted ? copy.soundOff : copy.soundOn} hitSlop={8}>
-          <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={26} color="#fff" />
-        </Pressable>
         {onFullScreen && <FullScreenButton style={styles.action} onPress={onFullScreen} />}
         <Pressable style={styles.action} onPress={onInfo} accessibilityRole="button" accessibilityLabel={copy.gameDetails} hitSlop={8}>
           <Ionicons name="information-circle-outline" size={28} color="#fff" />

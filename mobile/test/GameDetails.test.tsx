@@ -221,15 +221,19 @@ test('a manual pause is forgotten when the page stops being active', async () =>
   expect(players[0].playing).toBe(true);
 });
 
-test('the sound button over the trailer toggles the global mute and the player', async () => {
+test('the volume button only shows while paused and toggles the sound without resuming', async () => {
   mockAppid = '10';
   await renderDetails();
-  await fireEvent.press(await screen.findByLabelText(copy.soundOff));
-  expect(screen.getByLabelText(copy.soundOn)).toBeTruthy();
+  await screen.findByTestId('details-trailer');
+  expect(screen.queryByTestId('paused-mute')).toBeNull();
+  expect(screen.queryByLabelText(copy.soundOn)).toBeNull();
+  await fireEvent.press(screen.getByTestId('details-trailer'));
   expect(players.every((p) => p.muted === false)).toBe(true);
   await fireEvent.press(screen.getByLabelText(copy.soundOn));
   expect(screen.getByLabelText(copy.soundOff)).toBeTruthy();
   expect(players.every((p) => p.muted === true)).toBe(true);
+  expect(screen.getByTestId('play-icon')).toBeTruthy();
+  expect(players[0].playing).toBe(false);
 });
 
 test('the details page has the timeline and the full screen button', async () => {
@@ -242,13 +246,12 @@ test('the details page has the timeline and the full screen button', async () =>
   expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
 });
 
-test('the full screen and sound buttons sit above the timeline band', async () => {
+test('the full screen button sits above the timeline band', async () => {
   mockAppid = '10';
   await renderDetails();
   expect(await screen.findByText('Released')).toBeTruthy();
   const flat = (el: { props: { style?: unknown } }) => Object.assign({}, ...[el.props.style].flat(Infinity).filter(Boolean)) as { bottom: number };
   expect(flat(screen.getByLabelText(copy.fullScreen)).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
-  expect(flat(screen.getByLabelText(copy.soundOff)).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
 });
 
 test('the details page shows the heart with its count and Share next to Save', async () => {
