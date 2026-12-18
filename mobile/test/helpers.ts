@@ -61,6 +61,7 @@ export interface FakeAuthService extends AuthService {
   verify(email: string): void;
   verificationsSent: number;
   failAnonymous: AuthErrorCode | null;
+  failVerification: AuthErrorCode | null;
   existing: Record<string, string>;
   current(): AuthUser | null;
 }
@@ -76,6 +77,7 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
   const svc: FakeAuthService = {
     failAnonymous: opts.failAnonymous ?? null,
     existing: { ...(opts.existing ?? {}) },
+    failVerification: null,
     verificationsSent: 0,
     verify: (email) => { verifiedEmails.add(email); },
     current: () => user,
@@ -116,6 +118,7 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
     async refreshToken() {},
     async sendVerification() {
       if (!user) throw new AuthError('unknown');
+      if (svc.failVerification) throw new AuthError(svc.failVerification);
       svc.verificationsSent += 1;
     },
     async reloadUser() {

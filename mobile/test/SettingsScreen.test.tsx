@@ -1,11 +1,11 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import SettingsScreen from '../app/settings';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { en, es } from '../src/i18n/strings';
 import { useSettings } from '../src/settings/SettingsProvider';
 import { IdentityProvider } from '../src/social/IdentityProvider';
-import { fakeAuthService, fakeFetch, fakeIdentityRemote, game, memoryStore, pricesUs, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
+import { fakeAppState, fakeAuthService, fakeFetch, fakeIdentityRemote, game, memoryStore, pricesUs, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
 
 const mockBack = jest.fn();
 jest.mock('expo-router', () => ({
@@ -34,22 +34,57 @@ function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true
 
 beforeEach(() => { mockBack.mockClear(); seenRegion = ''; });
 
-test('choosing a region updates settings and shows its currency', async () => {
+async function chooseLanguage(label: string) {
+  await fireEvent.press(screen.getByLabelText(en.language));
+  await fireEvent.press(screen.getByLabelText(label));
+}
+
+function textOrder(node: unknown, out: string[] = []): string[] {
+  if (typeof node === 'string') out.push(node);
+  else if (Array.isArray(node)) node.forEach((n) => textOrder(n, out));
+  else if (node && typeof node === 'object') textOrder((node as { children?: unknown }).children, out);
+  return out;
+}
+
+test('the account section comes first', async () => {
   await renderSettings();
-  expect(screen.getByText('United States (USD)')).toBeTruthy();
-  expect(screen.getByText('Spain (EUR)')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Mexico (MXN)'));
-  await waitFor(() => expect(seenRegion).toBe('mx'));
-  expect(screen.getByLabelText('Mexico (MXN)').props.accessibilityState).toMatchObject({ selected: true });
-  expect(screen.getByLabelText('United States (USD)').props.accessibilityState).toMatchObject({ selected: false });
+  await screen.findByText(en.createAccount);
+  const texts = textOrder(screen.toJSON());
+  expect(texts.indexOf(en.account)).toBeGreaterThanOrEqual(0);
+  expect(texts.indexOf(en.account)).toBeLessThan(texts.indexOf(en.region));
+  expect(texts.indexOf(en.region)).toBeLessThan(texts.indexOf(en.language));
 });
 
-test('switching language re-renders the screen in Spanish', async () => {
+test('region is a dropdown', async () => {
   await renderSettings();
-  expect(screen.getByText('Settings')).toBeTruthy();
-  await fireEvent.press(screen.getByText('Español'));
+  expect(screen.getByText('United States (USD)')).toBeTruthy();
+  expect(screen.queryByText('Spain (EUR)')).toBeNull();
+  await fireEvent.press(screen.getByLabelText(en.region));
+  expect(screen.getByLabelText('United States (USD)').props.accessibilityState).toMatchObject({ selected: true });
+  expect(screen.getByLabelText('Spain (EUR)').props.accessibilityState).toMatchObject({ selected: false });
+  expect(screen.getAllByTestId(/^settings-region-option-/)).toHaveLength(13);
+  await fireEvent.press(screen.getByLabelText('Japan (JPY)'));
+  await waitFor(() => expect(seenRegion).toBe('jp'));
+  expect(screen.queryByText('Spain (EUR)')).toBeNull();
+  expect(screen.getByText('Japan (JPY)')).toBeTruthy();
+});
+
+test('language is a dropdown', async () => {
+  await renderSettings();
+  expect(screen.queryByLabelText('Español')).toBeNull();
+  await fireEvent.press(screen.getByLabelText(en.language));
+  expect(screen.getByLabelText('English').props.accessibilityState).toMatchObject({ selected: true });
+  await fireEvent.press(screen.getByLabelText('Español'));
   expect(await screen.findByText('Ajustes')).toBeTruthy();
-  expect(screen.getByText('México (MXN)')).toBeTruthy();
+  expect(screen.queryByLabelText('English')).toBeNull();
+});
+
+test('tapping outside the list closes it without changing anything', async () => {
+  await renderSettings();
+  await fireEvent.press(screen.getByLabelText(en.region));
+  await fireEvent.press(screen.getByTestId('settings-region-backdrop'));
+  expect(screen.queryByLabelText('Spain (EUR)')).toBeNull();
+  expect(seenRegion).toBe('us');
 });
 
 test('back button goes back', async () => {
@@ -134,7 +169,7 @@ test('offline shows a notice and retry', async () => {
 
 test('account texts follow the language', async () => {
   await renderSettings();
-  await fireEvent.press(screen.getByText('Español'));
+  await chooseLanguage('Español');
   expect(await screen.findByText(es.createAccount)).toBeTruthy();
 });
 
@@ -222,6 +257,58 @@ test('a registered account without a name can choose one', async () => {
 
 test('username texts follow the language', async () => {
   await renderSettings();
-  await fireEvent.press(screen.getByText('Español'));
+  await chooseLanguage('Español');
   expect(await screen.findByPlaceholderText(es.usernamePlaceholder)).toBeTruthy();
+});
+
+test('an unverified account sees how to verify', async () => {
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  await renderSettings(svc);
+  await signInAs(svc);
+  expect(screen.getByText(en.verifyEmailPrompt('me@x.com'))).toBeTruthy();
+  await fireEvent.press(screen.getByText(en.resendEmail));
+  expect(await screen.findByText(en.emailSent)).toBeTruthy();
+  expect(svc.verificationsSent).toBe(1);
+
+  svc.failVerification = 'too-many-requests';
+  await fireEvent.press(screen.getByText(en.resendEmail));
+  expect(await screen.findByText(en.waitBeforeResend)).toBeTruthy();
+  expect(screen.queryByText(en.emailSent)).toBeNull();
+  expect(svc.verificationsSent).toBe(1);
+});
+
+test("I've verified it reloads the account", async () => {
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  await renderSettings(svc);
+  await signInAs(svc);
+  await fireEvent.press(screen.getByText(en.iVerified));
+  expect(await screen.findByText(en.notVerifiedYet)).toBeTruthy();
+  expect(screen.getByText(en.verifyEmailPrompt('me@x.com'))).toBeTruthy();
+
+  svc.verify('me@x.com');
+  await fireEvent.press(screen.getByText(en.iVerified));
+  await waitFor(() => expect(screen.queryByText(en.verifyEmailPrompt('me@x.com'))).toBeNull());
+  expect(screen.queryByText(en.notVerifiedYet)).toBeNull();
+});
+
+test('a verified account does not see the verification block', async () => {
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
+  await renderSettings(svc);
+  await signInAs(svc);
+  expect(screen.queryByText(en.resendEmail)).toBeNull();
+});
+
+test('coming back to the app re-checks an unverified account', async () => {
+  const app = fakeAppState();
+  try {
+    const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+    await renderSettings(svc);
+    await signInAs(svc);
+    svc.verify('me@x.com');
+    await act(async () => app.emit('background'));
+    await act(async () => app.emit('active'));
+    await waitFor(() => expect(screen.queryByText(en.verifyEmailPrompt('me@x.com'))).toBeNull());
+  } finally {
+    app.restore();
+  }
 });
