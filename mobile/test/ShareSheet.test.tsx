@@ -7,6 +7,7 @@ import { ShareSheetProvider, useShareSheet } from '../src/social/ShareSheetProvi
 import { shareGame } from '../src/social/share';
 import { useSaved } from '../src/saved/SavedProvider';
 import { game, renderWithSettings as render } from './helpers';
+import { OverlayProbe, overlayOpen } from './OverlayProbe';
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -117,4 +118,13 @@ test('the close button and Android back close it', async () => {
   await act(async () => { expect(handler()).toBe(true); });
   await waitFor(() => expect(screen.queryByText(copy.shareMore)).toBeNull());
   spy.mockRestore();
+});
+
+test('an open sheet counts as an open overlay, and closing it releases it', async () => {
+  await render(<ShareSheetProvider><OverlayProbe /><Probe /><ShareSheet /></ShareSheetProvider>);
+  expect(overlayOpen()).toBe(false);
+  await act(async () => { opener.open({ appid: 7, name: 'Hades' }); });
+  expect(overlayOpen()).toBe(true);
+  await act(async () => { opener.close(); });
+  expect(overlayOpen()).toBe(false);
 });

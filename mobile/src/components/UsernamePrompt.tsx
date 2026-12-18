@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useOverlayOpen } from '../feed/overlays';
 import { useCopy } from '../settings/SettingsProvider';
 import { MAX_USERNAME, UsernameTakenError } from '../social/username';
 import { useUsernameCheck } from '../social/useUsernameCheck';
@@ -18,6 +19,7 @@ interface Props {
 /** Centered dialog with one field; validates while typing and checks availability 400 ms after the last key. */
 export function UsernamePrompt({ visible, title, current = null, isAvailable, onSubmit, onCancel }: Props) {
   const copy = useCopy();
+  useOverlayOpen(visible);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [lost, setLost] = useState<string | null>(null);

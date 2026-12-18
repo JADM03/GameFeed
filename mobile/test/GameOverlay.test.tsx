@@ -57,6 +57,7 @@ test('no interested button', async () => {
 test('the heart takes its state and action from the feed heart', async () => {
   const toggle = jest.fn();
   await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} heart={{ filled: true, toggle }} />);
-  await fireEvent.press(screen.getByLabelText('Unlike'));
+  // Filled, but the label follows the like, which this game does not have.
+  await fireEvent.press(screen.getByLabelText('Like'));
   expect(toggle).toHaveBeenCalledTimes(1);
 });

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { pickSource, type Platform } from '../feed/eligibility';
@@ -26,7 +26,6 @@ import { PriceLine } from './GameOverlay';
 import { PausedControls } from './PausedControls';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
-import { TIMELINE_HEIGHT } from './Timeline';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
@@ -109,7 +108,7 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
     title: copy.speed,
     actions: [
       ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s) })),
-      { label: copy.fullScreen, onPress: () => { void playerRef.current?.enterFullscreen(); } },
+      { label: copy.fullScreen, onPress: () => { void playerRef.current?.enterFullscreen(); }, afterDismiss: true },
     ],
   } : null, [menuOpen, copy, language, speed, setSpeed]);
 

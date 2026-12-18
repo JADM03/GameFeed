@@ -55,6 +55,27 @@ test('the pending name is reserved once the email is verified', async () => {
   expect(await store.getItem(`pendingUsername:${uid}`)).toBeNull();
 });
 
+test('the name being held is exposed until the email is verified, also after a restart', async () => {
+  const store = memoryStore();
+  const first = await mount(undefined, undefined, store);
+  expect(identity.pendingUsername).toBeNull();
+  await act(() => identity.register('a@b.co', 'secret1', ' Juan_99 '));
+  await waitFor(() => expect(identity.pendingUsername).toBe('juan_99'));
+  await screen.unmount();
+  const { svc } = await mount(first.svc, first.remote, store);
+  await waitFor(() => expect(identity.pendingUsername).toBe('juan_99'));
+  svc.verify('a@b.co');
+  await act(() => auth.reloadUser());
+  await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan_99', pendingUsername: null }));
+});
+
+test('a registered account with nothing held has no pending name', async () => {
+  const svc = fakeAuthService({ existing: { 'b@b.co': 'secret1' } });
+  await mount(svc);
+  await act(() => auth.signIn('b@b.co', 'secret1'));
+  expect(identity.pendingUsername).toBeNull();
+});
+
 test('a pending name that was taken meanwhile is dropped', async () => {
   const { svc, remote, store } = await mount();
   const uid = svc.current()!.uid;

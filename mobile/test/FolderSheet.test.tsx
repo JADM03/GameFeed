@@ -5,6 +5,7 @@ import { en as copy } from '../src/i18n/strings';
 import { MAX_GAME_FOLDERS } from '../src/saved/saved';
 import { useSaved, type SavedApi } from '../src/saved/SavedProvider';
 import { game, renderWithSettings as render } from './helpers';
+import { OverlayProbe, overlayOpen } from './OverlayProbe';
 
 const g = game({ appid: 3, name: 'Sheet Game' });
 let api!: SavedApi;
@@ -104,4 +105,14 @@ test('a game cannot be ticked into more than MAX_GAME_FOLDERS folders', async ()
   expect(boxes().filter((b) => b.props.accessibilityState?.checked === true)).toHaveLength(MAX_GAME_FOLDERS);
   await fireEvent.press(screen.getByText(copy.done));
   expect(api.state.games['3'].folders).toHaveLength(MAX_GAME_FOLDERS);
+});
+
+test('an open sheet counts as an open overlay, and closing it releases it', async () => {
+  const ui = (target: CatalogGame | null) => <><OverlayProbe /><Probe /><FolderSheet game={target} onClose={jest.fn()} /></>;
+  await render(ui(null));
+  expect(overlayOpen()).toBe(false);
+  await screen.rerender(ui(g));
+  expect(overlayOpen()).toBe(true);
+  await screen.rerender(ui(null));
+  expect(overlayOpen()).toBe(false);
 });

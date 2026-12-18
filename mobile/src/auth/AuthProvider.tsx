@@ -68,6 +68,16 @@ export function AuthProvider({ service, enabled = isFirebaseConfigured, children
     wasActive.current = active;
   }, [active, status, retry]);
 
+  // Coming back to the foreground, an account that is still waiting for its email to be verified is checked again, so
+  // the app notices the verification wherever it is.
+  const awaitingVerification = state.status === 'ready' && !state.user.anonymous && !state.user.emailVerified;
+  const wasActiveVerify = useRef(active);
+  useEffect(() => {
+    const returned = active && !wasActiveVerify.current;
+    wasActiveVerify.current = active;
+    if (returned && awaitingVerification && svc) void svc.reloadUser().catch(() => {});
+  }, [active, awaitingVerification, svc]);
+
   const api = useMemo<AuthApi>(() => {
     const need = (): AuthService => {
       if (!svc) throw new AuthError('network');

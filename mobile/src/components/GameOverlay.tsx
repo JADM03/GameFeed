@@ -16,7 +16,6 @@ interface Props {
   price?: PriceEntry;
   currency: string;
   onInfo(): void;
-  /** Shown in the rail when there is a player to enlarge. */
   /** Discover only: the X shown above the heart. */
   answers?: { onNotInterested(): void };
   /** The feed heart (a like, plus «Interested» in Discover); without it the heart is a plain like. */

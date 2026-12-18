@@ -66,14 +66,14 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   // When the list was last replaced: a swipe still moving on the old list can end just after,
   // and its offset must not pick a page of the new one.
   const replacedAt = useRef(-Infinity);
-  // The single place that decides the active index: every path (scroll, drag end, momentum end,
-  // web idle, programmatic advance) goes through it.
   // Target of a programmatic scroll still in flight: until it is reached (or the user grabs the
   // list) scroll-driven settles cannot activate any other page.
   const pendingTarget = useRef<number | null>(null);
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (pendingTimer.current) clearTimeout(pendingTimer.current); }, []);
   const dragging = useRef(false);
+  // The single place that decides the active index: every path (scroll, drag end, momentum end,
+  // web idle, programmatic advance) goes through it.
   const activate = useCallback((index: number | null) => {
     if (landscape.current) return;
     if (Date.now() - replacedAt.current < STALE_SCROLL_MS) return;

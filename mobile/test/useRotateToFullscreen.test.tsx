@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react-native';
+import { act, renderHook } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { useRotateToFullscreen } from '../src/feed/useRotateToFullscreen';
@@ -69,4 +69,72 @@ test('does nothing on web', async () => {
   } finally {
     Platform.OS = original;
   }
+});
+
+describe('leaving full screen', () => {
+  const setup = async () => {
+    const enter = jest.fn();
+    const view = await renderHook((enabled: boolean) => useRotateToFullscreen(enabled, enter), { initialProps: true });
+    return { enter, view };
+  };
+  const exit = (view: { result: { current: { onFullscreenExit(): void } } }) => act(async () => { view.result.current.onFullscreenExit(); });
+
+  test('locks portrait and keeps ignoring landscape until the phone is upright', async () => {
+    const { enter, view } = await setup();
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_LEFT));
+    expect(enter).toHaveBeenCalledTimes(1);
+    (ScreenOrientation.lockAsync as jest.Mock).mockClear();
+    (ScreenOrientation.unlockAsync as jest.Mock).mockClear();
+    await exit(view);
+    expect(ScreenOrientation.lockAsync).toHaveBeenCalledWith(OrientationLock.PORTRAIT_UP);
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_RIGHT));
+    expect(enter).toHaveBeenCalledTimes(1);
+    expect(ScreenOrientation.unlockAsync).not.toHaveBeenCalled();
+    // The upright phone releases the hold: it may rotate again.
+    await act(async () => emitOrientation(Orientation.PORTRAIT_UP));
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalledTimes(1);
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_LEFT));
+    expect(enter).toHaveBeenCalledTimes(2);
+  });
+
+  test('the portrait the lock itself produces does not release the hold', async () => {
+    let finishLock!: () => void;
+    const { enter, view } = await setup();
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_LEFT));
+    (ScreenOrientation.unlockAsync as jest.Mock).mockClear();
+    (ScreenOrientation.lockAsync as jest.Mock).mockImplementationOnce(() => new Promise<void>((r) => { finishLock = r; }));
+    await exit(view);
+    await act(async () => emitOrientation(Orientation.PORTRAIT_UP));
+    expect(ScreenOrientation.unlockAsync).not.toHaveBeenCalled();
+    await act(async () => { finishLock(); });
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_LEFT));
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  test('enabling again after a pause lets it rotate', async () => {
+    const { enter, view } = await setup();
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_LEFT));
+    await exit(view);
+    await view.rerender(false);
+    await view.rerender(true);
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalled();
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_LEFT));
+    expect(enter).toHaveBeenCalledTimes(2);
+  });
+
+  test('left from the menu with the phone upright there is nothing to hold', async () => {
+    const { enter, view } = await setup();
+    (ScreenOrientation.lockAsync as jest.Mock).mockClear();
+    await exit(view);
+    expect(ScreenOrientation.lockAsync).not.toHaveBeenCalled();
+    await act(async () => emitOrientation(Orientation.LANDSCAPE_LEFT));
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  test('does nothing when disabled', async () => {
+    const enter = jest.fn();
+    const view = await renderHook(() => useRotateToFullscreen(false, enter));
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    expect(ScreenOrientation.lockAsync).not.toHaveBeenCalled();
+  });
 });

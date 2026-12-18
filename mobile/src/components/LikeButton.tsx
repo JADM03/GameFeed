@@ -14,13 +14,14 @@ export function LikeButton({ game, variant = 'rail', style, onPress, filled }: {
   style?: StyleProp<ViewStyle>;
   /** Replaces the plain like (the feed heart also marks «Interested» in Discover). */
   onPress?(): void;
-  /** Replaces the liked state for the icon and label; the count is the like count either way. */
+  /** Replaces the liked state of the icon only (a heart filled by «Interested» is not a like); the label and the count follow the like. */
   filled?: boolean;
 }) {
   const copy = useCopy();
   const { settings } = useSettings();
   const likes = useLikes();
-  const liked = filled ?? likes.isLiked(game.appid);
+  const liked = likes.isLiked(game.appid);
+  const shown = filled ?? liked;
   const count = formatCount(likes.count(game), settings.language);
   return (
     <Pressable
@@ -31,7 +32,7 @@ export function LikeButton({ game, variant = 'rail', style, onPress, filled }: {
       accessibilityState={{ selected: liked }}
       hitSlop={8}
     >
-      <Ionicons name={liked ? 'heart' : 'heart-outline'} size={variant === 'rail' ? 24 : 20} color={liked ? RED : '#fff'} />
+      <Ionicons name={shown ? 'heart' : 'heart-outline'} size={variant === 'rail' ? 24 : 20} color={shown ? RED : '#fff'} />
       <Text style={variant === 'rail' ? styles.railCount : styles.tileCount}>{count}</Text>
     </Pressable>
   );

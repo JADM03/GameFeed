@@ -8,12 +8,12 @@ import { enSettings, game, memoryStore } from './helpers';
 
 const g = game({ appid: 9, name: 'Hades', likes: 1234 });
 
-async function setup(liked: boolean, language: 'en' | 'es' = 'en') {
+async function setup(liked: boolean, language: 'en' | 'es' = 'en', filled?: boolean) {
   const toggle = jest.fn();
   const api: LikesApi = { isLiked: () => liked, count: (x) => (x.likes ?? 0) + (liked ? 1 : 0), toggle };
   await render(
     <SettingsProvider initial={{ ...enSettings, language }} store={memoryStore()}>
-      <LikesContext.Provider value={api}><LikeButton game={g} /></LikesContext.Provider>
+      <LikesContext.Provider value={api}><LikeButton game={g} filled={filled} /></LikesContext.Provider>
     </SettingsProvider>,
   );
   return toggle;
@@ -49,7 +49,7 @@ test('Spanish labels and count format', async () => {
   expect(screen.getByText('1,2 K')).toBeTruthy();
 });
 
-test('onPress and filled replace the like action and state; the count stays the like count', async () => {
+test('onPress and filled replace the like action and the icon; the count and the label follow the like', async () => {
   const toggle = jest.fn();
   const onPress = jest.fn();
   const api: LikesApi = { isLiked: () => false, count: (x) => x.likes ?? 0, toggle };
@@ -60,7 +60,21 @@ test('onPress and filled replace the like action and state; the count stays the 
   );
   expect(icon().glyph).toBe(glyph('heart'));
   expect(screen.getByText('1.2K')).toBeTruthy();
-  await fireEvent.press(screen.getByLabelText(en.unlike));
+  await fireEvent.press(screen.getByLabelText(en.like));
   expect(onPress).toHaveBeenCalledTimes(1);
   expect(toggle).not.toHaveBeenCalled();
+});
+
+test('a heart filled by Interested but not liked still says Like and is not selected', async () => {
+  await setup(false, 'en', true);
+  expect(icon().glyph).toBe(glyph('heart'));
+  const b = screen.getByLabelText(en.like);
+  expect(b.props.accessibilityState.selected).toBe(false);
+  expect(screen.queryByLabelText(en.unlike)).toBeNull();
+});
+
+test('a liked game shown with an empty heart still says Unlike', async () => {
+  await setup(true, 'en', false);
+  expect(icon().glyph).toBe(glyph('heart-outline'));
+  expect(screen.getByLabelText(en.unlike).props.accessibilityState.selected).toBe(true);
 });

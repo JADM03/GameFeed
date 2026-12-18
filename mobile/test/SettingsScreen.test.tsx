@@ -277,6 +277,20 @@ test('an unverified account sees how to verify', async () => {
   expect(svc.verificationsSent).toBe(1);
 });
 
+test('an unverified account sees the username it is holding', async () => {
+  const svc = fakeAuthService();
+  await renderSettings(svc);
+  await fireEvent.changeText(await screen.findByPlaceholderText(en.email), 'me@x.com');
+  await fireEvent.changeText(screen.getByPlaceholderText(en.password), 'secret1');
+  await fireEvent.changeText(screen.getByPlaceholderText(en.usernamePlaceholder), 'juan');
+  await fireEvent.press(screen.getByText(en.createAccount));
+  expect(await screen.findByText(en.usernameHeld('juan'))).toBeTruthy();
+  svc.verify('me@x.com');
+  await fireEvent.press(screen.getByText(en.iVerified));
+  await waitFor(() => expect(screen.queryByText(en.usernameHeld('juan'))).toBeNull());
+  expect(await screen.findByText('@juan')).toBeTruthy();
+});
+
 test("I've verified it reloads the account", async () => {
   const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
   await renderSettings(svc);

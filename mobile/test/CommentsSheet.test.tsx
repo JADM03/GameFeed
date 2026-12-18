@@ -6,6 +6,7 @@ import { en as copy } from '../src/i18n/strings';
 import { relativeTime, type CommentItem } from '../src/social/comments';
 import type { ThreadApi } from '../src/social/CommentsProvider';
 import { renderWithSettings as render } from './helpers';
+import { OverlayProbe, overlayOpen } from './OverlayProbe';
 
 let mockThread: ThreadApi;
 const mockClose = jest.fn();
@@ -367,4 +368,14 @@ test('the drag handle is there and closes only past 80 px or with downward speed
   expect(shouldCloseSheet(80, 0.4)).toBe(false);
   expect(shouldCloseSheet(10, 0.6)).toBe(true);
   expect(shouldCloseSheet(-50, -2)).toBe(false);
+});
+
+test('an open sheet counts as an open overlay, and closing it releases it', async () => {
+  mockTarget = { appid: 7, name: 'Hades' };
+  mockThread = thread();
+  await render(<><OverlayProbe /><CommentsSheet /></>);
+  expect(overlayOpen()).toBe(true);
+  mockTarget = null;
+  await screen.rerender(<><OverlayProbe /><CommentsSheet /></>);
+  expect(overlayOpen()).toBe(false);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MAX_FOLDER_NAME } from '../saved/saved';
+import { useOverlayOpen } from '../feed/overlays';
 import { useCopy } from '../settings/SettingsProvider';
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 /** Small centered dialog with one text field; used where Alert.prompt does not exist (Android, web). */
 export function TextPrompt({ visible, title, initial = '', onSubmit, onCancel }: Props) {
   const copy = useCopy();
+  useOverlayOpen(visible);
   const [text, setText] = useState(initial);
   useEffect(() => { if (visible) setText(initial); }, [visible, initial]);
   return (

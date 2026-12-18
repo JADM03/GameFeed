@@ -5,6 +5,7 @@ import { StoreGameItem } from '../src/components/StoreGameItem';
 import type { StoreStub } from '../src/feed/entry';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { fetchLiveGame, type LiveOutcome } from '../src/steam/storeApi';
+import { en as copy } from '../src/i18n/strings';
 import { fakeComments, game, prices as priceMap, renderWithSettings as render } from './helpers';
 import * as expoVideo from 'expo-video';
 
@@ -127,6 +128,10 @@ test('a store game can be saved and added to the cart', async () => {
   expect(screen.getByRole('button', { name: 'Saved' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Add to cart' }));
   expect(screen.getByRole('button', { name: 'In cart' })).toBeTruthy();
+  // Pressing it again only says it is already there.
+  expect(screen.queryByText(copy.alreadyInCart)).toBeNull();
+  await fireEvent.press(screen.getByRole('button', { name: 'In cart' }));
+  expect(screen.getByText(copy.alreadyInCart)).toBeTruthy();
 });
 
 test('the info button of a store game with a trailer opens its Steam page', async () => {

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Linking, StyleSheet } from 'react-native';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as expoVideo from 'expo-video';
 import { ShareSheetContext } from '../src/social/ShareSheetProvider';
 import { MuteProvider } from '../src/feed/MuteProvider';
@@ -11,7 +11,7 @@ import type { RegionPrices } from '@shared/catalog';
 import GameDetails from '../app/game/[appid]';
 import { en as copy } from '../src/i18n/strings';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
-import { game, fakeFetch, fakeComments, memoryStore } from './helpers';
+import { modalDismisser, game, fakeFetch, fakeComments, memoryStore } from './helpers';
 
 const mockBack = jest.fn();
 let mockAppid = '10';
@@ -292,8 +292,11 @@ test('holding the trailer opens the menu with full screen and does not pause', a
   await fireEvent(screen.getByTestId('details-trailer'), 'longPress');
   expect(screen.getByText(copy.speed)).toBeTruthy();
   expect(screen.queryByTestId('play-icon')).toBeNull();
+  const dismissed = modalDismisser();
   await fireEvent.press(screen.getByLabelText(copy.fullScreen));
   const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+  expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+  await dismissed();
   expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
 });
 

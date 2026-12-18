@@ -13,6 +13,9 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { catalog, prices } from './fixtures';
+import { TextPrompt } from '../src/components/TextPrompt';
+import { UsernamePrompt } from '../src/components/UsernamePrompt';
+import { FolderSheet } from '../src/components/FolderSheet';
 
 // expo-video resolves to mobile/__mocks__/expo-video.tsx automatically (no jest.mock call needed).
 // Import it through 'expo-video' so the test sees the same instance the components use.
@@ -329,5 +332,54 @@ describe('rotating to full screen', () => {
     expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
     await landscape();
     expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['the username prompt', (open: boolean) => <UsernamePrompt visible={open} title="Name" isAvailable={async () => true} onSubmit={async () => {}} onCancel={() => {}} />],
+    ['a text prompt', (open: boolean) => <TextPrompt visible={open} title="Name" onSubmit={() => {}} onCancel={() => {}} />],
+    ['the folder sheet', (open: boolean) => <FolderSheet game={open ? catalog[0] : null} onClose={() => {}} />],
+  ])('with %s open rotation does nothing and portrait stays locked; closing it brings rotation back', async (_name, overlay) => {
+    const ui = (open: boolean) => <><TrailerItem {...props} />{overlay(open)}</>;
+    await render(ui(false));
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalledTimes(1);
+    await screen.rerender(ui(true));
+    expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    await landscape();
+    expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+    (ScreenOrientation.unlockAsync as jest.Mock).mockClear();
+    await screen.rerender(ui(false));
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalledTimes(1);
+    await landscape();
+    expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  test('a trailer that failed to load never reacts to rotation', async () => {
+    await render(<TrailerItem {...props} />);
+    await act(async () => emitStatus('error'));
+    expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    await landscape();
+    expect(videoViews).toHaveLength(0);
+  });
+
+  test('zoomed in, rotation does nothing', async () => {
+    await render(<TrailerItem {...props} />);
+    await fireEvent(screen.getByTestId('long-press-zone'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 772 } } });
+    const g = createGestureController(getByGestureTestId('trailer-pinch'));
+    await act(async () => { g.begin(); g.activate(); g.update({ scale: 2 }); });
+    expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    await landscape();
+    expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+  });
+
+  test('leaving full screen while still sideways locks portrait and does not enter full screen again', async () => {
+    await render(<TrailerItem {...props} />);
+    await landscape();
+    expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+    await fireEvent(screen.getByTestId('video-view'), 'fullscreenEnter');
+    (ScreenOrientation.lockAsync as jest.Mock).mockClear();
+    await fireEvent(screen.getByTestId('video-view'), 'fullscreenExit');
+    expect(ScreenOrientation.lockAsync).toHaveBeenCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    await landscape();
+    expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
   });
 });

@@ -106,3 +106,48 @@ test('reloadUser picks up a verified email', async () => {
   await act(() => result.current.auth.reloadUser());
   expect(result.current.session?.verified).toBe(true);
 });
+
+describe('coming back to the foreground', () => {
+  const background = async () => { await act(async () => appState.emit('background')); await act(async () => appState.emit('active')); };
+  const setupSession = async (svc: ReturnType<typeof fakeAuthService>) => {
+    const view = await renderHook(() => ({ auth: useAuth(), session: useReadySession() }), { wrapper: authWrapper(svc) });
+    await waitFor(() => expect(view.result.current.session).not.toBeNull());
+    return view;
+  };
+
+  test('re-checks an account whose email is not verified yet, anywhere in the app', async () => {
+    const svc = fakeAuthService();
+    const { result } = await setupSession(svc);
+    await act(() => result.current.auth.register('a@b.co', 'secret1'));
+    svc.verify('a@b.co');
+    expect(result.current.session?.verified).toBe(false);
+    await background();
+    await waitFor(() => expect(result.current.session?.verified).toBe(true));
+  });
+
+  test('does not reload an anonymous session', async () => {
+    const svc = fakeAuthService();
+    const reload = jest.spyOn(svc, 'reloadUser');
+    await setupSession(svc);
+    await background();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  test('does not reload a verified account', async () => {
+    const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
+    const reload = jest.spyOn(svc, 'reloadUser');
+    const { result } = await setupSession(svc);
+    await act(() => result.current.auth.signIn('a@b.co', 'secret1'));
+    await background();
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  test('a failed re-check is ignored', async () => {
+    const svc = fakeAuthService();
+    const { result } = await setupSession(svc);
+    await act(() => result.current.auth.register('a@b.co', 'secret1'));
+    jest.spyOn(svc, 'reloadUser').mockRejectedValue(new Error('offline'));
+    await background();
+    expect(result.current.session?.verified).toBe(false);
+  });
+});

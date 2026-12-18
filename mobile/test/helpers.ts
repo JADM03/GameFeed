@@ -496,3 +496,18 @@ export const fakeChat = {
   blocked: () => false,
   setBlocked: async () => {},
 };
+
+/**
+ * Returns a function that tells the app the visible native modal finished closing (iOS `onDismiss`). The jest Modal
+ * never does it, and it renders nothing once hidden, so grab it while the modal is still shown.
+ */
+export function modalDismisser(): () => Promise<void> {
+  const { act, screen } = require('@testing-library/react-native') as typeof import('@testing-library/react-native');
+  const handlers: (() => void)[] = [];
+  const walk = (node: { type?: string; props?: Record<string, any>; children?: unknown[] }) => {
+    if (node.type === 'Modal' && typeof node.props?.onDismiss === 'function') handlers.push(node.props.onDismiss);
+    (node.children ?? []).forEach((c) => { if (typeof c === 'object' && c !== null) walk(c as typeof node); });
+  };
+  walk(screen.container as unknown as Parameters<typeof walk>[0]);
+  return async () => { await act(async () => { handlers.forEach((fn) => fn()); }); };
+}

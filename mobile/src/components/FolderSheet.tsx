@@ -5,6 +5,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSaved } from '../saved/SavedProvider';
 import { INTERESTED, liveFolders, MAX_FOLDER_NAME, MAX_GAME_FOLDERS } from '../saved/saved';
+import { useOverlayOpen } from '../feed/overlays';
 import { useCopy } from '../settings/SettingsProvider';
 import { useToast } from './Toast';
 
@@ -23,6 +24,7 @@ export function FolderSheet({ game, onClose }: Props) {
   const [draft, setDraft] = useState('');
 
   const appid = game?.appid ?? null;
+  useOverlayOpen(game !== null);
   // Starts from the folders the game is in whenever the sheet opens for a game.
   useEffect(() => {
     if (appid === null) return;

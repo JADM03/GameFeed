@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isFullAccount } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { formatCount } from '../format';
+import { useOverlayOpen } from '../feed/overlays';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { MAX_COMMENT, relativeTime, validCommentText, type CommentItem } from '../social/comments';
 import { useCommentThread, useComments, type ThreadApi } from '../social/CommentsProvider';
@@ -88,6 +89,7 @@ export function CommentsSheet() {
   const count = ready ? thread.count : (target ? countFor(target) : null) ?? thread.count;
 
   const isOpen = target !== null;
+  useOverlayOpen(isOpen);
   // Stays mounted while it slides down after closing.
   const [mounted, setMounted] = useState(isOpen);
   // 0 is up, 1 is below the screen.

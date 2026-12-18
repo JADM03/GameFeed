@@ -306,6 +306,21 @@ describe('landscape layout', () => {
     expect(onActiveChange).not.toHaveBeenCalled();
   });
 
+  test('on web a wide layout after a portrait one is still laid out and keeps activating', async () => {
+    const onActiveChange = jest.fn();
+    await render(
+      <FeedList
+        items={items} prices={prices} platform="web" active={1} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
+        tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
+      />,
+    );
+    await fireEvent(screen.getByTestId('feed-list'), 'layout', layout(400, 800));
+    await rotate(800, 400);
+    // The window is now wide: pages follow it (400 high), they are not frozen at the portrait 800.
+    await fireEvent(screen.getByTestId('feed-pager'), 'momentumScrollEnd', scroll(800));
+    expect(onActiveChange).toHaveBeenCalledWith(2);
+  });
+
   test('an idle settle scheduled just before the rotation cannot activate a page', async () => {
     const onActiveChange = jest.fn();
     const list = await mountActive(onActiveChange);

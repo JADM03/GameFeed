@@ -14,11 +14,13 @@ export interface Identity {
   /** 'none' for anonymous (or no) sessions, 'loading' while the profile is read, 'ready' once the name is known. */
   status: 'none' | 'loading' | 'ready';
   username: string | null;
+  /** The name chosen at registration that this device holds until the account's email is verified; null otherwise. */
+  pendingUsername: string | null;
   /** The current name, or opens the username dialog and resolves the chosen one (null if cancelled or not registered). */
   requireUsername(): Promise<string | null>;
   /** Reserves the first name or renames; rejects with UsernameTakenError / UsernameFormatError. */
   rename(name: string): Promise<void>;
-  /** Links the anonymous account to the email and reserves the name. Rejects before linking when the name is unusable. */
+  /** Links the anonymous account to the email. The name is held on this device until the email is verified (see `pendingUsername`). Rejects before linking when the name is unusable. */
   register(email: string, password: string, username: string): Promise<void>;
   isAvailable(name: string): Promise<boolean>;
 }
@@ -40,6 +42,21 @@ export function IdentityProvider({ remote, store, children }: { remote?: Identit
   const uid = session && isFullAccount(session) ? session.uid : null;
   const [state, setState] = useState<State>({ status: 'none', username: null });
   const [prompting, setPrompting] = useState(false);
+  // The name held for a registered account whose email is not verified yet (shown in Settings).
+  const waiting = session !== null && !session.anonymous && !session.verified;
+  const waitingUid = waiting ? session.uid : null;
+  const [held, setHeld] = useState<string | null>(null);
+  // Bumped by register(), so a read that started before the write cannot hide the name it just stored.
+  const heldWrites = useRef(0);
+  useEffect(() => {
+    if (waitingUid === null) { setHeld(null); return; }
+    const started = heldWrites.current;
+    let live = true;
+    storeRef.current.getItem(pendingKey(waitingUid)).catch(() => null).then((name) => {
+      if (live && heldWrites.current === started) setHeld(name);
+    });
+    return () => { live = false; };
+  }, [waitingUid]);
   const pending = useRef<Pending | null>(null);
   // A failed profile read is retried when the app is active (and online) again.
   const active = useAppActive();
@@ -142,11 +159,13 @@ export function IdentityProvider({ remote, store, children }: { remote?: Identit
     await authRef.current.register(email, password);
     // The rules only accept the name from a verified email: it waits on the device until then.
     await storeRef.current.setItem(pendingKey(who), name).catch(() => {});
+    heldWrites.current += 1;
+    setHeld(name);
   }, [getRemote]);
 
   const api = useMemo<Identity>(
-    () => ({ ...state, requireUsername, rename, register, isAvailable }),
-    [state, requireUsername, rename, register, isAvailable],
+    () => ({ ...state, pendingUsername: waitingUid === null ? null : held, requireUsername, rename, register, isAvailable }),
+    [state, waitingUid, held, requireUsername, rename, register, isAvailable],
   );
 
   return (

@@ -1,16 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { CatalogGame, PriceEntry, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCart } from '../cart/CartProvider';
 import type { StoreStub } from '../feed/entry';
 import type { Platform } from '../feed/eligibility';
 import type { ViewTracker } from '../feed/viewTracker';
 import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
+import { CartButton } from './CartButton';
 import { PriceLine } from './GameOverlay';
 import { CommentButton } from './CommentButton';
 import { LikeButton } from './LikeButton';
@@ -45,7 +45,6 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
   const copy = useCopy();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
-  const cart = useCart();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const wanted = active || near;
   const done = loaded?.appid === stub.appid;
@@ -89,9 +88,6 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
     if (!result?.price) return prices;
     return { ...prices, currency: result.currency ?? prices.currency, prices: { ...prices.prices, [stub.appid]: result.price } };
   }, [prices, result, stub.appid]);
-  const addToCart = useCallback((g: CatalogGame) => {
-    cart.add(g, result?.price ?? undefined, result?.currency ?? prices.currency);
-  }, [cart, result, prices.currency]);
 
   if (playable && game) {
     return <TrailerItem {...rest} game={game} onInfo={openSteam} onNotInterested={onNotInterested} prices={merged} height={height} mounted={near || active} active={active} tracker={tracker} platform={platform as Platform} />;
@@ -101,7 +97,6 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
   if (dropped) return <View testID="store-dropped" style={[styles.item, { height }]} />;
 
   const status = !done ? null : result === null ? copy.notAvailable : !eligible ? copy.notAvailableRegion : null;
-  const inCart = game ? cart.has(game.appid) : false;
   // The details' cover replaces the search result's tiny one once they are loaded.
   const cover = result?.game.headerImage || stub.headerImage;
   return (
@@ -134,16 +129,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
           {eligible && <CommentButton game={{ appid: game.appid, name: game.name, genres: game.genres, offCatalog: true }} />}
           {eligible && <SaveButton game={game} />}
           <ShareButton game={game} />
-          {eligible && (
-          <Pressable
-            style={styles.action}
-            onPress={() => { if (!inCart) addToCart(game); }}
-            accessibilityRole="button"
-            accessibilityLabel={inCart ? copy.inCart : copy.addToCart}
-            hitSlop={8}
-          >
-            <Ionicons name={inCart ? 'cart' : 'cart-outline'} size={26} color={inCart ? '#a4d007' : '#fff'} />
-          </Pressable>)}
+          {eligible && <CartButton game={game} price={price} currency={result?.currency ?? prices.currency} />}
         </View>
       )}
     </View>

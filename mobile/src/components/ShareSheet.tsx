@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSaved } from '../saved/SavedProvider';
+import { useOverlayOpen } from '../feed/overlays';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { chatIdFor } from '../social/chat';
 import { useChat } from '../social/ChatProvider';
@@ -37,6 +38,7 @@ export function ShareSheet() {
   const [sending, setSending] = useState<string | null>(null);
 
   const isOpen = target !== null;
+  useOverlayOpen(isOpen);
   // Kept while it slides down after closing.
   const [shown, setShown] = useState<ShareTarget | null>(target);
   const [mounted, setMounted] = useState(isOpen);

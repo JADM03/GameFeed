@@ -1,11 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { SUPPORTED_REGIONS } from '@shared/regions';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../src/auth/AuthProvider';
-import { useAppActive } from '../src/feed/useAppActive';
 import { AuthError, type AuthErrorCode } from '../src/auth/authService';
 import type { Language } from '../src/i18n/strings';
 import { Avatar } from '../src/components/Avatar';
@@ -36,15 +35,6 @@ function AccountSection() {
   const [error, setError] = useState<AuthErrorCode | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [verifyNote, setVerifyNote] = useState<{ text: string; ok: boolean } | null>(null);
-
-  const unverified = auth.status === 'ready' && !auth.user.anonymous && !auth.user.emailVerified;
-  const active = useAppActive();
-  const wasActive = useRef(active);
-  useEffect(() => {
-    const returned = active && !wasActive.current;
-    wasActive.current = active;
-    if (returned && unverified) void auth.reloadUser().catch(() => {});
-  });
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -107,6 +97,7 @@ function AccountSection() {
         {!user.emailVerified && (
           <View style={styles.block}>
             <Text style={styles.hint}>{copy.verifyEmailPrompt(mail)}</Text>
+            {identity.pendingUsername !== null && <Text style={styles.hint}>{copy.usernameHeld(identity.pendingUsername)}</Text>}
             {verifyNote && <Text style={verifyNote.ok ? styles.notice : styles.error}>{verifyNote.text}</Text>}
             <Pressable
               style={styles.secondary}

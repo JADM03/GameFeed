@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import type { CatalogGame } from '@shared/catalog';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import Index from '../app/index';
@@ -14,7 +14,7 @@ import { useProfile } from '../src/feed/ProfileProvider';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { en as copy } from '../src/i18n/strings';
 import { catalog, prices as itemPrices } from './fixtures';
-import { fakeFetch, game, memoryStore, renderWithSettings as render } from './helpers';
+import { modalDismisser, fakeFetch, game, memoryStore, renderWithSettings as render } from './helpers';
 import * as expoVideo from 'expo-video';
 
 jest.mock('expo-router', () => ({
@@ -72,8 +72,13 @@ describe('holding the screen', () => {
     await mount();
     const g = await press(WIDTH / 2);
     await act(async () => g.end());
+    const dismissed = modalDismisser();
     await fireEvent.press(screen.getByLabelText(copy.fullScreen));
     const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+    // On iOS the video is presented only after the menu's modal is gone.
+    expect(Platform.OS).toBe('ios');
+    expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+    await dismissed();
     expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
   });
 
