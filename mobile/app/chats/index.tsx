@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { accountGate } from '../../src/auth/account';
 import { useReadySession } from '../../src/auth/AuthProvider';
 import { Avatar } from '../../src/components/Avatar';
 import { useCopy, useSettings } from '../../src/settings/SettingsProvider';
@@ -18,7 +19,7 @@ export default function ChatInbox() {
   const chat = useChat();
   const me = session?.uid ?? '';
   // Nothing until the first load; an error says so instead of claiming there are no conversations.
-  const empty = !chat.canChat ? copy.chatNeedsAccount : chat.inboxError ? copy.loadError : chat.inboxReady ? copy.chatEmpty : null;
+  const empty = !chat.canChat ? (accountGate(session) === 'verify' ? copy.chatNeedsVerify : copy.chatNeedsAccount) : chat.inboxError ? copy.loadError : chat.inboxReady ? copy.chatEmpty : null;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const renderItem = ({ item }: { item: ChatSummary }) => {

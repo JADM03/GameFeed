@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { accountGate, isFullAccount } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import { useProfile } from '../feed/ProfileProvider';
@@ -64,7 +65,8 @@ interface Internal {
 export const CommentsContext = createContext<CommentsApi | null>(null);
 const InternalContext = createContext<Internal | null>(null);
 
-const sessionKeyOf = (s: { uid: string; anonymous: boolean } | null) => (s ? `${s.anonymous ? 'a' : 'r'}:${s.uid}` : '');
+const sessionKeyOf = (s: { uid: string; anonymous: boolean; verified: boolean } | null) =>
+  (s ? `${s.anonymous ? 'a' : s.verified ? 'r' : 'u'}:${s.uid}` : '');
 
 interface Props {
   children: ReactNode;
@@ -237,7 +239,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
   const { show } = useToast();
   const router = useRouter();
   const copy = useCopy();
-  const uid = session && !session.anonymous ? session.uid : null;
+  const uid = session && isFullAccount(session) ? session.uid : null;
   const sessionKey = sessionKeyOf(session);
   const appid = target?.appid ?? null;
   const [reload, setReload] = useState(0);
@@ -303,9 +305,9 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
   /** Account gate shared by writing and liking; `then` runs with the username once there is one. */
   const gate = useCallback((then: (username: string) => void, denied?: () => void) => {
     const { session: s, identity: id, show: toast, router: r, copy: c, internal: inn } = live.current;
-    if (!s || s.anonymous || id.status === 'none') {
+    if (accountGate(s) !== 'ok' || id.status === 'none') {
       // Settings opens below the sheet, so the sheet goes first.
-      toast(c.commentNeedsAccount, { label: c.settings, onPress: () => { inn.close(); r.push('/settings'); } });
+      toast(accountGate(s) === 'verify' ? c.commentNeedsVerify : c.commentNeedsAccount, { label: c.settings, onPress: () => { inn.close(); r.push('/settings'); } });
       denied?.();
       return;
     }

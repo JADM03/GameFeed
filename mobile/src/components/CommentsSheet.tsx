@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { isFullAccount } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { formatCount } from '../format';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
@@ -79,7 +80,7 @@ export function CommentsSheet() {
   const [draft, setDraft] = useState('');
   const [replying, setReplying] = useState<Replying | null>(null);
   const [menu, setMenu] = useState<MenuSpec | null>(null);
-  const me = session && !session.anonymous ? session.uid : null;
+  const me = session && isFullAccount(session) ? session.uid : null;
   const ready = thread.status === 'ready';
   const canSend = ready && thread.canWrite && !thread.posting && validCommentText(draft);
   const length = draft.trim().length;

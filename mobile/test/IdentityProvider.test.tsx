@@ -69,7 +69,7 @@ test('a name with spaces is rejected before any read or link', async () => {
 
 test('losing the race for the name keeps the account and opens the username prompt', async () => {
   const remote = fakeIdentityRemote();
-  const { svc } = await mount(undefined, remote);
+  const { svc } = await mount(fakeAuthService({ verified: ['a@b.co'] }), remote);
   remote.stealOnWrite.add('juan');
   await act(() => identity.register('a@b.co', 'secret1', 'juan'));
   expect(svc.current()).toMatchObject({ email: 'a@b.co', anonymous: false });
@@ -83,7 +83,7 @@ test('losing the race for the name keeps the account and opens the username prom
 });
 
 test('signing in loads the name and signing out clears it', async () => {
-  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
   await mount(svc, fakeIdentityRemote({ juan: 'user-2' }));
   await act(() => auth.signIn('a@b.co', 'secret1'));
   await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
@@ -92,7 +92,7 @@ test('signing in loads the name and signing out clears it', async () => {
 });
 
 test('requireUsername returns the current name without a prompt', async () => {
-  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
   await mount(svc, fakeIdentityRemote({ juan: 'user-2' }));
   await act(() => auth.signIn('a@b.co', 'secret1'));
   await waitFor(() => expect(identity.username).toBe('juan'));
@@ -101,7 +101,7 @@ test('requireUsername returns the current name without a prompt', async () => {
 });
 
 test('requireUsername prompts a nameless account; choosing reserves, cancelling resolves null', async () => {
-  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
   const { remote } = await mount(svc);
   await act(() => auth.signIn('a@b.co', 'secret1'));
   await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: null }));
@@ -120,7 +120,7 @@ test('requireUsername prompts a nameless account; choosing reserves, cancelling 
 });
 
 test('renaming moves the reservation; a taken name rejects and keeps the old one', async () => {
-  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
   const { remote } = await mount(svc, fakeIdentityRemote({ juan: 'user-2', maria: 'other' }));
   await act(() => auth.signIn('a@b.co', 'secret1'));
   await waitFor(() => expect(identity.username).toBe('juan'));
@@ -135,7 +135,7 @@ test('a failed profile read is retried when the app becomes active again', async
   const { fakeAppState } = require('./helpers') as typeof import('./helpers');
   const fake = fakeAppState();
   appState = fake;
-  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
   const remote = fakeIdentityRemote({ juan: 'user-2' });
   const load = remote.loadProfile.bind(remote);
   let fail = true;
@@ -165,4 +165,16 @@ test('signing out while the reservation is in flight does not name the anonymous
   await waitFor(() => expect(svc.current()?.anonymous).toBe(true));
   await act(async () => { release(); await done; });
   expect(identity).toMatchObject({ status: 'none', username: null });
+});
+
+test('an unverified account has no identity', async () => {
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const remote = fakeIdentityRemote({ juan: 'user-2' });
+  await mount(svc, remote);
+  await act(() => auth.signIn('a@b.co', 'secret1'));
+  expect(identity).toMatchObject({ status: 'none', username: null });
+  expect(remote.calls.filter((c) => c.startsWith('load'))).toEqual([]);
+  svc.verify('a@b.co');
+  await act(() => auth.reloadUser());
+  await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
 });

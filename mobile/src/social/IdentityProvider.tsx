@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { isFullAccount } from '../auth/account';
 import { useAuth, useReadySession } from '../auth/AuthProvider';
 import { useAppActive } from '../feed/useAppActive';
 import { AuthError } from '../auth/authService';
@@ -31,7 +32,7 @@ export function IdentityProvider({ remote, children }: { remote?: IdentityRemote
   const session = useReadySession();
   const remoteRef = useRef<IdentityRemote | null>(remote ?? null);
   const getRemote = useCallback(() => (remoteRef.current ??= firestoreIdentityRemote()), []);
-  const uid = session && !session.anonymous ? session.uid : null;
+  const uid = session && isFullAccount(session) ? session.uid : null;
   const [state, setState] = useState<State>({ status: 'none', username: null });
   const [prompting, setPrompting] = useState(false);
   const pending = useRef<Pending | null>(null);

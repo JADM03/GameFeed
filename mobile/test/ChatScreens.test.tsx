@@ -24,7 +24,7 @@ jest.mock('../src/social/ChatProvider', () => ({
   useChat: () => mockChat,
   useConversation: () => mockConv,
 }));
-jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false, verified: true }) }));
 let mockCatalog: Record<string, any>;
 jest.mock('../src/data/CatalogDataProvider', () => ({ ...jest.requireActual('../src/data/CatalogDataProvider'), useCatalog: () => mockCatalog }));
 

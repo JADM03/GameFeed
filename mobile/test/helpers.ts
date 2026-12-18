@@ -57,21 +57,27 @@ export function fakeAppState() {
 import type { AuthErrorCode, AuthService, AuthUser } from '../src/auth/authService';
 
 export interface FakeAuthService extends AuthService {
+  /** Marks the email as verified; the user only sees it after reloadUser. */
+  verify(email: string): void;
+  verificationsSent: number;
   failAnonymous: AuthErrorCode | null;
   existing: Record<string, string>;
   current(): AuthUser | null;
 }
 
 /** In-memory auth: onChange fires synchronously, errors can be injected, uids are unique. */
-export function fakeAuthService(opts: { existing?: Record<string, string>; failAnonymous?: AuthErrorCode | null } = {}): FakeAuthService {
+export function fakeAuthService(opts: { existing?: Record<string, string>; failAnonymous?: AuthErrorCode | null; verified?: string[] } = {}): FakeAuthService {
   const { AuthError } = require('../src/auth/authService') as typeof import('../src/auth/authService');
   let user: AuthUser | null = null;
   let seq = 0;
+  const verifiedEmails = new Set(opts.verified ?? []);
   const listeners = new Set<(u: AuthUser | null) => void>();
   const emit = () => listeners.forEach((cb) => cb(user));
   const svc: FakeAuthService = {
     failAnonymous: opts.failAnonymous ?? null,
     existing: { ...(opts.existing ?? {}) },
+    verificationsSent: 0,
+    verify: (email) => { verifiedEmails.add(email); },
     current: () => user,
     onChange(cb) {
       listeners.add(cb);
@@ -81,7 +87,7 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
     async signInAnonymously() {
       if (svc.failAnonymous) throw new AuthError(svc.failAnonymous);
       seq += 1;
-      user = { uid: `anon-${seq}`, email: null, anonymous: true };
+      user = { uid: `anon-${seq}`, email: null, anonymous: true, emailVerified: false };
       emit();
     },
     async linkEmail(email, password) {
@@ -90,13 +96,14 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
       if (password.length < 6) throw new AuthError('weak-password');
       if (svc.existing[email] !== undefined) throw new AuthError('email-in-use');
       svc.existing[email] = password;
-      user = { uid: user.uid, email, anonymous: false };
+      user = { uid: user.uid, email, anonymous: false, emailVerified: verifiedEmails.has(email) };
       emit();
+      svc.verificationsSent += 1;
     },
     async signInEmail(email, password) {
       if (svc.existing[email] !== password) throw new AuthError('wrong-credentials');
       seq += 1;
-      user = { uid: `user-${seq}`, email, anonymous: false };
+      user = { uid: `user-${seq}`, email, anonymous: false, emailVerified: verifiedEmails.has(email) };
       emit();
     },
     async signOut() {
@@ -107,6 +114,15 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
       if (!email.includes('@')) throw new AuthError('invalid-email');
     },
     async refreshToken() {},
+    async sendVerification() {
+      if (!user) throw new AuthError('unknown');
+      svc.verificationsSent += 1;
+    },
+    async reloadUser() {
+      if (!user) return;
+      user = { ...user, emailVerified: user.email !== null && verifiedEmails.has(user.email) };
+      emit();
+    },
   };
   return svc;
 }

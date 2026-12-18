@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogGame } from '@shared/catalog';
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { accountGate, isFullAccount } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import type { KeyValueStore } from '../data/catalogClient';
@@ -59,7 +60,7 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
   const { show } = useToast();
   const router = useRouter();
   const copy = useCopy();
-  const uid = session && !session.anonymous ? session.uid : null;
+  const uid = session && isFullAccount(session) ? session.uid : null;
   const [state, setState] = useState<LikesState>(emptyLikes);
   const stateRef = useRef(state);
   const epochRef = useRef<Epoch | null>(null);
@@ -152,8 +153,8 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
     const epoch = epochRef.current;
     const { session: s, identity: id, show: toast, router: r, copy: c } = live.current;
     if (!epoch) return;
-    if (!s || s.anonymous || id.status === 'none') {
-      toast(c.likeNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+    if (accountGate(s) !== 'ok' || id.status === 'none') {
+      toast(accountGate(s) === 'verify' ? c.likeNeedsVerify : c.likeNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
       return;
     }
     const apply = () => {

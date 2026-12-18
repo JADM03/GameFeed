@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
-import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
+import { AuthProvider, useAuth, useReadySession } from '../src/auth/AuthProvider';
 import { authWrapper, fakeAppState, fakeAuthService } from './helpers';
 
 let appState: ReturnType<typeof fakeAppState>;
@@ -85,4 +85,24 @@ test('retry never replaces a registered session', async () => {
   await act(async () => result.current.retry());
   expect(spy).not.toHaveBeenCalled();
   expect(result.current).toMatchObject({ status: 'ready', user: { uid: before.status === 'ready' ? before.user.uid : '', email: 'a@b.co', anonymous: false } });
+});
+
+test('linking an email sends a verification email', async () => {
+  const svc = fakeAuthService();
+  const { result } = await setup(svc);
+  await waitFor(() => expect(result.current.status).toBe('ready'));
+  await act(() => result.current.register('a@b.co', 'secret1'));
+  expect(svc.verificationsSent).toBe(1);
+  expect(result.current).toMatchObject({ status: 'ready', user: { emailVerified: false } });
+});
+
+test('reloadUser picks up a verified email', async () => {
+  const svc = fakeAuthService();
+  const { result } = await renderHook(() => ({ auth: useAuth(), session: useReadySession() }), { wrapper: authWrapper(svc) });
+  await waitFor(() => expect(result.current.session).not.toBeNull());
+  await act(() => result.current.auth.register('a@b.co', 'secret1'));
+  svc.verify('a@b.co');
+  expect(result.current.session?.verified).toBe(false);
+  await act(() => result.current.auth.reloadUser());
+  expect(result.current.session?.verified).toBe(true);
 });

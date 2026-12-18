@@ -9,7 +9,7 @@ import { memoryStore } from './helpers';
 const mockPush = jest.fn();
 const mockShow = jest.fn();
 const mockRequire = jest.fn<Promise<string | null>, []>();
-let mockSession: { uid: string; anonymous: boolean } | null;
+let mockSession: { uid: string; anonymous: boolean; verified: boolean } | null;
 let mockIdentity: { status: 'none' | 'loading' | 'ready'; username: string | null };
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -126,7 +126,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   clockNow = NOW;
   renders = [];
-  mockSession = { uid: 'u1', anonymous: false };
+  mockSession = { uid: 'u1', anonymous: false, verified: true };
   mockIdentity = { status: 'ready', username: 'juan' };
   mockRequire.mockResolvedValue('juan');
 });
@@ -153,7 +153,7 @@ describe('loading', () => {
   });
 
   test('an anonymous reader loads the thread but never asks which comments it liked', async () => {
-    mockSession = { uid: 'a1', anonymous: true };
+    mockSession = { uid: 'a1', anonymous: true, verified: false };
     mockIdentity = { status: 'none', username: null };
     const remote = fakeRemote(base());
     const { result } = await mount(remote);
@@ -269,7 +269,7 @@ describe('changing the thread', () => {
 
 describe('post', () => {
   test('without an account: toast with Settings, nothing is written', async () => {
-    mockSession = { uid: 'a1', anonymous: true };
+    mockSession = { uid: 'a1', anonymous: true, verified: false };
     mockIdentity = { status: 'none', username: null };
     const remote = fakeRemote(base());
     const { result } = await mount(remote);
@@ -285,6 +285,21 @@ describe('post', () => {
     await act(async () => { mockShow.mock.calls[0][1].onPress(); });
     // The sheet closes before Settings opens, so Settings is not left underneath it.
     expect(result.current.api.target).toBeNull();
+    expect(mockPush).toHaveBeenCalledWith('/settings');
+  });
+
+  test('an unverified account is told to verify and nothing is written', async () => {
+    mockSession = { uid: 'u1', anonymous: false, verified: false };
+    const remote = fakeRemote(base());
+    const { result } = await mount(remote);
+    await act(async () => { result.current.api.open(RPG); });
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.thread.post('hello', null, jest.fn()); });
+    expect(outcome).toBe('skipped');
+    expect(nonRead(remote)).toEqual([]);
+    expect(result.current.thread.canWrite).toBe(false);
+    expect(mockShow).toHaveBeenCalledWith('Verify your email to comment', { label: 'Settings', onPress: expect.any(Function) });
+    await act(async () => { mockShow.mock.calls[0][1].onPress(); });
     expect(mockPush).toHaveBeenCalledWith('/settings');
   });
 
@@ -654,7 +669,7 @@ describe('signing out with the thread open', () => {
     const remote = fakeRemote(base(), { u1: new Set(['5_c2']) });
     const hook = await mount(remote);
     expect(hook.result.current.thread.isLiked('c2', null)).toBe(true);
-    mockSession = { uid: 'a2', anonymous: true };
+    mockSession = { uid: 'a2', anonymous: true, verified: false };
     mockIdentity = { status: 'none', username: null };
     renders = [];
     await hook.rerender({ target: RPG });
@@ -675,7 +690,7 @@ describe('signing out with the thread open', () => {
     const hook = await mount(remote);
     remote.hold = new Set(['like']);
     await act(async () => { hook.result.current.thread.toggleLike('c2', null); });
-    mockSession = { uid: 'a2', anonymous: true };
+    mockSession = { uid: 'a2', anonymous: true, verified: false };
     mockIdentity = { status: 'none', username: null };
     await hook.rerender({ target: RPG });
     await settle();

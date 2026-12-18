@@ -11,6 +11,8 @@ export type AuthApi = AuthState & {
   signOut(): Promise<void>;
   refreshToken(): Promise<void>;
   resetPassword(email: string): Promise<void>;
+  sendVerification(): Promise<void>;
+  reloadUser(): Promise<void>;
   retry(): void;
 };
 
@@ -78,6 +80,8 @@ export function AuthProvider({ service, enabled = isFirebaseConfigured, children
       signOut: async () => need().signOut(),
       refreshToken: async () => need().refreshToken(),
       resetPassword: async (email) => need().sendPasswordReset(email),
+      sendVerification: async () => need().sendVerification(),
+      reloadUser: async () => need().reloadUser(),
       retry,
     };
   }, [state, svc, retry]);
@@ -96,10 +100,11 @@ export function useReadyUid(): string | null {
   return useReadySession()?.uid ?? null;
 }
 
-/** The current session's uid and whether it is anonymous, or null like useReadyUid. */
-export function useReadySession(): { uid: string; anonymous: boolean } | null {
+/** The current session's uid, whether it is anonymous and whether its email is verified, or null like useReadyUid. */
+export function useReadySession(): { uid: string; anonymous: boolean; verified: boolean } | null {
   const auth = useContext(AuthContext);
   const uid = auth?.status === 'ready' ? auth.user.uid : null;
   const anonymous = auth?.status === 'ready' ? auth.user.anonymous : false;
-  return useMemo(() => (uid === null ? null : { uid, anonymous }), [uid, anonymous]);
+  const verified = auth?.status === 'ready' ? auth.user.emailVerified : false;
+  return useMemo(() => (uid === null ? null : { uid, anonymous, verified }), [uid, anonymous, verified]);
 }

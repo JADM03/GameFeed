@@ -11,7 +11,7 @@ let mockThread: ThreadApi;
 const mockClose = jest.fn();
 let mockTarget: { appid: number; name: string } | null;
 let mockCatalogCount: number | null = 0;
-let mockSession: { uid: string; anonymous: boolean } = { uid: 'me', anonymous: false };
+let mockSession: { uid: string; anonymous: boolean; verified: boolean } = { uid: 'me', anonymous: false, verified: true };
 jest.mock('../src/social/CommentsProvider', () => ({
   ...jest.requireActual('../src/social/CommentsProvider'),
   useComments: () => ({ open: jest.fn(), close: mockClose, target: mockTarget, countFor: () => mockCatalogCount }),
@@ -43,7 +43,7 @@ const disabled = (n: { props: Record<string, any> }) => !!(n.props.accessibility
 
 const skipped = () => jest.fn((..._a: unknown[]) => Promise.resolve('skipped' as const));
 
-beforeEach(() => { mockClose.mockReset(); mockCatalogCount = 0; mockSession = { uid: 'me', anonymous: false }; });
+beforeEach(() => { mockClose.mockReset(); mockCatalogCount = 0; mockSession = { uid: 'me', anonymous: false, verified: true }; });
 
 test('shows the title with the count and closes with the X and with a tap on the backdrop', async () => {
   await open({ count: 2, items: [item('a')] });
@@ -146,7 +146,7 @@ test('signing out with the sheet open clears the draft and the reply banner', as
   await open({ items: [item('a')] });
   await fireEvent.press(screen.getByLabelText(copy.reply));
   await fireEvent.changeText(input(), 'hello');
-  mockSession = { uid: 'anon', anonymous: true };
+  mockSession = { uid: 'anon', anonymous: true, verified: false };
   mockThread = thread({ items: [item('a')], canWrite: false });
   await screen.rerender(<CommentsSheet />);
   expect(screen.queryByText(copy.replyingTo('ana'))).toBeNull();

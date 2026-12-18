@@ -9,6 +9,7 @@ import { chatIdFor } from '../social/chat';
 import { useChat } from '../social/ChatProvider';
 import { useShareSheet, type ShareTarget } from '../social/ShareSheetProvider';
 import { shareGame } from '../social/share';
+import { accountGate } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { shouldCloseSheet } from './CommentsSheet';
 import { Avatar } from './Avatar';
@@ -128,7 +129,7 @@ export function ShareSheet() {
             </Pressable>
           </>
         )}
-        {!chat.canChat && <Text style={styles.note}>{copy.shareNeedsAccount}</Text>}
+        {!chat.canChat && <Text style={styles.note}>{accountGate(session) === 'verify' ? copy.shareNeedsVerify : copy.shareNeedsAccount}</Text>}
         <Pressable style={styles.row} onPress={more} accessibilityRole="button">
           <Ionicons name="share-outline" size={22} color="#fff" />
           <Text style={styles.rowText}>{copy.shareMore}</Text>

@@ -12,7 +12,7 @@ const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('../src/social/share', () => ({ shareGame: jest.fn().mockResolvedValue(undefined) }));
 
-jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false }) }));
+jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false, verified: true }) }));
 let mockChat: Record<string, any>;
 jest.mock('../src/social/ChatProvider', () => ({ ...jest.requireActual('../src/social/ChatProvider'), useChat: () => mockChat }));
 

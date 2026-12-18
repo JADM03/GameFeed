@@ -8,7 +8,7 @@ import { game, memoryStore } from './helpers';
 const mockPush = jest.fn();
 const mockShow = jest.fn();
 const mockRequire = jest.fn<Promise<string | null>, []>();
-let mockSession: { uid: string; anonymous: boolean } | null;
+let mockSession: { uid: string; anonymous: boolean; verified: boolean } | null;
 let mockIdentity: { status: 'none' | 'loading' | 'ready'; username: string | null };
 let mockCatalog: { status: 'ready'; data: { catalog: { generatedAt: string; likesAt?: string } } } | { status: 'loading' };
 
@@ -68,7 +68,7 @@ const g = game({ appid: 5, genres: ['RPG'], likes: 10 });
 beforeEach(() => {
   jest.clearAllMocks();
   clockNow = NOW;
-  mockSession = { uid: 'u1', anonymous: false };
+  mockSession = { uid: 'u1', anonymous: false, verified: true };
   mockIdentity = { status: 'ready', username: 'juan' };
   mockCatalog = readyAt(GEN);
   mockRequire.mockResolvedValue('juan');
@@ -188,7 +188,7 @@ test('pull on sign-in fills liked; the stored state shows before the pull answer
 });
 
 test('anonymous: no write, no pull, toast with Settings action that opens /settings', async () => {
-  mockSession = { uid: 'a1', anonymous: true };
+  mockSession = { uid: 'a1', anonymous: true, verified: false };
   mockIdentity = { status: 'none', username: null };
   const remote = fakeRemote();
   const { result } = await mount(remote);
@@ -199,6 +199,26 @@ test('anonymous: no write, no pull, toast with Settings action that opens /setti
   mockShow.mock.calls[0][1].onPress();
   expect(mockPush).toHaveBeenCalledWith('/settings');
   expect(result.current.profile.profile.weights).toEqual({});
+});
+
+test('an unverified account cannot like and is told to verify', async () => {
+  mockSession = { uid: 'u1', anonymous: false, verified: false };
+  const remote = fakeRemote();
+  const { result } = await mount(remote);
+  await act(async () => { result.current.likes.toggle(g); });
+  expect(result.current.likes.isLiked(5)).toBe(false);
+  expect(remote.calls).toEqual([]);
+  expect(mockShow).toHaveBeenCalledWith('Verify your email to like', { label: 'Settings', onPress: expect.any(Function) });
+  mockShow.mock.calls[0][1].onPress();
+  expect(mockPush).toHaveBeenCalledWith('/settings');
+});
+
+test('an anonymous session is still told to sign up', async () => {
+  mockSession = { uid: 'a1', anonymous: true, verified: false };
+  mockIdentity = { status: 'none', username: null };
+  const { result } = await mount(fakeRemote());
+  await act(async () => { result.current.likes.toggle(g); });
+  expect(mockShow).toHaveBeenCalledWith('Create an account to like', expect.anything());
 });
 
 test('no session at all behaves like anonymous', async () => {
@@ -242,7 +262,7 @@ test('signing out with a write in flight: the anonymous session has no likes and
   remote.hold = true;
   await act(async () => { hook.result.current.likes.toggle(g); });
   expect(hook.result.current.likes.isLiked(5)).toBe(true);
-  mockSession = { uid: 'a2', anonymous: true };
+  mockSession = { uid: 'a2', anonymous: true, verified: false };
   mockIdentity = { status: 'none', username: null };
   await hook.rerender({});
   await settle();
@@ -259,7 +279,7 @@ test('switching accounts loads the new uid state, not the previous one', async (
   const store = memoryStore({ 'likes:v1:u1': JSON.stringify({ liked: { '5': 50 }, unliked: {} }) });
   const hook = await mount(remote, store);
   expect(hook.result.current.likes.isLiked(5)).toBe(true);
-  mockSession = { uid: 'u2', anonymous: false };
+  mockSession = { uid: 'u2', anonymous: false, verified: true };
   await hook.rerender({});
   await settle();
   expect(hook.result.current.likes.isLiked(5)).toBe(false);

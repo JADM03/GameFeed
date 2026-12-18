@@ -110,7 +110,7 @@ test('wrong credentials are explained', async () => {
 });
 
 test('signed-in user can sign out and request a password reset', async () => {
-  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   const reset = jest.spyOn(svc, 'sendPasswordReset');
   await renderSettings(svc);
   await fireEvent.changeText(await screen.findByPlaceholderText(en.email), 'me@x.com');
@@ -148,7 +148,7 @@ async function signInAs(svc: FakeAuthService) {
 }
 
 test('a registered account shows its initial and @name; changing to a taken name shows the error', async () => {
-  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   await renderSettings(svc, true, fakeIdentityRemote({ juan: 'user-2', maria: 'other' }));
   await signInAs(svc);
   expect(await screen.findByText('@juan')).toBeTruthy();
@@ -163,7 +163,7 @@ test('a registered account shows its initial and @name; changing to a taken name
 });
 
 test('a name lost at confirm time shows the error and keeps the old name', async () => {
-  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   const remote = fakeIdentityRemote({ juan: 'user-2' });
   await renderSettings(svc, true, remote);
   await signInAs(svc);
@@ -211,7 +211,7 @@ test('registering with a taken name explains it and does not create the account'
 });
 
 test('a registered account without a name can choose one', async () => {
-  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
+  const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   const remote = fakeIdentityRemote();
   await renderSettings(svc, true, remote);
   await signInAs(svc);

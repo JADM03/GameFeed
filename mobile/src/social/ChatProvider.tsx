@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
+import { accountGate, isFullAccount } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import { useProfile } from '../feed/ProfileProvider';
@@ -96,7 +97,8 @@ interface Internal {
 export const ChatContext = createContext<ChatApi | null>(null);
 const InternalContext = createContext<Internal | null>(null);
 
-const sessionKeyOf = (s: { uid: string; anonymous: boolean } | null) => (s ? `${s.anonymous ? 'a' : 'r'}:${s.uid}` : '');
+const sessionKeyOf = (s: { uid: string; anonymous: boolean; verified: boolean } | null) =>
+  (s ? `${s.anonymous ? 'a' : s.verified ? 'r' : 'u'}:${s.uid}` : '');
 const newScope = (key: string): Scope => ({
   key, names: new Map(), askedNames: new Set(), seq: new Map(), seqReads: new Map(), lastSent: new Map(),
   lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(), blockBusy: new Set(),
@@ -122,7 +124,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
   const { show } = useToast();
   const router = useRouter();
   const copy = useCopy();
-  const registered = session && !session.anonymous ? session.uid : null;
+  const registered = session && isFullAccount(session) ? session.uid : null;
   const canChat = registered !== null && identity.username !== null;
   const uid = canChat ? registered : null;
   const sessionKey = sessionKeyOf(session);
@@ -139,8 +141,8 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
   const keyRef = useRef(sessionKey);
   keyRef.current = sessionKey;
   const scopeRef = useRef<Scope>(newScope(sessionKey));
-  const live = useRef({ record, show, router, copy, identity });
-  live.current = { record, show, router, copy, identity };
+  const live = useRef({ record, show, router, copy, identity, session });
+  live.current = { record, show, router, copy, identity, session };
 
   const getRemote = useCallback(() => (remoteRef.current ??= firestoreChatRemote()), []);
   const getScope = useCallback(() => {
@@ -224,7 +226,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     if (canChat) return true;
     const { show: toast, copy: c, router: r, identity: id } = live.current;
     if (registered !== null) id.requireUsername().catch(() => {});
-    else toast(c.chatNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+    else toast(accountGate(live.current.session) === 'verify' ? c.chatNeedsVerify : c.chatNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
     return false;
   }, [canChat, registered]);
 

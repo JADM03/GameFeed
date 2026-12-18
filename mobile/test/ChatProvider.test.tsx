@@ -7,7 +7,7 @@ import { fakeAppState, fakeChatRemote, memoryStore, type FakeChatRemote } from '
 
 const mockPush = jest.fn();
 const mockShow = jest.fn();
-let mockSession: { uid: string; anonymous: boolean } | null;
+let mockSession: { uid: string; anonymous: boolean; verified: boolean } | null;
 let mockIdentity: { status: 'none' | 'loading' | 'ready'; username: string | null };
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
@@ -57,7 +57,7 @@ let appState: ReturnType<typeof fakeAppState>;
 beforeEach(() => {
   jest.clearAllMocks();
   clockNow = NOW;
-  mockSession = { uid: 'u1', anonymous: false };
+  mockSession = { uid: 'u1', anonymous: false, verified: true };
   mockIdentity = { status: 'ready', username: 'juan' };
   appState = fakeAppState();
 });
@@ -69,7 +69,7 @@ afterEach(() => {
 
 describe('account', () => {
   test('anonymous: cannot chat, the inbox is not watched, requireAccount shows the notice with Settings', async () => {
-    mockSession = { uid: 'a1', anonymous: true };
+    mockSession = { uid: 'a1', anonymous: true, verified: false };
     mockIdentity = { status: 'none', username: null };
     const remote = fakeChatRemote();
     const { result } = await mount(remote);
@@ -84,6 +84,20 @@ describe('account', () => {
     let outcome: unknown;
     await act(async () => { outcome = await result.current.convo.send('hello'); });
     expect(outcome).toBe('skipped');
+    expect(remote.calls).toEqual([]);
+  });
+
+  test('an unverified account is treated like an anonymous one: no listeners, notice to verify', async () => {
+    mockSession = { uid: 'u1', anonymous: false, verified: false };
+    mockIdentity = { status: 'none', username: null };
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote);
+    expect(result.current.chat.canChat).toBe(false);
+    expect(remote.calls).toEqual([]);
+    let ok: boolean | undefined;
+    await act(async () => { ok = result.current.chat.requireAccount(); });
+    expect(ok).toBe(false);
+    expect(mockShow).toHaveBeenCalledWith('Verify your email to chat', { label: 'Settings', onPress: expect.any(Function) });
     expect(remote.calls).toEqual([]);
   });
 
@@ -528,7 +542,7 @@ describe('mark read', () => {
     await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
     await act(async () => { jest.advanceTimersByTime(2000); remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2')]); });
     await settle();
-    mockSession = { uid: 'a2', anonymous: true };
+    mockSession = { uid: 'a2', anonymous: true, verified: false };
     mockIdentity = { status: 'none', username: null };
     await rerender({ chatId: CHAT });
     await settle();
@@ -592,7 +606,7 @@ describe('session', () => {
     });
     expect(result.current.chat.inbox).toHaveLength(1);
     expect(result.current.convo.messages).toHaveLength(1);
-    mockSession = { uid: 'a2', anonymous: true };
+    mockSession = { uid: 'a2', anonymous: true, verified: false };
     mockIdentity = { status: 'none', username: null };
     await rerender({ chatId: CHAT });
     await settle();
