@@ -61,6 +61,8 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   // When the list was last replaced: a swipe still moving on the old list can end just after,
   // and its offset must not pick a page of the new one.
   const replacedAt = useRef(-Infinity);
+  // The single place that decides the active index: every path (scroll, drag end, momentum end,
+  // web idle, programmatic advance) goes through it.
   const activate = useCallback((index: number | null) => {
     if (Date.now() - replacedAt.current < STALE_SCROLL_MS) return;
     if (index === null || index === settled.current) return;
@@ -80,6 +82,13 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
 
   // A drag released exactly on a page gets no momentum events on Android: settle it right away.
   const onScrollEndDrag = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => activate(alignedPageFor(e.nativeEvent.contentOffset.y, height, items.length)),
+    [activate, height, items.length],
+  );
+
+  // Slow drags that snap and chained flings may never report a momentum end on the page they
+  // finally rest on, but the scroll itself passes through its offset: adopt any aligned page.
+  const onNativeScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => activate(alignedPageFor(e.nativeEvent.contentOffset.y, height, items.length)),
     [activate, height, items.length],
   );
@@ -190,8 +199,8 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
           drawDistance={height}
           onMomentumScrollEnd={onMomentumScrollEnd}
           onScrollEndDrag={platform === 'web' ? undefined : onScrollEndDrag}
-          onScroll={platform === 'web' ? onWebScroll : undefined}
-          scrollEventThrottle={platform === 'web' ? 32 : undefined}
+          onScroll={platform === 'web' ? onWebScroll : onNativeScroll}
+          scrollEventThrottle={platform === 'web' ? 32 : 16}
         />
       )}
     </View>

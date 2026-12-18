@@ -40,6 +40,31 @@ test('a drag that ends between pages waits for the momentum end', async () => {
   expect(onActiveChange.mock.calls).toEqual([[2]]);
 });
 
+test('a slow drag that snaps without momentum still changes the trailer', async () => {
+  const onActiveChange = jest.fn();
+  const list = await renderList(onActiveChange);
+  await fireEvent(list, 'scrollEndDrag', scroll(300));
+  expect(onActiveChange).not.toHaveBeenCalled();
+  await fireEvent(list, 'scroll', scroll(800));
+  expect(onActiveChange.mock.calls).toEqual([[1]]);
+});
+
+test('chained fast swipes end on the last page', async () => {
+  const onActiveChange = jest.fn();
+  const list = await renderList(onActiveChange);
+  await fireEvent(list, 'momentumScrollEnd', scroll(1120));
+  expect(onActiveChange.mock.calls).toEqual([[1]]);
+  await fireEvent(list, 'scroll', scroll(1600));
+  expect(onActiveChange.mock.calls).toEqual([[1], [2]]);
+});
+
+test('a scroll position between pages does not change the trailer', async () => {
+  const onActiveChange = jest.fn();
+  const list = await renderList(onActiveChange);
+  await fireEvent(list, 'scroll', scroll(500));
+  expect(onActiveChange).not.toHaveBeenCalled();
+});
+
 describe('filter change', () => {
   // expo-video resolves to mobile/__mocks__/expo-video.tsx (see TrailerItem.test.tsx); import it through 'expo-video'.
   const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
