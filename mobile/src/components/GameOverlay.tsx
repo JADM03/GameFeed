@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
-import { FullScreenButton } from './FullScreenButton';
 import { CartButton } from './CartButton';
 import { CommentButton } from './CommentButton';
 import { LikeButton } from './LikeButton';
@@ -18,7 +17,6 @@ interface Props {
   currency: string;
   onInfo(): void;
   /** Shown in the rail when there is a player to enlarge. */
-  onFullScreen?(): void;
   /** Discover only: the X shown above the heart. */
   answers?: { onNotInterested(): void };
   /** The feed heart (a like, plus «Interested» in Discover); without it the heart is a plain like. */
@@ -46,7 +44,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   );
 }
 
-export function GameOverlay({ game, price, currency, onInfo, onFullScreen, answers, heart }: Props) {
+export function GameOverlay({ game, price, currency, onInfo, answers, heart }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   return (
@@ -73,7 +71,6 @@ export function GameOverlay({ game, price, currency, onInfo, onFullScreen, answe
         <SaveButton game={game} />
         <ShareButton game={game} />
         <CartButton game={game} price={price} currency={currency} />
-        {onFullScreen && <FullScreenButton style={styles.action} onPress={onFullScreen} />}
         <Pressable style={styles.action} onPress={onInfo} accessibilityRole="button" accessibilityLabel={copy.gameDetails} hitSlop={8}>
           <Ionicons name="information-circle-outline" size={28} color="#fff" />
         </Pressable>

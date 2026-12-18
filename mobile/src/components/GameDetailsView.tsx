@@ -8,12 +8,13 @@ import { useCart } from '../cart/CartProvider';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { useMute } from '../feed/MuteProvider';
-import { usePlayback } from '../feed/PlaybackProvider';
+import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
 import { ViewTracker } from '../feed/viewTracker';
 import type { SavedGame } from '../saved/saved';
 import { useSaved } from '../saved/SavedProvider';
-import { useCopy } from '../settings/SettingsProvider';
+import { formatSpeed } from '../format';
+import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { ErrorState } from './ErrorState';
 import { useSaveAction } from './FolderSheet';
 import { CommentButton } from './CommentButton';
@@ -22,7 +23,7 @@ import { ShareButton } from './ShareButton';
 import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
 import { PausedControls } from './PausedControls';
-import { FullScreenButton } from './FullScreenButton';
+import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
 import { TIMELINE_HEIGHT } from './Timeline';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
@@ -77,7 +78,9 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
   const { isSaved } = useSaved();
   const toggleSave = useSaveAction();
   const { muted, toggleMute } = useMute();
-  const { speed } = usePlayback();
+  const { speed, setSpeed } = usePlayback();
+  const { language } = useSettings().settings;
+  const [menuOpen, setMenuOpen] = useState(false);
   const paused = usePlaybackPaused(focused);
   const tracker = useMemo(() => new ViewTracker(), []);
   const [userPaused, setUserPaused] = useState(false);
@@ -104,11 +107,19 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
   useEffect(() => { if (!active) setUserPaused(false); }, [active]);
   useEffect(() => { setUserPaused(false); }, [game.appid]);
 
+  const menu = useMemo<MenuSpec | null>(() => menuOpen ? {
+    title: copy.speed,
+    actions: [
+      ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s) })),
+      { label: copy.fullScreen, onPress: () => { void playerRef.current?.enterFullscreen(); } },
+    ],
+  } : null, [menuOpen, copy, language, speed, setSpeed]);
+
   const inCart = cart.has(game.appid);
   const saved = isSaved(game.appid);
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} scrollEnabled={!scrubbing}>
-      <Pressable testID="details-trailer" style={[styles.media, { marginTop: insets.top }]} onPress={() => setUserPaused((p) => !p)} accessibilityRole="button" accessibilityLabel={copy.gameDetails}>
+      <Pressable testID="details-trailer" style={[styles.media, { marginTop: insets.top }]} onPress={() => setUserPaused((p) => !p)} onLongPress={failed ? undefined : () => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel={copy.gameDetails}>
         {!failed ? (
           <TrailerPlayer
             key={source}
@@ -132,7 +143,6 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
             <ProgressTimeline ref={progressRef} playerRef={playerRef} onScrubbingChange={onScrub} />
           </View>
         )}
-        {!failed && <FullScreenButton style={styles.fullScreenButton} size={20} onPress={() => { void playerRef.current?.enterFullscreen(); }} />}
         {userPaused && active && !failed && (
           <PausedControls muted={muted} onToggleMute={toggleMute} size={56} />
         )}
@@ -171,6 +181,7 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
         <Tags items={game.genres} />
         <Tags items={game.categories} muted />
       </View>
+      <ActionMenu menu={menu} onClose={() => setMenuOpen(false)} />
     </ScrollView>
   );
 }
@@ -246,7 +257,6 @@ const styles = StyleSheet.create({
   message: { color: '#fff', fontSize: 16, textAlign: 'center' },
   media: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#111', overflow: 'hidden' },
   timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  fullScreenButton: { position: 'absolute', right: 56, bottom: TIMELINE_HEIGHT + 8, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
   cartButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007', marginTop: 6 },

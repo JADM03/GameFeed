@@ -68,6 +68,15 @@ describe('holding the screen', () => {
     }
   });
 
+  test('the centre menu offers full screen', async () => {
+    await mount();
+    const g = await press(WIDTH / 2);
+    await act(async () => g.end());
+    await fireEvent.press(screen.getByLabelText(copy.fullScreen));
+    const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+    expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+  });
+
   test('the edges are the outer 20 percent; the rest is the menu', async () => {
     await mount();
     const [player] = players;

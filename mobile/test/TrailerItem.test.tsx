@@ -250,14 +250,8 @@ describe('timeline and full screen', () => {
   const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
   const touch = (x: number) => ({ nativeEvent: { locationX: x } });
 
-  test('the full screen button calls enterFullscreen on the active player', async () => {
+  test('the rail has no full screen button', async () => {
     await render(<TrailerItem {...props} mounted active />);
-    await fireEvent.press(screen.getByLabelText(copy.fullScreen));
-    expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
-  });
-
-  test('there is no full screen button without a playable trailer', async () => {
-    await render(<TrailerItem {...props} mounted={false} active={false} />);
     expect(screen.queryByLabelText(copy.fullScreen)).toBeNull();
   });
 

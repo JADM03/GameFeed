@@ -209,6 +209,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
     title: copy.speed,
     actions: [
       ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s) })),
+      { label: copy.fullScreen, onPress: () => { void playerRef.current?.enterFullscreen(); } },
       ...(onNotInterested ? [{ label: copy.notInterested, destructive: true, onPress: () => onNotInterested(game) }] : []),
     ],
   } : null, [menuOpen, copy, language, speed, setSpeed, onNotInterested, game]);
@@ -267,7 +268,6 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         price={prices.prices[String(game.appid)]}
         currency={prices.currency}
         onInfo={() => onInfo(game.appid)}
-        onFullScreen={mounted && !failed ? () => { void playerRef.current?.enterFullscreen(); } : undefined}
         answers={discover && onNotInterested ? { onNotInterested: () => onNotInterested(game) } : undefined}
         heart={heart}
       />}

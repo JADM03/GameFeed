@@ -10,7 +10,6 @@ import { renderWithSettings as render } from './helpers';
 import type { RegionPrices } from '@shared/catalog';
 import GameDetails from '../app/game/[appid]';
 import { en as copy } from '../src/i18n/strings';
-import { TIMELINE_HEIGHT } from '../src/components/Timeline';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { game, fakeFetch, fakeComments, memoryStore } from './helpers';
 
@@ -236,22 +235,24 @@ test('the volume button only shows while paused and toggles the sound without re
   expect(players[0].playing).toBe(false);
 });
 
-test('the details page has the timeline and the full screen button', async () => {
+test('the details page has the timeline and no full screen button', async () => {
   mockAppid = '10';
   await renderDetails();
   expect(await screen.findByText('Released')).toBeTruthy();
   expect(screen.getByTestId('timeline')).toBeTruthy();
+  expect(screen.queryByLabelText(copy.fullScreen)).toBeNull();
+});
+
+test('holding the trailer opens the menu with full screen and does not pause', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  await screen.findByTestId('details-trailer');
+  await fireEvent(screen.getByTestId('details-trailer'), 'longPress');
+  expect(screen.getByText(copy.speed)).toBeTruthy();
+  expect(screen.queryByTestId('play-icon')).toBeNull();
   await fireEvent.press(screen.getByLabelText(copy.fullScreen));
   const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
   expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
-});
-
-test('the full screen button sits above the timeline band', async () => {
-  mockAppid = '10';
-  await renderDetails();
-  expect(await screen.findByText('Released')).toBeTruthy();
-  const flat = (el: { props: { style?: unknown } }) => Object.assign({}, ...[el.props.style].flat(Infinity).filter(Boolean)) as { bottom: number };
-  expect(flat(screen.getByLabelText(copy.fullScreen)).bottom).toBeGreaterThanOrEqual(TIMELINE_HEIGHT);
 });
 
 test('the details page shows the heart with its count and Share next to Save', async () => {
