@@ -59,7 +59,15 @@ beforeEach(async () => {
 });
 
 function registered(uid: string): Firestore {
-  return env.authenticatedContext(uid, { firebase: { sign_in_provider: 'password' } }).firestore();
+  return env
+    .authenticatedContext(uid, { email_verified: true, firebase: { sign_in_provider: 'password' } })
+    .firestore();
+}
+
+function unverified(uid: string): Firestore {
+  return env
+    .authenticatedContext(uid, { email_verified: false, firebase: { sign_in_provider: 'password' } })
+    .firestore();
 }
 
 function anonymous(): Firestore {
@@ -198,6 +206,10 @@ describe('creating a chat with its first message', () => {
 
   it('rejects a chat between two other people', async () => {
     await assertFails(send(registered(A), B, ANON, { chatId: chatIdOf(B, ANON) }));
+  });
+
+  it('unverified account cannot create a chat', async () => {
+    await assertFails(send(unverified(A), A, B));
   });
 
   it('rejects an anonymous sender', async () => {

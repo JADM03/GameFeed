@@ -54,7 +54,15 @@ beforeEach(async () => {
 });
 
 function registered(uid: string): Firestore {
-  return env.authenticatedContext(uid, { firebase: { sign_in_provider: 'password' } }).firestore();
+  return env
+    .authenticatedContext(uid, { email_verified: true, firebase: { sign_in_provider: 'password' } })
+    .firestore();
+}
+
+function unverified(uid: string): Firestore {
+  return env
+    .authenticatedContext(uid, { email_verified: false, firebase: { sign_in_provider: 'password' } })
+    .firestore();
 }
 
 function anonymous(): Firestore {
@@ -303,6 +311,10 @@ describe('publishing comments', () => {
 
   it('rejects an anonymous account', async () => {
     await assertFails(publish(anonymous(), ANON));
+  });
+
+  it('unverified account cannot post a comment', async () => {
+    await assertFails(publish(unverified(A), A));
   });
 
   it('rejects writing as another uid', async () => {

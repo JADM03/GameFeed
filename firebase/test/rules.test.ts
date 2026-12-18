@@ -43,7 +43,15 @@ beforeEach(async () => {
 });
 
 function registered(uid: string): Firestore {
-  return env.authenticatedContext(uid, { firebase: { sign_in_provider: 'password' } }).firestore();
+  return env
+    .authenticatedContext(uid, { email_verified: true, firebase: { sign_in_provider: 'password' } })
+    .firestore();
+}
+
+function unverified(uid: string): Firestore {
+  return env
+    .authenticatedContext(uid, { email_verified: false, firebase: { sign_in_provider: 'password' } })
+    .firestore();
 }
 
 function anonymous(): Firestore {
@@ -107,6 +115,43 @@ describe('public reads and anonymous writes', () => {
 
   it('anonymous cannot like', async () => {
     await assertFails(likeBatch(anonymous(), ANON, APPID));
+  });
+});
+
+describe('unverified accounts', () => {
+  it('unverified account cannot claim a username', async () => {
+    await assertFails(reserve(unverified(A), A, 'juan'));
+  });
+
+  it('unverified account cannot write its profile', async () => {
+    await seed({
+      'usernames/juan': { uid: A },
+      [`profiles/${A}`]: { username: 'juan', createdAt: 1000 },
+    });
+    const db = unverified(A);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'usernames', 'nuevo'), { uid: A });
+    batch.delete(doc(db, 'usernames', 'juan'));
+    batch.set(doc(db, 'profiles', A), { username: 'nuevo', createdAt: 1000 });
+    await assertFails(batch.commit());
+  });
+
+  it('unverified account cannot like a game', async () => {
+    await assertFails(likeBatch(unverified(A), A, APPID));
+  });
+
+  it('unverified account can still write its cart and saved', async () => {
+    const db = unverified(A);
+    await assertSucceeds(
+      setDoc(doc(db, 'users', A, 'cart', APPID), {
+        appid: 730, name: 'CS', headerImage: 'https://x/y.jpg', addedAt: 1, updatedAt: 1, deleted: false,
+      }),
+    );
+    await assertSucceeds(
+      setDoc(doc(db, 'users', A, 'saved', APPID), {
+        appid: 730, name: 'CS', headerImage: 'https://x/y.jpg', savedAt: 1, folders: [], updatedAt: 1, deleted: false,
+      }),
+    );
   });
 });
 
@@ -291,6 +336,7 @@ describe('likes and counters', () => {
         aud: 'demo-gamefeed',
         sub: A,
         user_id: A,
+        email_verified: true,
         iat: now,
         exp: now + 3600,
         auth_time: now,
