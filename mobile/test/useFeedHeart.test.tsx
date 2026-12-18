@@ -125,5 +125,29 @@ test('discover: an unverified account still gets interested but no like', async 
   await act(async () => { result.current.heart.toggle(); });
   expect(result.current.likes.isLiked(5)).toBe(false);
   expect(interestedOf(result)).toBe(true);
-  expect(mockShow).toHaveBeenCalledWith('Verify your email to like', expect.anything());
+  expect(mockShow).toHaveBeenLastCalledWith('Verify your email to like', expect.anything());
+  expect(mockShow).not.toHaveBeenCalledWith('Saved to Interested');
+});
+
+test('discover: refilling the heart records the interested signal once', async () => {
+  const { result } = await mount(true);
+  for (let i = 0; i < 3; i += 1) await act(async () => { result.current.heart.toggle(); });
+  expect(result.current.profile.profile.weights).toEqual({ RPG: 6 });
+});
+
+test('discover: two toggles in one act end consistent', async () => {
+  const { result } = await mount(true);
+  await act(async () => { result.current.heart.toggle(); result.current.heart.toggle(); });
+  await settle();
+  expect(result.current.likes.isLiked(5)).toBe(false);
+  expect(interestedOf(result)).toBe(false);
+});
+
+test('discover: two adds in one act like and save once', async () => {
+  const { result } = await mount(true);
+  await act(async () => { result.current.heart.add(); result.current.heart.add(); });
+  await settle();
+  expect(result.current.likes.isLiked(5)).toBe(true);
+  expect(interestedOf(result)).toBe(true);
+  expect(mockShow.mock.calls.filter((c) => c[0] === 'Saved to Interested')).toHaveLength(1);
 });

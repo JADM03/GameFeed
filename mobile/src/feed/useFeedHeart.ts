@@ -1,5 +1,7 @@
 import type { CatalogGame } from '@shared/catalog';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
+import { isFullAccount } from '../auth/account';
+import { useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import { useSaved } from '../saved/SavedProvider';
 import { INTERESTED } from '../saved/saved';
@@ -22,34 +24,53 @@ export function useFeedHeart(game: CatalogGame, discover: boolean): FeedHeart {
   const { record, markSeen } = useProfile();
   const toast = useToast();
   const copy = useCopy();
+  const full = isFullAccount(useReadySession());
   const liked = likes.isLiked(game.appid);
   const saved = state.games[String(game.appid)];
   const interested = discover && !!saved && !saved.deleted && saved.folders.includes(INTERESTED);
+  // What the heart holds as far as the taps made so far know, so taps in the same render stay consistent.
+  const likedRef = useRef(liked);
+  const interestedRef = useRef(interested);
+  likedRef.current = liked;
+  interestedRef.current = interested;
+  // The profile hears about each game once, however often its heart is refilled.
+  const recorded = useRef(new Set<number>());
+
+  const like = useCallback(() => {
+    likes.toggle(game);
+    // A gated account gets the account notice from the like itself and nothing is written.
+    if (full) likedRef.current = !likedRef.current;
+  }, [likes, game, full]);
 
   const markInterested = useCallback(() => {
-    record('interested', game.genres);
+    if (!recorded.current.has(game.appid)) {
+      recorded.current.add(game.appid);
+      record('interested', game.genres);
+    }
     saveInterested(game);
     markSeen(game.appid);
-    toast.show(copy.savedToInterested);
-  }, [record, saveInterested, markSeen, toast, copy, game]);
+    interestedRef.current = true;
+    // Without a like to report, the account notice stays on screen.
+    if (full) toast.show(copy.savedToInterested);
+  }, [record, saveInterested, markSeen, toast, copy, game, full]);
 
   const filled = discover ? liked || interested : liked;
 
   const toggle = useCallback(() => {
     if (!discover) { likes.toggle(game); return; }
-    if (filled) {
-      if (liked) likes.toggle(game);
-      if (interested) unsaveInterested(game.appid);
+    if (likedRef.current || interestedRef.current) {
+      if (likedRef.current) like();
+      if (interestedRef.current) { unsaveInterested(game.appid); interestedRef.current = false; }
       return;
     }
-    likes.toggle(game);
+    like();
     markInterested();
-  }, [discover, filled, liked, interested, likes, game, unsaveInterested, markInterested]);
+  }, [discover, likes, game, like, unsaveInterested, markInterested]);
 
   const add = useCallback(() => {
-    if (!liked) likes.toggle(game);
-    if (discover && !interested) markInterested();
-  }, [discover, liked, interested, likes, game, markInterested]);
+    if (!likedRef.current) like();
+    if (discover && !interestedRef.current) markInterested();
+  }, [discover, like, markInterested]);
 
   return { filled, toggle, add };
 }
