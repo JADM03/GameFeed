@@ -9,6 +9,8 @@ import * as expoVideo from 'expo-video';
 import * as overlayModule from '../src/components/GameOverlay';
 import { TrailerItem } from '../src/components/TrailerItem';
 import { en as copy } from '../src/i18n/strings';
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { catalog, prices } from './fixtures';
 
@@ -27,7 +29,8 @@ function makeProps() {
   };
 }
 let props = makeProps();
-beforeEach(() => { resetPlayers(); props = makeProps(); });
+const { emitOrientation, resetOrientation } = ScreenOrientation as unknown as typeof import('../__mocks__/expo-screen-orientation');
+beforeEach(() => { resetPlayers(); resetOrientation(); props = makeProps(); });
 
 test('far items show only the thumbnail', async () => {
   await render(<TrailerItem {...props} mounted={false} active={false} />);
@@ -287,5 +290,44 @@ describe('timeline and full screen', () => {
   test('an inactive item shows no timeline', async () => {
     await render(<TrailerItem {...props} mounted active={false} />);
     expect(screen.queryByTestId('timeline')).toBeNull();
+  });
+});
+
+describe('rotating to full screen', () => {
+  const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
+  const landscape = () => act(async () => emitOrientation(ScreenOrientation.Orientation.LANDSCAPE_LEFT));
+
+  test('the playing active trailer enters full screen when the phone turns to landscape', async () => {
+    await render(<TrailerItem {...props} />);
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalled();
+    await landscape();
+    expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  test('a trailer that is not the active one never reacts to rotation', async () => {
+    await render(<TrailerItem {...props} active={false} />);
+    await landscape();
+    expect(ScreenOrientation.unlockAsync).not.toHaveBeenCalled();
+    expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+  });
+
+  test('paused: rotation does nothing', async () => {
+    await render(<TrailerItem {...props} paused userPaused />);
+    await landscape();
+    expect(ScreenOrientation.unlockAsync).not.toHaveBeenCalled();
+    expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+  });
+
+  test('with the hold menu open rotation does nothing', async () => {
+    await render(<TrailerItem {...props} />);
+    await fireEvent(screen.getByTestId('long-press-zone'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 772 } } });
+    expect(ScreenOrientation.addOrientationChangeListener).toHaveBeenCalled();
+    const g = createGestureController(getByGestureTestId('trailer-long-press'));
+    await act(async () => { g.begin({ x: 200, y: 300 }); g.activate({ x: 200, y: 300 }); });
+    await act(async () => g.end());
+    expect(screen.getByText(copy.speed)).toBeTruthy();
+    expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    await landscape();
+    expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
   });
 });

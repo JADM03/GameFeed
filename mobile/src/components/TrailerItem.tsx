@@ -10,6 +10,7 @@ import { pickSource, type Platform } from '../feed/eligibility';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { createTapDetector } from '../feed/tap';
 import { useFeedHeart } from '../feed/useFeedHeart';
+import { useRotateToFullscreen } from '../feed/useRotateToFullscreen';
 import { clampPan, clampScale, SNAP_MS, ZOOM_ON } from '../feed/zoom';
 import type { ViewTracker } from '../feed/viewTracker';
 import { formatSpeed } from '../format';
@@ -205,14 +206,18 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
     detector.tap();
   }, [detector]);
 
+  // Rotating the phone to landscape opens the same full screen as the hold menu, but only while the trailer plays.
+  const enterFullscreen = useCallback(() => { void playerRef.current?.enterFullscreen(); }, []);
+  useRotateToFullscreen(active && mounted && !failed && !paused && !userPaused && !menuOpen && !zoomed, enterFullscreen);
+
   const menu = useMemo<MenuSpec | null>(() => menuOpen ? {
     title: copy.speed,
     actions: [
       ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s) })),
-      { label: copy.fullScreen, onPress: () => { void playerRef.current?.enterFullscreen(); } },
+      { label: copy.fullScreen, onPress: enterFullscreen },
       ...(onNotInterested ? [{ label: copy.notInterested, destructive: true, onPress: () => onNotInterested(game) }] : []),
     ],
-  } : null, [menuOpen, copy, language, speed, setSpeed, onNotInterested, game]);
+  } : null, [menuOpen, copy, language, speed, setSpeed, onNotInterested, game, enterFullscreen]);
 
   return (
     <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onPress}>

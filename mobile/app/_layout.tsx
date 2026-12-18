@@ -1,8 +1,9 @@
 import { Stack } from 'expo-router';
+import * as ScreenOrientation from 'expo-screen-orientation';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
@@ -91,6 +92,11 @@ export default function RootLayout() {
     hidden.current = true;
     SplashScreen.hideAsync().catch(() => {});
   }).current;
+  // The app starts in portrait; a playing trailer unlocks rotation by itself (useRotateToFullscreen).
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => {});
+  }, []);
   useEffect(() => {
     const timer = setTimeout(hideSplash, SPLASH_CAP_MS);
     return () => clearTimeout(timer);

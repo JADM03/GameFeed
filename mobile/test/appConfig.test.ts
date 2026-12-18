@@ -30,4 +30,8 @@ describe('app.config', () => {
     expect(appJson.expo.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(appJson.expo.plugins).toContain('./plugins/withReleaseSigning');
   });
+
+  it('the app may rotate', () => {
+    expect(appJson.expo.orientation).toBe('default');
+  });
 });

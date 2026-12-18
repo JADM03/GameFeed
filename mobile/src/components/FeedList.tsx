@@ -52,7 +52,12 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   const [height, setHeight] = useState(0);
   const [scrubbing, setScrubbing] = useState(false);
   const [zoomed, setZoomed] = useState(false);
-  const onLayout = useCallback((e: LayoutChangeEvent) => setHeight(e.nativeEvent.layout.height), []);
+  // Rotating to landscape (full screen) resizes this view, but the feed stays as it was: the page height does not
+  // change and no scroll event measured while rotated may pick another trailer.
+  const landscape = useRef(false);
+  const knownHeight = useRef(false);
+  const activeRef = useRef(active);
+  activeRef.current = active;
 
   // Last index handed to onActiveChange, so a drag end and a momentum end for the same page
   // (before the new `active` prop arrives) activate it only once.
@@ -70,6 +75,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   useEffect(() => () => { if (pendingTimer.current) clearTimeout(pendingTimer.current); }, []);
   const dragging = useRef(false);
   const activate = useCallback((index: number | null) => {
+    if (landscape.current) return;
     if (Date.now() - replacedAt.current < STALE_SCROLL_MS) return;
     if (pendingTarget.current !== null && index !== null) {
       if (index !== pendingTarget.current) return;
@@ -143,9 +149,28 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   // Web has no momentum events and Android can skip them (slow snaps, chained flings): settle on
   // the page the list rests on once scrolling has been idle for a moment. Never mid-drag.
   const webTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onLayout = useCallback((e: LayoutChangeEvent) => {
+    const { width, height: h } = e.nativeEvent.layout;
+    const wasLandscape = landscape.current;
+    // Only a rotation of a feed that already has its portrait height counts: web windows and tablets that are
+    // wide from the start must still lay the feed out.
+    landscape.current = platform !== 'web' && knownHeight.current && width > h;
+    if (landscape.current !== wasLandscape) {
+      // Offsets measured around a rotation belong to the other geometry: drop any pending settle.
+      if (webTimer.current) clearTimeout(webTimer.current);
+      pendingTarget.current = null;
+      dragging.current = false;
+    }
+    if (landscape.current) return;
+    knownHeight.current = true;
+    setHeight(h);
+    // Back in portrait the content was laid out again: put the active trailer back on screen.
+    if (wasLandscape) listRef.current?.scrollToOffset({ offset: activeRef.current * h, animated: false });
+  }, [platform]);
   // Also dropped when the list is replaced, so a stale offset never settles on the new list.
   useEffect(() => () => { if (webTimer.current) clearTimeout(webTimer.current); }, [listKey]);
   const onIdleSettleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (landscape.current) return;
     const y = e.nativeEvent.contentOffset.y;
     if (webTimer.current) clearTimeout(webTimer.current);
     webTimer.current = setTimeout(() => {

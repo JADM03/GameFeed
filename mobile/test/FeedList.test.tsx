@@ -276,3 +276,82 @@ test('while scrubbing, the feed list cannot scroll', async () => {
   await fireEvent(bar, 'responderRelease', { nativeEvent: { locationX: 50 } });
   expect(screen.getByTestId('feed-pager').props.scrollEnabled).not.toBe(false);
 });
+
+describe('landscape layout', () => {
+  const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+  const layout = (width: number, height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height } } });
+  async function mountActive(onActiveChange: jest.Mock, active = 1) {
+    await render(
+      <FeedList
+        items={items} prices={prices} platform="native" active={active} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
+        tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
+      />,
+    );
+    await fireEvent(screen.getByTestId('feed-list'), 'layout', layout(400, 800));
+    return screen.getByTestId('feed-pager');
+  }
+  const rotate = (width: number, height: number) => fireEvent(screen.getByTestId('feed-list'), 'layout', layout(width, height));
+  beforeEach(() => { jest.useFakeTimers(); scrollTo.mockClear(); });
+  afterEach(() => jest.useRealTimers());
+
+  test('a landscape layout does not change the active trailer', async () => {
+    const onActiveChange = jest.fn();
+    const list = await mountActive(onActiveChange);
+    await rotate(800, 400);
+    // The list keeps its portrait page height: it is not resized to the landscape one.
+    await fireEvent(list, 'momentumScrollEnd', scroll(2000));
+    await fireEvent(list, 'scrollEndDrag', scroll(1600));
+    await fireEvent(list, 'scroll', scroll(1200));
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(onActiveChange).not.toHaveBeenCalled();
+  });
+
+  test('an idle settle scheduled just before the rotation cannot activate a page', async () => {
+    const onActiveChange = jest.fn();
+    const list = await mountActive(onActiveChange);
+    await fireEvent(list, 'scroll', scroll(1600));
+    await rotate(800, 400);
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(onActiveChange).not.toHaveBeenCalled();
+  });
+
+  test('a scrollToIndex during landscape does not activate either', async () => {
+    const onActiveChange = jest.fn();
+    const handle = createRef<FeedListHandle>();
+    await render(
+      <FeedList
+        ref={handle} items={items} prices={prices} platform="native" active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
+        tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
+      />,
+    );
+    await fireEvent(screen.getByTestId('feed-list'), 'layout', layout(400, 800));
+    await rotate(800, 400);
+    await act(async () => { handle.current!.scrollToIndex(2); });
+    expect(onActiveChange).not.toHaveBeenCalled();
+  });
+
+  test('back in portrait the list returns to the active trailer and scrolls decide again', async () => {
+    const onActiveChange = jest.fn();
+    const list = await mountActive(onActiveChange);
+    await rotate(800, 400);
+    await fireEvent(list, 'scroll', scroll(300));
+    await rotate(400, 800);
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 800, animated: false }));
+    // The stale offset scheduled while rotated is gone.
+    await act(async () => { jest.advanceTimersByTime(400); });
+    expect(onActiveChange).not.toHaveBeenCalled();
+    await fireEvent(list, 'momentumScrollEnd', scroll(1600));
+    expect(onActiveChange.mock.calls).toEqual([[2]]);
+  });
+});
+
+test('a feed that is wide from the start (web window, tablet) still lays out', async () => {
+  await render(
+    <FeedList
+      items={items} prices={prices} platform="native" active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
+      tracker={new ViewTracker()} onActiveChange={jest.fn()} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
+    />,
+  );
+  await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 1200, height: 700 } } });
+  expect(screen.getByTestId('feed-pager')).toBeTruthy();
+});
