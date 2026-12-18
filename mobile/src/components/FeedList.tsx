@@ -66,6 +66,8 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   // Target of a programmatic scroll still in flight: until it is reached (or the user grabs the
   // list) scroll-driven settles cannot activate any other page.
   const pendingTarget = useRef<number | null>(null);
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (pendingTimer.current) clearTimeout(pendingTimer.current); }, []);
   const dragging = useRef(false);
   const activate = useCallback((index: number | null) => {
     if (Date.now() - replacedAt.current < STALE_SCROLL_MS) return;
@@ -106,6 +108,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
     shownKey.current = listKey;
     replacedAt.current = Date.now();
     pendingTarget.current = null;
+    dragging.current = false;
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [listKey]);
 
@@ -116,8 +119,12 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   useImperativeHandle(ref, () => ({
     scrollToIndex(index: number) {
       listRef.current?.scrollToIndex({ index, animated: true });
+      pendingTarget.current = null;
       activateRef.current(index);
       pendingTarget.current = index;
+      // A scroll that produces no events (same page, clamped) must not leave the guard set.
+      if (pendingTimer.current) clearTimeout(pendingTimer.current);
+      pendingTimer.current = setTimeout(() => { pendingTarget.current = null; }, STALE_SCROLL_MS + 500);
     },
   }), []);
 
@@ -141,8 +148,15 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   const onIdleSettleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     if (webTimer.current) clearTimeout(webTimer.current);
-    webTimer.current = setTimeout(() => { if (!dragging.current) settle(y); }, WEB_SETTLE_MS);
+    webTimer.current = setTimeout(() => {
+      if (dragging.current) return;
+      // Scrolling stopped: the programmatic animation (if any) is over, whatever page it rests on.
+      pendingTarget.current = null;
+      settle(y);
+    }, WEB_SETTLE_MS);
   }, [settle]);
+  // A disabled list (scrubbing/zoom) reports no drag end.
+  useEffect(() => { if (scrubbing || zoomed) dragging.current = false; }, [scrubbing, zoomed]);
   const onScrollBeginDrag = useCallback(() => {
     dragging.current = true;
     pendingTarget.current = null;

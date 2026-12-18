@@ -99,12 +99,68 @@ test('scroll events at the old offset right after scrollToIndex do not revert th
   await act(async () => { handle.current!.scrollToIndex(2); });
   expect(onActiveChange.mock.calls).toEqual([[2]]);
   await fireEvent(list, 'scroll', scroll(0));
-  await act(async () => { jest.advanceTimersByTime(200); });
+  await act(async () => { jest.advanceTimersByTime(16); });
   await fireEvent(list, 'scroll', scroll(800));
-  await act(async () => { jest.advanceTimersByTime(200); });
+  await act(async () => { jest.advanceTimersByTime(16); });
   await fireEvent(list, 'scroll', scroll(1600));
   await act(async () => { jest.advanceTimersByTime(200); });
   expect(onActiveChange.mock.calls).toEqual([[2]]);
+  jest.useRealTimers();
+});
+
+async function renderHandle(platform: 'web' | 'native', onActiveChange: jest.Mock) {
+  const handle = createRef<FeedListHandle>();
+  await render(
+    <FeedList
+      ref={handle}
+      items={items} prices={prices} platform={platform} active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
+      tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
+    />,
+  );
+  await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+  return { handle, list: screen.getByTestId('feed-pager') };
+}
+
+test('web: a scroll that comes to rest elsewhere after scrollToIndex is followed', async () => {
+  jest.useFakeTimers();
+  const onActiveChange = jest.fn();
+  const { handle, list } = await renderHandle('web', onActiveChange);
+  await act(async () => { handle.current!.scrollToIndex(2); });
+  await fireEvent(list, 'scroll', scroll(2400));
+  await act(async () => { jest.advanceTimersByTime(200); });
+  expect(onActiveChange.mock.calls).toEqual([[2], [3]]);
+  jest.useRealTimers();
+});
+
+test('scrollToIndex to the current page does not block a later swipe', async () => {
+  jest.useFakeTimers();
+  const onActiveChange = jest.fn();
+  const { handle, list } = await renderHandle('web', onActiveChange);
+  await act(async () => { handle.current!.scrollToIndex(0); });
+  await fireEvent(list, 'scroll', scroll(1600));
+  await act(async () => { jest.advanceTimersByTime(200); });
+  expect(onActiveChange.mock.calls).toEqual([[2]]);
+  jest.useRealTimers();
+});
+
+test('the guard of a scrollToIndex without scroll events expires', async () => {
+  jest.useFakeTimers();
+  const onActiveChange = jest.fn();
+  const { handle, list } = await renderHandle('native', onActiveChange);
+  await act(async () => { handle.current!.scrollToIndex(2); });
+  await act(async () => { jest.advanceTimersByTime(1000); });
+  await fireEvent(list, 'momentumScrollEnd', scroll(2400));
+  expect(onActiveChange.mock.calls).toEqual([[2], [3]]);
+  jest.useRealTimers();
+});
+
+test('two scrollToIndex calls back to back each activate immediately', async () => {
+  jest.useFakeTimers();
+  const onActiveChange = jest.fn();
+  const { handle } = await renderHandle('native', onActiveChange);
+  await act(async () => { handle.current!.scrollToIndex(2); });
+  await act(async () => { handle.current!.scrollToIndex(3); });
+  expect(onActiveChange.mock.calls).toEqual([[2], [3]]);
   jest.useRealTimers();
 });
 
