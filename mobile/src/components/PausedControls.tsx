@@ -8,7 +8,7 @@ interface Props {
   size?: number;
 }
 
-/** Play icon centred over a paused trailer with a round volume button below; pressing it does not reach the video. */
+/** Play icon centred over a paused trailer with a round volume button just above it; pressing it does not reach the video. */
 export function PausedControls({ muted, onToggleMute, size = 64 }: Props) {
   const copy = useCopy();
   return (
@@ -30,7 +30,10 @@ export function PausedControls({ muted, onToggleMute, size = 64 }: Props) {
   );
 }
 
+/** Distance from the vertical centre to the button's bottom edge; clears the play icon (up to 64 pt tall, 32 from the centre). */
+const BUTTON_GAP = 32 + 16;
+
 const styles = StyleSheet.create({
-  wrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 20, pointerEvents: 'box-none' },
-  button: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
+  wrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' },
+  button: { position: 'absolute', bottom: '50%', marginBottom: BUTTON_GAP, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
 });
