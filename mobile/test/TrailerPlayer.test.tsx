@@ -1,4 +1,5 @@
 import { createRef } from 'react';
+import { Platform } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import * as expoVideo from 'expo-video';
 import { TrailerPlayer, type TrailerPlayerHandle } from '../src/components/TrailerPlayer';
@@ -124,4 +125,21 @@ test('leaving full screen restores the speed and keeps a playing trailer playing
 test('full screen opens in landscape and leaves when the phone is turned back to portrait', async () => {
   await render(<TrailerPlayer {...base} rate={1} />);
   expect(videoViews[0].props.fullscreenOptions).toEqual({ enable: true, orientation: 'landscape', autoExitOnRotate: true });
+});
+
+describe('video surface', () => {
+  const original = Platform.OS;
+  afterEach(() => { Platform.OS = original; });
+
+  test('uses a texture view on android', async () => {
+    Platform.OS = 'android';
+    await render(<TrailerPlayer {...base} rate={1} />);
+    expect(screen.getByTestId('video-view').props.surfaceType).toBe('textureView');
+  });
+
+  test('passes no surface type on ios', async () => {
+    Platform.OS = 'ios';
+    await render(<TrailerPlayer {...base} rate={1} />);
+    expect(screen.getByTestId('video-view').props.surfaceType).toBeUndefined();
+  });
 });

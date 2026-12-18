@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import type { ViewTracker } from '../feed/viewTracker';
 import { recordFirstFrame } from '../perf/metrics';
 
@@ -154,6 +154,8 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
         fullscreenOptions={FULLSCREEN_OPTIONS}
         onFullscreenEnter={onFullscreenEnter}
         onFullscreenExit={onFullscreenExit}
+        // A SurfaceView ignores the opacity of the hidden tab; a TextureView is hidden with it.
+        surfaceType={Platform.OS === 'android' ? 'textureView' : undefined}
         contentFit="contain"
         onFirstFrameRender={onFirstFrameRender}
       />
