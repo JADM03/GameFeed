@@ -3,7 +3,8 @@ import { renderWithSettings as render } from './helpers';
 import { Image } from 'expo-image';
 import * as expoVideo from 'expo-video';
 import { ScrollView } from 'react-native';
-import { FeedList } from '../src/components/FeedList';
+import { createRef } from 'react';
+import { FeedList, type FeedListHandle } from '../src/components/FeedList';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { catalog, prices } from './fixtures';
 
@@ -41,28 +42,82 @@ test('a drag that ends between pages waits for the momentum end', async () => {
 });
 
 test('a slow drag that snaps without momentum still changes the trailer', async () => {
+  jest.useFakeTimers();
   const onActiveChange = jest.fn();
   const list = await renderList(onActiveChange);
   await fireEvent(list, 'scrollEndDrag', scroll(300));
   expect(onActiveChange).not.toHaveBeenCalled();
   await fireEvent(list, 'scroll', scroll(800));
+  expect(onActiveChange).not.toHaveBeenCalled();
+  await act(async () => { jest.advanceTimersByTime(200); });
   expect(onActiveChange.mock.calls).toEqual([[1]]);
+  jest.useRealTimers();
 });
 
 test('chained fast swipes end on the last page', async () => {
+  jest.useFakeTimers();
   const onActiveChange = jest.fn();
   const list = await renderList(onActiveChange);
   await fireEvent(list, 'momentumScrollEnd', scroll(1120));
   expect(onActiveChange.mock.calls).toEqual([[1]]);
   await fireEvent(list, 'scroll', scroll(1600));
+  await act(async () => { jest.advanceTimersByTime(200); });
   expect(onActiveChange.mock.calls).toEqual([[1], [2]]);
+  jest.useRealTimers();
 });
 
-test('a scroll position between pages does not change the trailer', async () => {
+test('an aligned offset sampled mid-drag does not activate that page', async () => {
+  jest.useFakeTimers();
   const onActiveChange = jest.fn();
   const list = await renderList(onActiveChange);
-  await fireEvent(list, 'scroll', scroll(500));
+  await fireEvent(list, 'scrollBeginDrag', scroll(0));
+  await fireEvent(list, 'scroll', scroll(800));
+  await act(async () => { jest.advanceTimersByTime(50); });
+  await fireEvent(list, 'scroll', scroll(1100));
+  await act(async () => { jest.advanceTimersByTime(50); });
   expect(onActiveChange).not.toHaveBeenCalled();
+  await fireEvent(list, 'scrollEndDrag', scroll(1100));
+  await fireEvent(list, 'scroll', scroll(1600));
+  await act(async () => { jest.advanceTimersByTime(200); });
+  expect(onActiveChange.mock.calls).toEqual([[2]]);
+  jest.useRealTimers();
+});
+
+test('scroll events at the old offset right after scrollToIndex do not revert the target', async () => {
+  jest.useFakeTimers();
+  const onActiveChange = jest.fn();
+  const handle = createRef<FeedListHandle>();
+  await render(
+    <FeedList
+      ref={handle}
+      items={items} prices={prices} platform="native" active={0} muted paused={false} userPaused={false} onTogglePause={jest.fn()}
+      tracker={new ViewTracker()} onActiveChange={onActiveChange} onToggleMute={jest.fn()} onInfo={jest.fn()} listKey="all"
+    />,
+  );
+  await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
+  const list = screen.getByTestId('feed-pager');
+  await act(async () => { handle.current!.scrollToIndex(2); });
+  expect(onActiveChange.mock.calls).toEqual([[2]]);
+  await fireEvent(list, 'scroll', scroll(0));
+  await act(async () => { jest.advanceTimersByTime(200); });
+  await fireEvent(list, 'scroll', scroll(800));
+  await act(async () => { jest.advanceTimersByTime(200); });
+  await fireEvent(list, 'scroll', scroll(1600));
+  await act(async () => { jest.advanceTimersByTime(200); });
+  expect(onActiveChange.mock.calls).toEqual([[2]]);
+  jest.useRealTimers();
+});
+
+test('a scroll position is not activated while scrolling is still going on', async () => {
+  jest.useFakeTimers();
+  const onActiveChange = jest.fn();
+  const list = await renderList(onActiveChange);
+  await fireEvent(list, 'scroll', scroll(800));
+  await act(async () => { jest.advanceTimersByTime(100); });
+  await fireEvent(list, 'scroll', scroll(900));
+  await act(async () => { jest.advanceTimersByTime(100); });
+  expect(onActiveChange).not.toHaveBeenCalled();
+  jest.useRealTimers();
 });
 
 describe('filter change', () => {

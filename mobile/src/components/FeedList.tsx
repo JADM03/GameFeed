@@ -63,8 +63,16 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
   const replacedAt = useRef(-Infinity);
   // The single place that decides the active index: every path (scroll, drag end, momentum end,
   // web idle, programmatic advance) goes through it.
+  // Target of a programmatic scroll still in flight: until it is reached (or the user grabs the
+  // list) scroll-driven settles cannot activate any other page.
+  const pendingTarget = useRef<number | null>(null);
+  const dragging = useRef(false);
   const activate = useCallback((index: number | null) => {
     if (Date.now() - replacedAt.current < STALE_SCROLL_MS) return;
+    if (pendingTarget.current !== null && index !== null) {
+      if (index !== pendingTarget.current) return;
+      pendingTarget.current = null;
+    }
     if (index === null || index === settled.current) return;
     settled.current = index;
     onActiveChange(index);
@@ -82,14 +90,10 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
 
   // A drag released exactly on a page gets no momentum events on Android: settle it right away.
   const onScrollEndDrag = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => activate(alignedPageFor(e.nativeEvent.contentOffset.y, height, items.length)),
-    [activate, height, items.length],
-  );
-
-  // Slow drags that snap and chained flings may never report a momentum end on the page they
-  // finally rest on, but the scroll itself passes through its offset: adopt any aligned page.
-  const onNativeScroll = useCallback(
-    (e: NativeSyntheticEvent<NativeScrollEvent>) => activate(alignedPageFor(e.nativeEvent.contentOffset.y, height, items.length)),
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      dragging.current = false;
+      activate(alignedPageFor(e.nativeEvent.contentOffset.y, height, items.length));
+    },
     [activate, height, items.length],
   );
 
@@ -101,6 +105,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
     if (shownKey.current === listKey) return;
     shownKey.current = listKey;
     replacedAt.current = Date.now();
+    pendingTarget.current = null;
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [listKey]);
 
@@ -112,6 +117,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
     scrollToIndex(index: number) {
       listRef.current?.scrollToIndex({ index, animated: true });
       activateRef.current(index);
+      pendingTarget.current = index;
     },
   }), []);
 
@@ -127,15 +133,20 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
     Image.prefetch(urls).catch(() => {});
   }, [items, active]);
 
-  // react-native-web has no momentum events: settle once scrolling has been idle for a moment.
+  // Web has no momentum events and Android can skip them (slow snaps, chained flings): settle on
+  // the page the list rests on once scrolling has been idle for a moment. Never mid-drag.
   const webTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Also dropped when the list is replaced, so a stale offset never settles on the new list.
   useEffect(() => () => { if (webTimer.current) clearTimeout(webTimer.current); }, [listKey]);
-  const onWebScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const onIdleSettleScroll = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const y = e.nativeEvent.contentOffset.y;
     if (webTimer.current) clearTimeout(webTimer.current);
-    webTimer.current = setTimeout(() => settle(y), WEB_SETTLE_MS);
+    webTimer.current = setTimeout(() => { if (!dragging.current) settle(y); }, WEB_SETTLE_MS);
   }, [settle]);
+  const onScrollBeginDrag = useCallback(() => {
+    dragging.current = true;
+    pendingTarget.current = null;
+  }, []);
 
   const renderItem = useCallback(({ item, index }: ListRenderItemInfo<FeedEntry>) => isStub(item) ? (
     <StoreGameItem
@@ -199,7 +210,8 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
           drawDistance={height}
           onMomentumScrollEnd={onMomentumScrollEnd}
           onScrollEndDrag={platform === 'web' ? undefined : onScrollEndDrag}
-          onScroll={platform === 'web' ? onWebScroll : onNativeScroll}
+          onScrollBeginDrag={platform === 'web' ? undefined : onScrollBeginDrag}
+          onScroll={onIdleSettleScroll}
           scrollEventThrottle={platform === 'web' ? 32 : 16}
         />
       )}
