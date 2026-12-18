@@ -83,7 +83,7 @@ test('an aligned offset sampled mid-drag does not activate that page', async () 
   jest.useRealTimers();
 });
 
-test('scroll events at the old offset right after scrollToIndex do not revert the target', async () => {
+test('idle scroll events during a scrollToIndex animation end on the target page', async () => {
   jest.useFakeTimers();
   const onActiveChange = jest.fn();
   const handle = createRef<FeedListHandle>();
@@ -120,6 +120,17 @@ async function renderHandle(platform: 'web' | 'native', onActiveChange: jest.Moc
   await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
   return { handle, list: screen.getByTestId('feed-pager') };
 }
+
+test('scroll ends at the old offset right after scrollToIndex do not revert the target', async () => {
+  jest.useFakeTimers();
+  const onActiveChange = jest.fn();
+  const { handle, list } = await renderHandle('native', onActiveChange);
+  await act(async () => { handle.current!.scrollToIndex(2); });
+  await fireEvent(list, 'momentumScrollEnd', scroll(0));
+  await fireEvent(list, 'scrollEndDrag', scroll(800));
+  expect(onActiveChange.mock.calls).toEqual([[2]]);
+  jest.useRealTimers();
+});
 
 test('web: a scroll that comes to rest elsewhere after scrollToIndex is followed', async () => {
   jest.useFakeTimers();
