@@ -146,7 +146,7 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
       <View style={styles.body}>
         <Text style={styles.name}>{game.name}</Text>
         <PriceLine game={game} price={price} currency={currency} size="lg" />
-        <View style={styles.actionRow}>
+        <View testID="details-actions" style={styles.actionRow}>
           <CartButton game={game} price={price} currency={currency} variant="icon" />
           <SaveButton game={game} variant="tile" />
           <LikeButton game={game} variant="tile" />
@@ -192,7 +192,7 @@ function MissingDetails({ game: record }: { game: SavedGame }) {
       <View style={[styles.body, headerImage === '' && { paddingTop: insets.top + 64 }]}>
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.meta}>{copy.notInCatalog}</Text>
-        <View style={styles.actionRow}>
+        <View testID="details-actions" style={styles.actionRow}>
           <Pressable
             style={[styles.tile, saved && styles.tileOn]}
             onPress={toggle}
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
   timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
-  actionRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  actionRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   tileOn: { borderWidth: 1, borderColor: '#a4d007' },
   meta: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },

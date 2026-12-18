@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Linking } from 'react-native';
+import { Linking, StyleSheet } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import * as expoVideo from 'expo-video';
 import { ShareSheetContext } from '../src/social/ShareSheetProvider';
@@ -162,6 +162,26 @@ test('buttons show icons only', async () => {
     expect(screen.queryByText(text)).toBeNull();
   }
   expect(screen.getAllByText('0').length).toBeGreaterThan(0);
+});
+
+test('the button row spreads six tiles on one line without a fixed gap', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  const row = StyleSheet.flatten((await screen.findByTestId('details-actions')).props.style);
+  expect(row.flexDirection).toBe('row');
+  expect(row.justifyContent).toBe('space-between');
+  expect(row.flexWrap).toBeUndefined();
+  expect(row.gap).toBeUndefined();
+});
+
+test('a rejected openURL from Open in Steam does not throw', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
+  mockAppid = '10';
+  await renderDetails();
+  await fireEvent.press(await screen.findByLabelText(copy.openInSteam));
+  await Promise.resolve();
+  expect(open).toHaveBeenCalled();
+  open.mockRestore();
 });
 
 test('open in steam opens the store page', async () => {

@@ -8,7 +8,7 @@ export function SteamButton({ appid, variant = 'icon' }: { appid: number; varian
   return (
     <Pressable
       style={variant === 'icon' ? styles.icon : styles.row}
-      onPress={() => { void Linking.openURL(`https://store.steampowered.com/app/${appid}`); }}
+      onPress={() => { Linking.openURL(`https://store.steampowered.com/app/${appid}`).catch(() => {}); }}
       accessibilityRole="button"
       accessibilityLabel={copy.openInSteam}
       hitSlop={8}
