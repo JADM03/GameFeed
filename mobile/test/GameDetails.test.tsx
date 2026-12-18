@@ -151,12 +151,34 @@ test('the trailer does not play when active is false', async () => {
   expect(players[0].play).not.toHaveBeenCalled();
 });
 
+test('buttons show icons only', async () => {
+  mockAppid = '10';
+  await renderDetails();
+  expect(await screen.findByLabelText(copy.addToCart)).toBeTruthy();
+  expect(screen.getByLabelText(copy.save)).toBeTruthy();
+  expect(screen.getByLabelText(copy.share)).toBeTruthy();
+  expect(screen.getByLabelText(copy.openInSteam)).toBeTruthy();
+  for (const text of [copy.addToCart, copy.save, copy.saved, copy.share, copy.comments, copy.openInSteam]) {
+    expect(screen.queryByText(text)).toBeNull();
+  }
+  expect(screen.getAllByText('0').length).toBeGreaterThan(0);
+});
+
+test('open in steam opens the store page', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  mockAppid = '10';
+  await renderDetails();
+  await fireEvent.press(await screen.findByLabelText(copy.openInSteam));
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/10');
+  open.mockRestore();
+});
+
 test('a saved game missing from the catalog shows its saved image, name, the note and View on Steam, with no price or cart button', async () => {
   await renderView(50, { extra: <SaveOnMount saved={gone} /> });
   expect(await screen.findByText('Gone Game')).toBeTruthy();
   expect(screen.getByText(copy.notInCatalog)).toBeTruthy();
   expect(screen.getByTestId('details-image')).toBeTruthy();
-  expect(screen.getByLabelText(copy.viewOnSteam)).toBeTruthy();
+  expect(screen.getByLabelText(copy.openInSteam)).toBeTruthy();
   expect(screen.queryByLabelText(copy.addToCart)).toBeNull();
   expect(screen.queryByTestId('video-view')).toBeNull();
 });
@@ -164,7 +186,7 @@ test('a saved game missing from the catalog shows its saved image, name, the not
 test('View on Steam opens the store page', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
   await renderView(50, { extra: <SaveOnMount saved={gone} /> });
-  await fireEvent.press(await screen.findByLabelText(copy.viewOnSteam));
+  await fireEvent.press(await screen.findByLabelText(copy.openInSteam));
   expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/50');
   open.mockRestore();
 });
@@ -172,7 +194,7 @@ test('View on Steam opens the store page', async () => {
 test('a saved game missing from the catalog with no saved image shows the name and View on Steam without an image', async () => {
   await renderView(51, { extra: <SaveOnMount saved={goneNoImage} /> });
   expect(await screen.findByText('Gone Bare')).toBeTruthy();
-  expect(screen.getByLabelText(copy.viewOnSteam)).toBeTruthy();
+  expect(screen.getByLabelText(copy.openInSteam)).toBeTruthy();
   expect(screen.queryByTestId('details-image')).toBeNull();
 });
 
@@ -259,7 +281,7 @@ test('the details page shows the heart with its count and Share next to Save', a
   mockAppid = '10';
   await renderDetails();
   expect(await screen.findByLabelText(copy.like)).toBeTruthy();
-  expect(screen.getByText('0')).toBeTruthy();
+  expect(screen.getAllByText('0').length).toBeGreaterThan(0);
   expect(screen.getByLabelText(copy.share)).toBeTruthy();
   expect(screen.getByLabelText(copy.save)).toBeTruthy();
 });
@@ -286,7 +308,7 @@ test('the details page has the comments button with the count', async () => {
   mockAppid = '10';
   await renderDetails();
   expect(await screen.findByLabelText(copy.comments)).toBeTruthy();
-  expect(screen.getByText(`${copy.comments} (0)`)).toBeTruthy();
+  expect(screen.getAllByText('0')).toHaveLength(2);
 });
 
 test('a saved game that left the catalog opens comments as off catalog, with no number', async () => {
@@ -294,7 +316,7 @@ test('a saved game that left the catalog opens comments as off catalog, with no 
   try {
     await renderView(50, { extra: <SaveOnMount saved={gone} /> });
     await fireEvent.press(await screen.findByLabelText(copy.comments));
-    expect(screen.getByText(copy.comments)).toBeTruthy();
+    expect(screen.queryByText(/\d/)).toBeNull();
     expect(open).toHaveBeenCalledWith({ appid: 50, name: 'Gone Game', offCatalog: true });
   } finally {
     open.mockRestore();

@@ -2,11 +2,14 @@ import { Ionicons } from '@expo/vector-icons';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { estimateTotal, type CartItem } from '../src/cart/cart';
 import { useCart } from '../src/cart/CartProvider';
+import { ActionMenu } from '../src/components/ActionMenu';
 import { PriceLine } from '../src/components/GameOverlay';
+import { SteamButton } from '../src/components/SteamButton';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import { formatMoney } from '../src/format';
 import { useCopy } from '../src/settings/SettingsProvider';
@@ -17,6 +20,7 @@ export default function CartScreen() {
   const copy = useCopy();
   const cart = useCart();
   const catalog = useCatalog();
+  const [notice, setNotice] = useState(false);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const data = catalog.status === 'ready' ? catalog.data : null;
@@ -62,7 +66,7 @@ export default function CartScreen() {
             {withoutPrice > 0 && <Text style={styles.note}>{copy.noPriceInRegion(withoutPrice)}</Text>}
             <Pressable
               style={styles.steamButton}
-              onPress={() => router.push(`/steam?appids=${items.map((i) => i.appid).join(',')}`)}
+              onPress={() => setNotice(true)}
               accessibilityRole="button"
               accessibilityLabel={copy.takeToSteam}
             >
@@ -72,6 +76,14 @@ export default function CartScreen() {
           </View>
         </>
       )}
+      <ActionMenu
+        menu={notice ? {
+          title: copy.steamNoticeTitle,
+          message: copy.steamNoticeBody,
+          actions: [{ label: copy.continue, onPress: () => router.push(`/steam?appids=${items.map((i) => i.appid).join(',')}`) }],
+        } : null}
+        onClose={() => setNotice(false)}
+      />
     </View>
   );
 }
@@ -96,6 +108,7 @@ function CartRow({ item, game, prices, onRemove }: { item: CartItem; game?: Cata
           </View>
         )}
       </View>
+      <SteamButton appid={item.appid} />
       <Pressable style={styles.iconButton} onPress={onRemove} accessibilityRole="button" accessibilityLabel={copy.removeFromCart} hitSlop={8}>
         <Ionicons name="trash-outline" size={20} color="#fff" />
       </Pressable>

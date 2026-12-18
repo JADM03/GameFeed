@@ -8,7 +8,7 @@ import { enSettings, memoryStore } from './helpers';
 
 const g: CommentTarget = { appid: 9, name: 'Hades', comments: 1234 };
 
-async function setup(count: number | null, variant?: 'rail' | 'row') {
+async function setup(count: number | null, variant?: 'rail' | 'tile') {
   const open = jest.fn();
   const api: CommentsApi = { open, close: jest.fn(), target: null, countFor: () => count };
   await render(
@@ -34,12 +34,14 @@ test('rail: no number when the count is unknown', async () => {
   expect(screen.getByLabelText(en.comments)).toBeTruthy();
 });
 
-test('row: label with the count in parentheses, or just the label when unknown', async () => {
-  await setup(1234, 'row');
-  expect(screen.getByText(`${en.comments} (1.2K)`)).toBeTruthy();
+test('tile: only the icon and the count under it, nothing when unknown', async () => {
+  await setup(1234, 'tile');
+  expect(screen.getByText('1.2K')).toBeTruthy();
+  expect(screen.queryByText(en.comments)).toBeNull();
 });
 
-test('row without a number shows only the label', async () => {
-  await setup(null, 'row');
-  expect(screen.getByText(en.comments)).toBeTruthy();
+test('tile without a number shows no text', async () => {
+  await setup(null, 'tile');
+  expect(screen.queryByText(/\d/)).toBeNull();
+  expect(screen.getByLabelText(en.comments)).toBeTruthy();
 });

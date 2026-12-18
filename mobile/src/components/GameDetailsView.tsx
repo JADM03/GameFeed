@@ -4,7 +4,6 @@ import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCart } from '../cart/CartProvider';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { useMute } from '../feed/MuteProvider';
@@ -16,9 +15,11 @@ import { useSaved } from '../saved/SavedProvider';
 import { formatSpeed } from '../format';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { ErrorState } from './ErrorState';
-import { useSaveAction } from './FolderSheet';
 import { CommentButton } from './CommentButton';
+import { CartButton } from './CartButton';
 import { LikeButton } from './LikeButton';
+import { SaveButton } from './SaveButton';
+import { SteamButton } from './SteamButton';
 import { ShareButton } from './ShareButton';
 import { useToast } from './Toast';
 import { PriceLine } from './GameOverlay';
@@ -40,7 +41,7 @@ interface Props {
   onScrubbingChange?(scrubbing: boolean): void;
 }
 
-/** One game's details: trailer on top (tap pauses), price, cart, save; a saved game missing from the catalog shows its saved image, name, a note and "View on Steam". */
+/** One game's details: trailer on top (tap pauses), price and a row of icon buttons; a saved game missing from the catalog shows its saved image, name, a note and "Open in Steam". */
 export function GameDetailsView({ appid, active, focused, onScrubbingChange }: Props) {
   const catalog = useCatalog();
   const copy = useCopy();
@@ -74,9 +75,6 @@ type CatalogProps = {
 function CatalogDetails({ game, price, currency, active, focused, onScrubbingChange }: CatalogProps) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
-  const cart = useCart();
-  const { isSaved } = useSaved();
-  const toggleSave = useSaveAction();
   const { muted, toggleMute } = useMute();
   const { speed, setSpeed } = usePlayback();
   const { language } = useSettings().settings;
@@ -115,8 +113,6 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
     ],
   } : null, [menuOpen, copy, language, speed, setSpeed]);
 
-  const inCart = cart.has(game.appid);
-  const saved = isSaved(game.appid);
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} scrollEnabled={!scrubbing}>
       <Pressable testID="details-trailer" style={[styles.media, { marginTop: insets.top }]} onPress={() => setUserPaused((p) => !p)} onLongPress={failed ? undefined : () => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel={copy.gameDetails}>
@@ -150,31 +146,13 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
       <View style={styles.body}>
         <Text style={styles.name}>{game.name}</Text>
         <PriceLine game={game} price={price} currency={currency} size="lg" />
-        <Pressable
-          style={[styles.cartButton, inCart && styles.cartButtonOn]}
-          onPress={() => cart.add(game, price, currency)}
-          disabled={inCart}
-          accessibilityRole="button"
-          accessibilityLabel={inCart ? copy.inCart : copy.addToCart}
-          accessibilityState={{ disabled: inCart }}
-        >
-          <Ionicons name={inCart ? 'checkmark' : 'cart-outline'} size={22} color={inCart ? '#fff' : '#000'} />
-          <Text style={[styles.cartText, inCart && styles.cartTextOn]}>{inCart ? copy.inCart : copy.addToCart}</Text>
-        </Pressable>
-        <View style={styles.saveRow}>
-          <Pressable
-            style={[styles.saveButton, styles.saveGrow, saved && styles.saveButtonOn]}
-            onPress={() => toggleSave(game)}
-            accessibilityRole="button"
-            accessibilityLabel={saved ? copy.saved : copy.save}
-            accessibilityState={{ selected: saved }}
-          >
-            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
-            <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
-          </Pressable>
-          <LikeButton game={game} variant="row" />
-          <CommentButton game={game} variant="row" />
-          <ShareButton game={game} variant="row" />
+        <View style={styles.actionRow}>
+          <CartButton game={game} price={price} currency={currency} variant="icon" />
+          <SaveButton game={game} variant="tile" />
+          <LikeButton game={game} variant="tile" />
+          <CommentButton game={game} variant="tile" />
+          <ShareButton game={game} variant="tile" />
+          <SteamButton appid={game.appid} />
         </View>
         {game.releaseDateRaw !== '' && <Text style={styles.meta}>{game.releaseDateRaw}</Text>}
         {!game.comingSoon && <Text style={styles.meta}>{copy.reviews(game.reviewCount)}</Text>}
@@ -214,28 +192,20 @@ function MissingDetails({ game: record }: { game: SavedGame }) {
       <View style={[styles.body, headerImage === '' && { paddingTop: insets.top + 64 }]}>
         <Text style={styles.name}>{name}</Text>
         <Text style={styles.meta}>{copy.notInCatalog}</Text>
-        <Pressable
-          style={styles.cartButton}
-          onPress={() => { void Linking.openURL(`https://store.steampowered.com/app/${appid}`); }}
-          accessibilityRole="button"
-          accessibilityLabel={copy.viewOnSteam}
-        >
-          <Ionicons name="open-outline" size={22} color="#000" />
-          <Text style={styles.cartText}>{copy.viewOnSteam}</Text>
-        </Pressable>
-        <View style={styles.saveRow}>
+        <View style={styles.actionRow}>
           <Pressable
-            style={[styles.saveButton, styles.saveGrow, saved && styles.saveButtonOn]}
+            style={[styles.tile, saved && styles.tileOn]}
             onPress={toggle}
             accessibilityRole="button"
             accessibilityLabel={saved ? copy.saved : copy.save}
             accessibilityState={{ selected: saved }}
+            hitSlop={8}
           >
-            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={22} color={saved ? '#a4d007' : '#fff'} />
-            <Text style={styles.saveText}>{saved ? copy.saved : copy.save}</Text>
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={24} color={saved ? '#a4d007' : '#fff'} />
           </Pressable>
-          <CommentButton game={{ appid, name, offCatalog: true }} variant="row" />
-          <ShareButton game={{ appid, name }} variant="row" />
+          <CommentButton game={{ appid, name, offCatalog: true }} variant="tile" />
+          <ShareButton game={{ appid, name }} variant="tile" />
+          <SteamButton appid={appid} />
         </View>
       </View>
     </ScrollView>
@@ -259,15 +229,9 @@ const styles = StyleSheet.create({
   timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
-  cartButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007', marginTop: 6 },
-  cartButtonOn: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  cartText: { color: '#000', fontSize: 17, fontWeight: '700' },
-  cartTextOn: { color: '#fff' },
-  saveButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)' },
-  saveRow: { flexDirection: 'row', gap: 10 },
-  saveGrow: { flex: 1 },
-  saveButtonOn: { borderWidth: 1, borderColor: '#a4d007' },
-  saveText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  actionRow: { flexDirection: 'row', gap: 10, marginTop: 6 },
+  tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
+  tileOn: { borderWidth: 1, borderColor: '#a4d007' },
   meta: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   tag: { color: '#fff', fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },

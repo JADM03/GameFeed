@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { RegionPrices } from '@shared/catalog';
 import CartScreen from '../app/cart';
@@ -63,6 +64,7 @@ test('cart screen: current prices, total, price-at-add comparison only in same c
   expect(screen.getByText(copy.noPriceInRegion(1))).toBeTruthy();
 
   await fireEvent.press(screen.getByLabelText(copy.takeToSteam));
+  await fireEvent.press(screen.getByLabelText(copy.continue));
   expect(mockPush).toHaveBeenCalledWith('/steam?appids=10,11,12,13');
 
   await fireEvent.press(screen.getAllByLabelText(copy.removeFromCart)[1]);
@@ -93,4 +95,42 @@ test('empty cart shows the empty message and no Steam button', async () => {
   expect(screen.queryByLabelText(copy.takeToSteam)).toBeNull();
   await fireEvent.press(screen.getByLabelText(copy.back));
   expect(mockBack).toHaveBeenCalled();
+});
+
+const twoItems = { '10': item(10, { name: 'Alpha', addedAt: 2 }), '11': item(11, { name: 'Beta', addedAt: 1 }) };
+
+test('each game can be opened in steam', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+  await renderCart(twoItems);
+  await screen.findByText('Alpha');
+  const buttons = screen.getAllByLabelText(copy.openInSteam);
+  expect(buttons).toHaveLength(2);
+  await fireEvent.press(buttons[0]);
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/10');
+  open.mockRestore();
+});
+
+test('add all shows the notice first', async () => {
+  await renderCart(twoItems);
+  await fireEvent.press(await screen.findByLabelText(copy.takeToSteam));
+  expect(screen.getByText(copy.steamNoticeTitle)).toBeTruthy();
+  expect(screen.getByText(copy.steamNoticeBody)).toBeTruthy();
+  expect(mockPush).not.toHaveBeenCalled();
+});
+
+test('continue goes to the guided page', async () => {
+  await renderCart(twoItems);
+  await fireEvent.press(await screen.findByLabelText(copy.takeToSteam));
+  await fireEvent.press(screen.getByLabelText(copy.continue));
+  expect(mockPush).toHaveBeenCalledWith('/steam?appids=10,11');
+});
+
+test('cancel stays', async () => {
+  await renderCart(twoItems);
+  await fireEvent.press(await screen.findByLabelText(copy.takeToSteam));
+  await fireEvent.press(screen.getByText(copy.cancel));
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(screen.queryByText(copy.steamNoticeTitle)).toBeNull();
+  expect(screen.getByText('Alpha')).toBeTruthy();
+  expect(screen.getByText('Beta')).toBeTruthy();
 });
