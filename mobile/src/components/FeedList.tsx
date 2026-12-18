@@ -3,7 +3,6 @@ import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/
 import { Image } from 'expo-image';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { useCart } from '../cart/CartProvider';
 import type { Platform } from '../feed/eligibility';
 import { activeIndexFor, alignedPageFor, isMounted } from '../feed/pager';
 import type { ViewTracker } from '../feed/viewTracker';
@@ -50,7 +49,6 @@ const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
 export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, listKey }, ref) {
-  const { add } = useCart();
   const [height, setHeight] = useState(0);
   const [scrubbing, setScrubbing] = useState(false);
   const [zoomed, setZoomed] = useState(false);
@@ -130,8 +128,6 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
     webTimer.current = setTimeout(() => settle(y), WEB_SETTLE_MS);
   }, [settle]);
 
-  const onAddToCart = useCallback((g: CatalogGame) => add(g, prices.prices[String(g.appid)], prices.currency), [add, prices]);
-
   const renderItem = useCallback(({ item, index }: ListRenderItemInfo<FeedEntry>) => isStub(item) ? (
     <StoreGameItem
       stub={item}
@@ -166,7 +162,6 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       userPaused={userPaused}
       onToggleMute={onToggleMute}
       onTogglePause={onTogglePause}
-      onAddToCart={onAddToCart}
       onInfo={onInfo}
       onNotInterested={onNotInterested}
       discover={discover}
@@ -175,7 +170,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, userPaused, onAddToCart, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, tracker, platform]);
+  ), [prices, height, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, tracker, platform]);
 
   return (
     <View style={styles.container} onLayout={onLayout} testID="feed-list">

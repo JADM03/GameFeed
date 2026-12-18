@@ -25,7 +25,7 @@ function makeProps() {
   };
   return {
     game, prices: itemPrices, height: 800, mounted: true, active: true, muted: true, paused: false,
-    userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onAddToCart: jest.fn(), onInfo: jest.fn(),
+    userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onInfo: jest.fn(),
     onZoomChange: jest.fn(), tracker: tracker as unknown as ViewTracker, platform: 'native' as const,
   };
 }
@@ -164,7 +164,7 @@ describe('pinch zoom', () => {
     expect(props.onTogglePause).toHaveBeenCalledTimes(1);
     await fireEvent.press(item);
     await fireEvent.press(item);
-    expect(props.onAddToCart).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('heart-burst')).toBeTruthy();
     expect(props.onTogglePause).toHaveBeenCalledTimes(1);
   });
 

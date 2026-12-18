@@ -42,19 +42,18 @@ describe('inside a trailer', () => {
       start: jest.fn(), progress: jest.fn(), ended: jest.fn(), errored: jest.fn(),
       pause: jest.fn(), resume: jest.fn(), finish: jest.fn(), currentAppid: catalog[0].appid as number | null,
     };
-    const onAddToCart = jest.fn();
     const onTogglePause = jest.fn();
     await render(
       <TrailerItem
         game={catalog[0]} prices={prices} height={800} mounted={false} active={false} muted paused={false} userPaused={false}
-        onToggleMute={jest.fn()} onTogglePause={onTogglePause} onAddToCart={onAddToCart} onInfo={jest.fn()}
+        onToggleMute={jest.fn()} onTogglePause={onTogglePause} onInfo={jest.fn()}
         tracker={tracker as unknown as ViewTracker} platform="native"
       />,
     );
     await fireEvent.press(screen.getByLabelText(copy.save));
     await fireEvent.press(screen.getByLabelText(copy.saved));
     await act(async () => { jest.advanceTimersByTime(500); });
-    expect(onAddToCart).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('heart-burst')).toBeNull();
     expect(onTogglePause).not.toHaveBeenCalled();
   });
 });

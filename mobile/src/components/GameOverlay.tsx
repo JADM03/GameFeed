@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
 import { FullScreenButton } from './FullScreenButton';
+import { CartButton } from './CartButton';
 import { CommentButton } from './CommentButton';
 import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
@@ -18,8 +19,10 @@ interface Props {
   onInfo(): void;
   /** Shown in the rail when there is a player to enlarge. */
   onFullScreen?(): void;
-  /** Discover only: the answer buttons shown above Save. */
-  answers?: { interested: boolean; onNotInterested(): void; onInterested(): void };
+  /** Discover only: the X shown above the heart. */
+  answers?: { onNotInterested(): void };
+  /** The feed heart (a like, plus «Interested» in Discover); without it the heart is a plain like. */
+  heart?: { filled: boolean; toggle(): void };
 }
 
 const MAX_GENRES = 3;
@@ -43,7 +46,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   );
 }
 
-export function GameOverlay({ game, price, currency, onInfo, onFullScreen, answers }: Props) {
+export function GameOverlay({ game, price, currency, onInfo, onFullScreen, answers, heart }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   return (
@@ -61,26 +64,15 @@ export function GameOverlay({ game, price, currency, onInfo, onFullScreen, answe
       </View>
       <View style={[styles.actions, { bottom: insets.bottom + INFO_LIFT }]}>
         {answers && (
-          <>
-            <Pressable style={styles.action} onPress={answers.onNotInterested} accessibilityRole="button" accessibilityLabel={copy.notInterested} hitSlop={8}>
-              <Ionicons name="close-circle-outline" size={30} color="#fff" />
-            </Pressable>
-            <Pressable
-              style={styles.action}
-              onPress={answers.onInterested}
-              accessibilityRole="button"
-              accessibilityLabel={copy.interested}
-              accessibilityState={{ selected: answers.interested }}
-              hitSlop={8}
-            >
-              <Ionicons name={answers.interested ? 'heart' : 'heart-outline'} size={26} color={answers.interested ? '#a4d007' : '#fff'} />
-            </Pressable>
-          </>
+          <Pressable style={styles.action} onPress={answers.onNotInterested} accessibilityRole="button" accessibilityLabel={copy.notInterested} hitSlop={8}>
+            <Ionicons name="close-circle-outline" size={30} color="#fff" />
+          </Pressable>
         )}
-        <LikeButton game={game} />
+        <LikeButton game={game} filled={heart?.filled} onPress={heart?.toggle} />
         <CommentButton game={game} />
         <SaveButton game={game} />
         <ShareButton game={game} />
+        <CartButton game={game} price={price} currency={currency} />
         {onFullScreen && <FullScreenButton style={styles.action} onPress={onFullScreen} />}
         <Pressable style={styles.action} onPress={onInfo} accessibilityRole="button" accessibilityLabel={copy.gameDetails} hitSlop={8}>
           <Ionicons name="information-circle-outline" size={28} color="#fff" />

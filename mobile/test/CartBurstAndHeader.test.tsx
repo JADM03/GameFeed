@@ -1,17 +1,17 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { CartBurst } from '../src/components/CartBurst';
+import { HeartBurst } from '../src/components/HeartBurst';
 import { HeaderActions } from '../src/components/HeaderActions';
 import { en as copy } from '../src/i18n/strings';
 import { renderWithSettings as render } from './helpers';
 
 test('burst renders only after a trigger, never takes touches, and replays on each increment', async () => {
-  await render(<CartBurst trigger={0} />);
-  expect(screen.queryByTestId('cart-burst')).toBeNull();
-  await screen.rerender(<CartBurst trigger={1} />);
-  expect(screen.getByTestId('cart-burst')).toBeTruthy();
-  expect(screen.getByTestId('cart-burst').props.style).toBeTruthy();
-  await screen.rerender(<CartBurst trigger={2} />);
-  expect(screen.getByTestId('cart-burst')).toBeTruthy();
+  await render(<HeartBurst trigger={0} />);
+  expect(screen.queryByTestId('heart-burst')).toBeNull();
+  await screen.rerender(<HeartBurst trigger={1} />);
+  expect(screen.getByTestId('heart-burst')).toBeTruthy();
+  expect(screen.getByTestId('heart-burst').props.style).toBeTruthy();
+  await screen.rerender(<HeartBurst trigger={2} />);
+  expect(screen.getByTestId('heart-burst')).toBeTruthy();
 });
 
 test('header shows the count badge only when the cart has items and routes presses', async () => {

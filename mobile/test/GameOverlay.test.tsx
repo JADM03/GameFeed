@@ -41,16 +41,22 @@ test('has no volume button', async () => {
   expect(screen.queryByLabelText('Sound on')).toBeNull();
   expect(screen.queryByLabelText('Sound off')).toBeNull();
 });
-test('the side buttons are Like, Comments, Save, Share, Info in that order', async () => {
+const railLabels = () => screen.getAllByRole('button').map((n) => n.props.accessibilityLabel ?? n.props['aria-label']);
+test('for you rail order', async () => {
   await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} />);
-  const labels = screen.getAllByRole('button').map((n) => n.props.accessibilityLabel ?? n.props['aria-label']);
-  expect(labels).toEqual(['Like', 'Comments', 'Save', 'Share', 'Game details']);
-  expect(screen.queryByLabelText('Add to cart')).toBeNull();
+  expect(railLabels()).toEqual(['Like', 'Comments', 'Save', 'Share', 'Add to cart', 'Game details']);
 });
-test('with answers the rail starts with them, then heart, comments, Save, Share', async () => {
-  const answers = { interested: false, onNotInterested: jest.fn(), onInterested: jest.fn() };
-  await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} onFullScreen={jest.fn()} answers={answers} />);
-  const labels = screen.getAllByRole('button').map((n) => n.props.accessibilityLabel ?? n.props['aria-label']);
-  expect(labels.slice(0, 6)).toEqual(['Not interested', 'Interested', 'Like', 'Comments', 'Save', 'Share']);
-  expect(labels.slice(-1)).toEqual(['Game details']);
+test('discover rail order', async () => {
+  await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} answers={{ onNotInterested: jest.fn() }} />);
+  expect(railLabels()).toEqual(['Not interested', 'Like', 'Comments', 'Save', 'Share', 'Add to cart', 'Game details']);
+});
+test('no interested button', async () => {
+  await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} answers={{ onNotInterested: jest.fn() }} />);
+  expect(screen.queryByLabelText('Interested')).toBeNull();
+});
+test('the heart takes its state and action from the feed heart', async () => {
+  const toggle = jest.fn();
+  await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} heart={{ filled: true, toggle }} />);
+  await fireEvent.press(screen.getByLabelText('Unlike'));
+  expect(toggle).toHaveBeenCalledTimes(1);
 });

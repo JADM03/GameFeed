@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { renderWithSettings as render } from './helpers';
 import { Platform } from 'react-native';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
@@ -73,16 +73,13 @@ describe('on web', () => {
 describe('cart header', () => {
   afterEach(() => jest.useRealTimers());
 
-  test('shows the cart count after a double tap and navigates to cart and settings', async () => {
+  test('shows the cart count after adding from the rail and navigates to cart and settings', async () => {
     await renderFeedScreen({ catalog: catalogWithoutUpcoming });
     await screen.findByTestId('feed-list');
     expect(screen.queryByText('1')).toBeNull();
     await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
-    jest.useFakeTimers();
     const [first] = screen.getAllByTestId('trailer-item');
-    await fireEvent.press(first);
-    await fireEvent.press(first);
-    await act(async () => { jest.advanceTimersByTime(300); });
+    await fireEvent.press(within(first).getByLabelText(copy.addToCart));
     expect(screen.getByText('1')).toBeTruthy();
     expect(screen.getByLabelText(`${copy.cart} (1)`)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText(`${copy.cart} (1)`));

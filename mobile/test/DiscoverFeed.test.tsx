@@ -142,13 +142,13 @@ test('interested saves to the Me interesa folder, raises its genres, marks the b
   await openDiscover();
   const [first] = names();
   const id = appidOf(first);
-  await press(first, copy.interested);
+  await press(first, copy.like);
   expect(probe.saved.games[String(id)].folders).toEqual([INTERESTED]);
   const genre = id % 2 === 1 ? 'Action' : 'RPG';
   expect(probe.profile.weights[genre]).toBe(3);
-  expect(within(itemFor(first)).getByRole('button', { name: copy.interested, selected: true })).toBeTruthy();
+  expect(within(itemFor(first)).getByRole('button', { name: copy.unlike, selected: true })).toBeTruthy();
   expect(advances()).toHaveLength(0);
-  await press(first, copy.interested);
+  await press(first, copy.unlike);
   expect(probe.profile.weights[genre]).toBe(3);
 });
 

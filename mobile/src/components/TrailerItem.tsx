@@ -15,7 +15,7 @@ import type { ViewTracker } from '../feed/viewTracker';
 import { formatSpeed } from '../format';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
-import { CartBurst } from './CartBurst';
+import { HeartBurst } from './HeartBurst';
 import { GameOverlay } from './GameOverlay';
 import { PausedControls } from './PausedControls';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
@@ -34,7 +34,6 @@ export interface TrailerItemProps {
   userPaused: boolean;
   onToggleMute(): void;
   onTogglePause(): void;
-  onAddToCart(game: CatalogGame): void;
   onInfo(appid: number): void;
   /** Answer from the long-press menu; the side buttons (Discover) need it. */
   onNotInterested?(game: CatalogGame): void;
@@ -48,7 +47,7 @@ export interface TrailerItemProps {
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, discover = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested, discover = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const heart = useFeedHeart(game, discover);
   const { language } = useSettings().settings;
@@ -80,12 +79,12 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
 
   const [burst, setBurst] = useState(0);
   // The detector always calls the latest handlers, so it only has to be recreated per game.
-  const handlers = useRef({ onTogglePause, onAddToCart });
-  handlers.current = { onTogglePause, onAddToCart };
+  const handlers = useRef({ onTogglePause, addHeart: heart.add });
+  handlers.current = { onTogglePause, addHeart: heart.add };
   const detector = useMemo(() => createTapDetector({
     onSingle: () => handlers.current.onTogglePause(),
-    onDouble: () => { handlers.current.onAddToCart(game); setBurst((n) => n + 1); },
-  }), [game]);
+    onDouble: () => { handlers.current.addHeart(); setBurst((n) => n + 1); },
+  }), [game.appid]);
   // A pending single tap must not pause or resume after unmount or once the item is no longer active.
   useEffect(() => { if (!active) detector.cancel(); }, [active, detector]);
   useEffect(() => detector.cancel, [detector]);
@@ -269,7 +268,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         currency={prices.currency}
         onInfo={() => onInfo(game.appid)}
         onFullScreen={mounted && !failed ? () => { void playerRef.current?.enterFullscreen(); } : undefined}
-        answers={discover && onNotInterested ? { interested: heart.filled, onNotInterested: () => onNotInterested(game), onInterested: heart.toggle } : undefined}
+        answers={discover && onNotInterested ? { onNotInterested: () => onNotInterested(game) } : undefined}
+        heart={heart}
       />}
       {active && mounted && !failed && (
         <View testID="timeline-bar" style={[styles.timeline, { bottom: insets.bottom }]}>
@@ -285,7 +285,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         </View>
       )}
       <ActionMenu menu={menu} onClose={() => setMenuOpen(false)} />
-      <CartBurst trigger={burst} />
+      <HeartBurst trigger={burst} />
     </Pressable>
   );
 }

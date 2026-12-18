@@ -33,7 +33,7 @@ function makeProps() {
   };
   return {
     game: catalog[0], prices: itemPrices, height: 800, mounted: true, active: true, muted: true, paused: false,
-    userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onAddToCart: jest.fn(), onInfo: jest.fn(),
+    userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onInfo: jest.fn(),
     tracker: tracker as unknown as ViewTracker, platform: 'native' as const,
   };
 }
@@ -169,14 +169,14 @@ describe('holding the screen', () => {
     await fireEvent.press(item);
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     expect(props.onTogglePause).not.toHaveBeenCalled();
-    expect(props.onAddToCart).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('heart-burst')).toBeNull();
     // Plain taps are untouched.
     await fireEvent.press(item);
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     expect(props.onTogglePause).toHaveBeenCalledTimes(1);
     await fireEvent.press(item);
     await fireEvent.press(item);
-    expect(props.onAddToCart).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('heart-burst')).toBeTruthy();
   });
 
   test('the timeline is outside the long press area, so a held scrub never starts 2x or the menu', async () => {

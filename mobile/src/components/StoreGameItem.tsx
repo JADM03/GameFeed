@@ -18,7 +18,7 @@ import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
 import { TrailerItem, type TrailerItemProps } from './TrailerItem';
 
-export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted' | 'onAddToCart'> {
+export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted'> {
   stub: StoreStub;
   /** The item is within the preload window: its details are fetched even before it is active. */
   near: boolean;
@@ -94,7 +94,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
   }, [cart, result, prices.currency]);
 
   if (playable && game) {
-    return <TrailerItem {...rest} game={game} onInfo={openSteam} onNotInterested={onNotInterested} prices={merged} height={height} mounted={near || active} active={active} onAddToCart={addToCart} tracker={tracker} platform={platform as Platform} />;
+    return <TrailerItem {...rest} game={game} onInfo={openSteam} onNotInterested={onNotInterested} prices={merged} height={height} mounted={near || active} active={active} tracker={tracker} platform={platform as Platform} />;
   }
 
   const price: PriceEntry | undefined = result?.price ?? undefined;

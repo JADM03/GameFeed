@@ -2,8 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
 
-/** A cart icon that grows and fades out each time `trigger` increases. Never takes touches. */
-export function CartBurst({ trigger }: { trigger: number }) {
+/** A red heart that grows and fades out each time `trigger` increases. Never takes touches. */
+export function HeartBurst({ trigger }: { trigger: number }) {
   const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (trigger === 0) return;
@@ -17,8 +17,8 @@ export function CartBurst({ trigger }: { trigger: number }) {
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1.6] });
   const opacity = progress.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 0] });
   return (
-    <Animated.View testID="cart-burst" style={[styles.burst, { opacity, transform: [{ scale }] }]}>
-      <Ionicons name="cart" size={96} color="#fff" />
+    <Animated.View testID="heart-burst" style={[styles.burst, { opacity, transform: [{ scale }] }]}>
+      <Ionicons name="heart" size={96} color="#ff3b5c" />
     </Animated.View>
   );
 }

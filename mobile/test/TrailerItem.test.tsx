@@ -1,4 +1,9 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import * as React from 'react';
+import { Text } from 'react-native';
+import { useCart } from '../src/cart/CartProvider';
+import { useSaved } from '../src/saved/SavedProvider';
+import { LikesContext } from '../src/social/LikesProvider';
 import { renderWithSettings as render } from './helpers';
 import * as expoVideo from 'expo-video';
 import * as overlayModule from '../src/components/GameOverlay';
@@ -18,7 +23,7 @@ function makeProps() {
   };
   return {
     game: catalog[0], prices, height: 800, mounted: true, active: true, muted: true, paused: false,
-    userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onAddToCart: jest.fn(), onInfo: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
+    userPaused: false, onTogglePause: jest.fn(), onToggleMute: jest.fn(), onInfo: jest.fn(), tracker: tracker as unknown as ViewTracker & typeof tracker, platform: 'native' as const,
   };
 }
 let props = makeProps();
@@ -80,7 +85,6 @@ describe('double tap and cart', () => {
     await wait(1);
     expect(props.onTogglePause).toHaveBeenCalledTimes(1);
     expect(props.onToggleMute).not.toHaveBeenCalled();
-    expect(props.onAddToCart).not.toHaveBeenCalled();
   });
 
   test('shows the play icon while userPaused', async () => {
@@ -105,18 +109,44 @@ describe('double tap and cart', () => {
     expect(props.onTogglePause).not.toHaveBeenCalled();
   });
 
-  test('a double tap adds to cart and does not toggle pause', async () => {
-    await render(<TrailerItem {...props} />);
-    expect(screen.queryByTestId('cart-burst')).toBeNull();
+  const doubleTap = async () => {
     await fireEvent.press(screen.getByTestId('trailer-item'));
     await wait(100);
     await fireEvent.press(screen.getByTestId('trailer-item'));
     await wait(500);
-    expect(props.onAddToCart).toHaveBeenCalledTimes(1);
-    expect(props.onAddToCart).toHaveBeenCalledWith(props.game);
+  };
+  // A likes API that remembers, so the heart can be seen filling.
+  function StatefulLikes({ initial = false, children }: { initial?: boolean; children: React.ReactNode }) {
+    const [liked, setLiked] = React.useState(initial);
+    const api = React.useMemo(() => ({ isLiked: () => liked, count: (x: { likes?: number }) => x.likes ?? 0, toggle: () => setLiked((v) => !v) }), [liked]);
+    return <LikesContext.Provider value={api}>{children}</LikesContext.Provider>;
+  }
+  const Count = () => <Text testID="cart-count">{String(useCart().count)}</Text>;
+
+  test('double tap likes', async () => {
+    await render(<StatefulLikes><TrailerItem {...props} /><Count /></StatefulLikes>);
+    expect(screen.queryByTestId('heart-burst')).toBeNull();
+    expect(screen.getByLabelText(copy.like)).toBeTruthy();
+    await doubleTap();
+    expect(screen.getByLabelText(copy.unlike)).toBeTruthy();
+    expect(screen.getByTestId('cart-count').props.children).toBe('0');
     expect(props.onTogglePause).not.toHaveBeenCalled();
     expect(props.onToggleMute).not.toHaveBeenCalled();
-    expect(screen.getByTestId('cart-burst')).toBeTruthy();
+    expect(screen.getByTestId('heart-burst')).toBeTruthy();
+  });
+  test('double tap on a liked game keeps the like', async () => {
+    await render(<StatefulLikes initial><TrailerItem {...props} /></StatefulLikes>);
+    await doubleTap();
+    expect(screen.getByLabelText(copy.unlike)).toBeTruthy();
+    expect(screen.getByTestId('heart-burst')).toBeTruthy();
+  });
+  test('double tap in discover likes and marks interested', async () => {
+    const saved: { current: ReturnType<typeof useSaved> | null } = { current: null };
+    const Probe = () => { saved.current = useSaved(); return null; };
+    await render(<StatefulLikes><TrailerItem {...props} discover onNotInterested={jest.fn()} /><Probe /></StatefulLikes>);
+    await doubleTap();
+    expect(screen.getByLabelText(copy.unlike)).toBeTruthy();
+    expect(saved.current?.state.games[String(props.game.appid)]?.folders).toContain('interested');
   });
   test('a pending single tap is dropped when the item stops being active or unmounts', async () => {
     await render(<TrailerItem {...props} />);
@@ -130,11 +160,10 @@ describe('double tap and cart', () => {
     await wait(500);
     expect(props.onTogglePause).not.toHaveBeenCalled();
   });
-  test('the overlay has no cart button', async () => {
-    await render(<TrailerItem {...props} />);
-    expect(screen.queryByLabelText(copy.addToCart)).toBeNull();
-    expect(screen.queryByLabelText(copy.removeFromCart)).toBeNull();
-    expect(screen.getByLabelText(copy.save)).toBeTruthy();
+  test('the overlay has a cart button that adds the game', async () => {
+    await render(<><TrailerItem {...props} /><Count /></>);
+    await fireEvent.press(screen.getByLabelText(copy.addToCart));
+    expect(screen.getByTestId('cart-count').props.children).toBe('1');
   });
 });
 test('leaving the preload window releases the player', async () => {

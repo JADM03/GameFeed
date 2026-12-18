@@ -48,3 +48,19 @@ test('Spanish labels and count format', async () => {
   expect(screen.getByLabelText(es.like)).toBeTruthy();
   expect(screen.getByText('1,2 K')).toBeTruthy();
 });
+
+test('onPress and filled replace the like action and state; the count stays the like count', async () => {
+  const toggle = jest.fn();
+  const onPress = jest.fn();
+  const api: LikesApi = { isLiked: () => false, count: (x) => x.likes ?? 0, toggle };
+  await render(
+    <SettingsProvider initial={enSettings} store={memoryStore()}>
+      <LikesContext.Provider value={api}><LikeButton game={g} filled onPress={onPress} /></LikesContext.Provider>
+    </SettingsProvider>,
+  );
+  expect(icon().glyph).toBe(glyph('heart'));
+  expect(screen.getByText('1.2K')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText(en.unlike));
+  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(toggle).not.toHaveBeenCalled();
+});

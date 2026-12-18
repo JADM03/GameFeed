@@ -8,16 +8,24 @@ import { useLikes } from '../social/LikesProvider';
 const RED = '#ff3b5c';
 
 /** Heart with the like count. `rail` is the round side button (count under the icon); `row` sits beside Save on the details page. */
-export function LikeButton({ game, variant = 'rail', style }: { game: CatalogGame; variant?: 'rail' | 'row'; style?: StyleProp<ViewStyle> }) {
+export function LikeButton({ game, variant = 'rail', style, onPress, filled }: {
+  game: CatalogGame;
+  variant?: 'rail' | 'row';
+  style?: StyleProp<ViewStyle>;
+  /** Replaces the plain like (the feed heart also marks «Interested» in Discover). */
+  onPress?(): void;
+  /** Replaces the liked state for the icon and label; the count is the like count either way. */
+  filled?: boolean;
+}) {
   const copy = useCopy();
   const { settings } = useSettings();
   const likes = useLikes();
-  const liked = likes.isLiked(game.appid);
+  const liked = filled ?? likes.isLiked(game.appid);
   const count = formatCount(likes.count(game), settings.language);
   return (
     <Pressable
       style={[variant === 'rail' ? styles.rail : styles.row, style]}
-      onPress={() => likes.toggle(game)}
+      onPress={onPress ?? (() => likes.toggle(game))}
       accessibilityRole="button"
       accessibilityLabel={liked ? copy.unlike : copy.like}
       accessibilityState={{ selected: liked }}
