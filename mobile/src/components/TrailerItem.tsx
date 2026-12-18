@@ -9,6 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { pickSource, type Platform } from '../feed/eligibility';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { createTapDetector } from '../feed/tap';
+import { useFeedHeart } from '../feed/useFeedHeart';
 import { clampPan, clampScale, SNAP_MS, ZOOM_ON } from '../feed/zoom';
 import type { ViewTracker } from '../feed/viewTracker';
 import { formatSpeed } from '../format';
@@ -35,21 +36,21 @@ export interface TrailerItemProps {
   onTogglePause(): void;
   onAddToCart(game: CatalogGame): void;
   onInfo(appid: number): void;
-  /** Answer from the long-press menu; the side buttons (Discover) need both answers. */
+  /** Answer from the long-press menu; the side buttons (Discover) need it. */
   onNotInterested?(game: CatalogGame): void;
-  onInterested?(game: CatalogGame): void;
+  /** The feed is Discover: the heart also marks «Interested». */
+  discover?: boolean;
   /** The timeline is being dragged: the list must not scroll. */
   onScrubbingChange?(scrubbing: boolean): void;
   /** The video is zoomed in (above 1x): the list must not scroll. */
   onZoomChange?(zoomed: boolean): void;
-  /** The game is in the Interested folder (Discover). */
-  interested?: boolean;
   tracker: ViewTracker;
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, onInterested, interested = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onAddToCart, onInfo, onNotInterested, discover = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
+  const heart = useFeedHeart(game, discover);
   const { language } = useSettings().settings;
   const insets = useSafeAreaInsets();
   const { speed, setSpeed } = usePlayback();
@@ -268,7 +269,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
         currency={prices.currency}
         onInfo={() => onInfo(game.appid)}
         onFullScreen={mounted && !failed ? () => { void playerRef.current?.enterFullscreen(); } : undefined}
-        answers={onNotInterested && onInterested ? { interested, onNotInterested: () => onNotInterested(game), onInterested: () => onInterested(game) } : undefined}
+        answers={discover && onNotInterested ? { interested: heart.filled, onNotInterested: () => onNotInterested(game), onInterested: heart.toggle } : undefined}
       />}
       {active && mounted && !failed && (
         <View testID="timeline-bar" style={[styles.timeline, { bottom: insets.bottom }]}>

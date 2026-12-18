@@ -38,6 +38,8 @@ export interface SavedApi {
   emptyFolder(id: string): void;
   /** Ensures the system folder and saves the game in all and in it. */
   saveInterested(game: CatalogGame): void;
+  /** Takes the game out of the system folder; with no other folder left it is no longer saved. */
+  unsaveInterested(appid: number): void;
 }
 
 const SavedContext = createContext<SavedApi | null>(null);
@@ -259,12 +261,19 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
   const emptyFolder = useCallback((id: string) => { act({ type: 'emptyFolder', id, now: now() }); }, [act, now]);
   const saveInterested = useCallback((game: CatalogGame) => { run({ kind: 'saveInterested', game, now: now() }); }, [run, now]);
 
+  const unsaveInterested = useCallback((appid: number) => {
+    const g = stateRef.current.games[String(appid)];
+    if (!g || g.deleted || !g.folders.includes(INTERESTED)) return;
+    const rest = g.folders.filter((f) => f !== INTERESTED);
+    act(rest.length === 0 ? { type: 'unsave', appid, now: now() } : { type: 'setFolders', appid, folders: rest, now: now() });
+  }, [act, now]);
+
   const value = useMemo<SavedApi>(() => ({
     state,
     loaded,
     isSaved: (appid) => isSaved(state, appid),
-    toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested,
-  }), [state, loaded, toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested]);
+    toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested, unsaveInterested,
+  }), [state, loaded, toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested, unsaveInterested]);
 
   return <SavedContext.Provider value={value}>{children}</SavedContext.Provider>;
 }

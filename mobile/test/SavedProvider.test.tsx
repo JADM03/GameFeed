@@ -214,3 +214,21 @@ test('createFolder normalizes, reuses an existing name and never returns the sys
   expect(again).toBe(id);
   expect(Object.keys(result.current.saved.state.folders)).toHaveLength(1);
 });
+
+test('unsaveInterested keeps a game that is in another folder', async () => {
+  const { result } = await renderHook(both, { wrapper: wrapperFor(memoryStore()) });
+  const g = game({ appid: 5 });
+  let folder: string | null = null;
+  await act(async () => { folder = result.current.saved.createFolder('Zelda'); result.current.saved.saveInterested(g); });
+  await act(async () => { result.current.saved.setFolders(5, ['interested', folder!]); });
+  await act(async () => { result.current.saved.unsaveInterested(5); });
+  expect(result.current.saved.isSaved(5)).toBe(true);
+  expect(result.current.saved.state.games['5'].folders).toEqual([folder]);
+});
+
+test('unsaveInterested unsaves a game only in interested', async () => {
+  const { result } = await renderHook(both, { wrapper: wrapperFor(memoryStore()) });
+  await act(async () => { result.current.saved.saveInterested(game({ appid: 5 })); });
+  await act(async () => { result.current.saved.unsaveInterested(5); });
+  expect(result.current.saved.isSaved(5)).toBe(false);
+});

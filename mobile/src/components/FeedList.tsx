@@ -25,10 +25,10 @@ interface Props {
   onToggleMute(): void;
   onTogglePause(): void;
   onInfo(appid: number): void;
-  /** Discover: the side answer buttons. `isInterested` must change when the answer does. */
+  /** Discover: the side answer buttons. */
   onNotInterested?(game: CatalogGame): void;
-  onInterested?(game: CatalogGame): void;
-  isInterested?(appid: number): boolean;
+  /** The list is Discover: the heart also marks «Interested». */
+  discover?: boolean;
   /** A store game's details arrived (see StoreGameItem). */
   onResolved?(appid: number, genres: string[]): void;
   /** A store game must leave the list (see StoreGameItem). */
@@ -49,7 +49,7 @@ const STALE_SCROLL_MS = 300;
 const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
-export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, onResolved, onDrop, listKey }, ref) {
+export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, listKey }, ref) {
   const { add } = useCart();
   const [height, setHeight] = useState(0);
   const [scrubbing, setScrubbing] = useState(false);
@@ -146,8 +146,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       onTogglePause={onTogglePause}
       onInfo={onInfo}
       onNotInterested={onNotInterested}
-      onInterested={onInterested}
-      interested={isInterested?.(item.appid)}
+      discover={discover}
       onScrubbingChange={setScrubbing}
       onZoomChange={setZoomed}
       onResolved={onResolved}
@@ -170,14 +169,13 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       onAddToCart={onAddToCart}
       onInfo={onInfo}
       onNotInterested={onNotInterested}
-      onInterested={onInterested}
-      interested={isInterested?.(item.appid)}
+      discover={discover}
       onScrubbingChange={setScrubbing}
       onZoomChange={setZoomed}
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, userPaused, onAddToCart, onToggleMute, onTogglePause, onInfo, onNotInterested, onInterested, isInterested, onResolved, onDrop, tracker, platform]);
+  ), [prices, height, active, muted, paused, userPaused, onAddToCart, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, tracker, platform]);
 
   return (
     <View style={styles.container} onLayout={onLayout} testID="feed-list">

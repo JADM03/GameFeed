@@ -11,10 +11,6 @@ import { useMute } from '../feed/MuteProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
 import { useFeed, type FeedSource, type SearchSeed } from '../feed/useFeed';
-import { useSaved } from '../saved/SavedProvider';
-import { INTERESTED } from '../saved/saved';
-import { useToast } from './Toast';
-import { useCopy } from '../settings/SettingsProvider';
 import { useViewSession } from '../feed/useViewSession';
 import { ViewTracker } from '../feed/viewTracker';
 import { EmptyState } from './EmptyState';
@@ -35,9 +31,6 @@ interface Props {
 /** The vertical trailer feed for one filter: ranking, view tracking, mute, tap-to-pause. */
 export function FeedView({ data, filter, focused, emptyMessage, source = 'feed', search }: Props) {
   const discover = source === 'discover';
-  const copy = useCopy();
-  const toast = useToast();
-  const { state: savedState, saveInterested } = useSaved();
   const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
   const router = useRouter();
   const { profile, loaded, record, markSeen, hide } = useProfile();
@@ -116,17 +109,6 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
     markSeen(game.appid);
     advance(items.findIndex((g) => g.appid === game.appid) + 1);
   }, [record, hide, markSeen, advance, items]);
-  const isInterested = useCallback((appid: number) => {
-    const saved = savedState.games[String(appid)];
-    return !!saved && !saved.deleted && saved.folders.includes(INTERESTED);
-  }, [savedState]);
-  const onInterested = useCallback((game: CatalogGame) => {
-    if (isInterested(game.appid)) return;
-    record('interested', game.genres);
-    saveInterested(game);
-    markSeen(game.appid);
-    toast.show(copy.savedToInterested);
-  }, [isInterested, record, saveInterested, markSeen, toast, copy]);
 
   const onInfo = useCallback((appid: number) => router.push(`/game/${appid}`), [router]);
 
@@ -147,8 +129,7 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
           onTogglePause={onTogglePause}
           onInfo={onInfo}
           onNotInterested={onNotInterested}
-          onInterested={discover ? onInterested : undefined}
-          isInterested={discover ? isInterested : undefined}
+          discover={discover}
           onResolved={onResolved}
           onDrop={onDrop}
           ref={listRef}
