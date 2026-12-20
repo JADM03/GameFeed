@@ -32,7 +32,7 @@ export function PriceLine({ game, price, currency, size = 'md' }: { game: Catalo
   const big = size === 'lg' ? styles.big : null;
   if (game.comingSoon) return <Text style={[styles.price, big]}>{copy.comingSoon}</Text>;
   if (game.isFree) return <Text style={[styles.price, big]}>{copy.free}</Text>;
-  if (!price) return null;
+  if (!price) return <Text style={[styles.price, big, styles.unavailable]}>{copy.notInRegion}</Text>;
   const discounted = price.discountPercent > 0;
   return (
     <View style={styles.priceRow}>
@@ -88,6 +88,7 @@ const styles = StyleSheet.create({
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   price: { color: '#fff', fontSize: 17, fontWeight: '600', ...shadow },
   big: { fontSize: 20 },
+  unavailable: { fontWeight: '400', opacity: 0.8 },
   initial: { color: 'rgba(255,255,255,0.7)', fontSize: 14, textDecorationLine: 'line-through' },
   badge: { color: '#000', backgroundColor: '#a4d007', fontSize: 13, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

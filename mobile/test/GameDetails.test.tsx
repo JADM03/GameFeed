@@ -11,7 +11,12 @@ import type { RegionPrices } from '@shared/catalog';
 import GameDetails from '../app/game/[appid]';
 import { en as copy } from '../src/i18n/strings';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
+import { fetchStoreDetails, type StoreDetails } from '../src/steam/storeApi';
 import { modalDismisser, game, fakeFetch, fakeComments, memoryStore } from './helpers';
+
+jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchStoreDetails: jest.fn() }));
+const storeMock = fetchStoreDetails as jest.Mock;
+const store = (over: Partial<StoreDetails> = {}): StoreDetails => ({ description: '', screenshots: [], developers: [], publishers: [], price: null, currency: null, ...over });
 
 const mockBack = jest.fn();
 let mockAppid = '10';
@@ -23,6 +28,7 @@ jest.mock('expo-router', () => ({
 
 const games = [
   game({ appid: 10, name: 'Released', genres: ['RPG'], categories: ['Single-player'], releaseDateRaw: '3 Mar, 2026', reviewCount: 1234 }),
+  game({ appid: 13, name: 'Unpriced', reviewCount: 5 }),
   game({ appid: 11, name: 'Upcoming', comingSoon: true, releaseDateRaw: 'Q2 2027', reviewCount: 0 }),
 ];
 const pricesUs: RegionPrices = {
@@ -70,7 +76,7 @@ function renderDetails() {
   );
 }
 
-beforeEach(() => { mockBack.mockClear(); resetPlayers(); });
+beforeEach(() => { mockBack.mockClear(); resetPlayers(); storeMock.mockReset(); storeMock.mockResolvedValue(null); });
 
 test('shows the game with price, genres, categories, date and reviews', async () => {
   mockAppid = '10';
@@ -344,4 +350,55 @@ test('a saved game that left the catalog opens comments as off catalog, with no 
   } finally {
     open.mockRestore();
   }
+});
+
+describe('steam content', () => {
+  test('shows the description, screenshots and studio line once loaded', async () => {
+    storeMock.mockResolvedValue(store({
+      description: 'A deep dungeon crawler.',
+      screenshots: [{ thumb: 'https://img/t1.jpg', full: 'https://img/f1.jpg' }, { thumb: 'https://img/t2.jpg', full: 'https://img/f2.jpg' }],
+      developers: ['A'], publishers: ['B'],
+    }));
+    await renderView(10);
+    expect(await screen.findByText('A deep dungeon crawler.')).toBeTruthy();
+    expect(screen.getAllByTestId('details-shot')).toHaveLength(2);
+    expect(screen.getByText('Developer: A · Publisher: B')).toBeTruthy();
+    expect(screen.queryByTestId('details-skeleton')).toBeNull();
+  });
+
+  test('omits the missing part of the studio line', async () => {
+    storeMock.mockResolvedValue(store({ description: 'x', publishers: ['B'] }));
+    await renderView(10);
+    expect(await screen.findByText('Publisher: B')).toBeTruthy();
+    expect(screen.queryByText(/Developer/)).toBeNull();
+  });
+
+  test('shows placeholders while loading', async () => {
+    storeMock.mockImplementation(() => new Promise(() => {}));
+    await renderView(10);
+    await screen.findByText('Released');
+    expect(screen.getAllByTestId('details-skeleton').length).toBeGreaterThan(0);
+  });
+
+  test('shows nothing extra when steam fails', async () => {
+    storeMock.mockResolvedValue(null);
+    await renderView(10);
+    await screen.findByText('Released');
+    await act(async () => {});
+    expect(screen.queryByTestId('details-skeleton')).toBeNull();
+    expect(screen.queryByTestId('details-shot')).toBeNull();
+    expect(screen.queryByText(/Developer|Publisher/)).toBeNull();
+  });
+
+  test("uses steam's price when the catalog has none", async () => {
+    storeMock.mockResolvedValue(store({ price: { initial: 1999, final: 1999, discountPercent: 0, formatted: '€19.99' }, currency: 'EUR' }));
+    await renderView(13);
+    expect(await screen.findByText('€19.99')).toBeTruthy();
+    expect(screen.queryByText('Not available in your region')).toBeNull();
+  });
+
+  test('a paid game with no price anywhere says it is not available in the region', async () => {
+    await renderView(13);
+    expect(await screen.findByText('Not available in your region')).toBeTruthy();
+  });
 });

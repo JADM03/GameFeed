@@ -2,6 +2,9 @@ export type Language = 'en' | 'es';
 
 export const en = {
   free: 'Free to play',
+  notInRegion: 'Not available in your region',
+  developer: (names: string) => `Developer: ${names}`,
+  publisher: (names: string) => `Publisher: ${names}`,
   comingSoon: 'Coming soon',
   trailerUnavailable: 'Trailer unavailable',
   noMatches: 'No games match this filter',
@@ -183,6 +186,9 @@ export type Strings = typeof en;
 
 export const es: Strings = {
   free: 'Gratis',
+  notInRegion: 'No disponible en tu región',
+  developer: (names: string) => `Desarrollador: ${names}`,
+  publisher: (names: string) => `Editor: ${names}`,
   comingSoon: 'Próximamente',
   trailerUnavailable: 'Tráiler no disponible',
   noMatches: 'Ningún juego coincide con este filtro',

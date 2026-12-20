@@ -61,3 +61,15 @@ test('the heart takes its state and action from the feed heart', async () => {
   await fireEvent.press(screen.getByLabelText('Like'));
   expect(toggle).toHaveBeenCalledTimes(1);
 });
+test('a paid game without a price says it is not available in your region', async () => {
+  await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} />);
+  expect(screen.getByText('Not available in your region')).toBeTruthy();
+});
+test('a free or upcoming game never says it is unavailable', async () => {
+  await render(<GameOverlay game={{ ...g, isFree: true }} currency="USD" onInfo={jest.fn()} />);
+  expect(screen.queryByText('Not available in your region')).toBeNull();
+});
+test('an upcoming game without a price does not say unavailable', async () => {
+  await render(<GameOverlay game={{ ...g, comingSoon: true }} currency="USD" onInfo={jest.fn()} />);
+  expect(screen.queryByText('Not available in your region')).toBeNull();
+});

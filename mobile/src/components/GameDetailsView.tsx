@@ -14,6 +14,7 @@ import type { SavedGame } from '../saved/saved';
 import { useSaved } from '../saved/SavedProvider';
 import { formatSpeed } from '../format';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
+import { useStoreDetails } from '../steam/useStoreDetails';
 import { ErrorState } from './ErrorState';
 import { CommentButton } from './CommentButton';
 import { CartButton } from './CartButton';
@@ -71,12 +72,17 @@ type CatalogProps = {
   onScrubbingChange?(scrubbing: boolean): void;
 };
 
-function CatalogDetails({ game, price, currency, active, focused, onScrubbingChange }: CatalogProps) {
+function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, active, focused, onScrubbingChange }: CatalogProps) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const { muted, toggleMute } = useMute();
   const { speed, setSpeed } = usePlayback();
   const { language } = useSettings().settings;
+  const store = useStoreDetails(game.appid);
+  // Steam's price stands in only when the catalog has none (and then brings its own currency).
+  const steamPrice = catalogPrice === undefined ? store.details?.price ?? undefined : undefined;
+  const price = catalogPrice ?? steamPrice;
+  const currency = steamPrice !== undefined ? store.details?.currency ?? catalogCurrency : catalogCurrency;
   const [menuOpen, setMenuOpen] = useState(false);
   const paused = usePlaybackPaused(focused);
   const tracker = useMemo(() => new ViewTracker(), []);
@@ -157,6 +163,7 @@ function CatalogDetails({ game, price, currency, active, focused, onScrubbingCha
         {!game.comingSoon && <Text style={styles.meta}>{copy.reviews(game.reviewCount)}</Text>}
         <Tags items={game.genres} />
         <Tags items={game.categories} muted />
+        <StoreSections store={store} />
       </View>
       <ActionMenu menu={menu} onClose={() => setMenuOpen(false)} />
     </ScrollView>
@@ -211,6 +218,41 @@ function MissingDetails({ game: record }: { game: SavedGame }) {
   );
 }
 
+const SKELETON_SHOTS = [0, 1];
+
+/** Steam's own text and pictures: grey placeholders while they load, nothing at all if Steam gives none. */
+function StoreSections({ store }: { store: ReturnType<typeof useStoreDetails> }) {
+  const copy = useCopy();
+  if (store.status === 'failed') return null;
+  if (store.status === 'loading' || store.details === null) {
+    return (
+      <View style={styles.sections}>
+        <View testID="details-skeleton" style={[styles.skeleton, { height: 14 }]} />
+        <View testID="details-skeleton" style={[styles.skeleton, { height: 14, width: '70%' }]} />
+        <View style={styles.shots}>
+          {SKELETON_SHOTS.map((i) => <View key={i} testID="details-skeleton" style={[styles.shot, styles.skeleton]} />)}
+        </View>
+      </View>
+    );
+  }
+  const { description, screenshots, developers, publishers } = store.details;
+  const studio = [
+    developers.length > 0 ? copy.developer(developers.join(', ')) : null,
+    publishers.length > 0 ? copy.publisher(publishers.join(', ')) : null,
+  ].filter((part): part is string => part !== null).join(' · ');
+  return (
+    <View style={styles.sections}>
+      {description !== '' && <Text style={styles.description}>{description}</Text>}
+      {screenshots.length > 0 && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shots}>
+          {screenshots.map((s) => <Image key={s.full} testID="details-shot" source={{ uri: s.thumb }} style={styles.shot} contentFit="cover" transition={150} />)}
+        </ScrollView>
+      )}
+      {studio !== '' && <Text style={styles.meta}>{studio}</Text>}
+    </View>
+  );
+}
+
 function Tags({ items, muted = false }: { items: string[]; muted?: boolean }) {
   if (items.length === 0) return null;
   return (
@@ -232,6 +274,11 @@ const styles = StyleSheet.create({
   tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   tileOn: { borderWidth: 1, borderColor: '#a4d007' },
   meta: { color: 'rgba(255,255,255,0.75)', fontSize: 14 },
+  sections: { gap: 12, marginTop: 8 },
+  description: { color: 'rgba(255,255,255,0.9)', fontSize: 15, lineHeight: 22 },
+  shots: { flexDirection: 'row', gap: 8 },
+  shot: { width: 240, aspectRatio: 16 / 9, borderRadius: 8, overflow: 'hidden', backgroundColor: '#111' },
+  skeleton: { borderRadius: 6, backgroundColor: 'rgba(255,255,255,0.1)' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
   tag: { color: '#fff', fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
   tagMuted: { color: 'rgba(255,255,255,0.8)', backgroundColor: 'rgba(255,255,255,0.08)' },
