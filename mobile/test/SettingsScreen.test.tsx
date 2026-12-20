@@ -55,6 +55,16 @@ test('the account section comes first', async () => {
   expect(texts.indexOf(en.region)).toBeLessThan(texts.indexOf(en.language));
 });
 
+test('the rotate switch reflects and changes the setting', async () => {
+  await renderSettings();
+  const sw = await screen.findByRole('switch', { name: en.rotateSetting });
+  expect(sw.props.value).toBe(true);
+  expect(screen.getByText(en.rotateSettingHint)).toBeTruthy();
+  await fireEvent(sw, 'valueChange', false);
+  await waitFor(() => expect(screen.getByRole('switch', { name: en.rotateSetting }).props.value).toBe(false));
+  expect(es.rotateSetting).toBe('Girar para pantalla completa');
+});
+
 test('region is a dropdown', async () => {
   await renderSettings();
   expect(screen.getByText('United States (USD)')).toBeTruthy();

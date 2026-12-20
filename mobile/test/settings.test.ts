@@ -4,7 +4,19 @@ import { memoryStore } from './helpers';
 
 test('defaultSettings uses detection', () => {
   expect(defaultSettings({ timeZone: 'Europe/Madrid', regionCode: 'US', languageCode: 'en' }))
-    .toEqual({ version: 1, region: 'es', language: 'en', regionChosen: false, languageChosen: false });
+    .toEqual({ version: 1, region: 'es', language: 'en', regionChosen: false, languageChosen: false, rotateToFullscreen: true });
+});
+
+test('defaults to rotating', () => {
+  expect(defaultSettings({}).rotateToFullscreen).toBe(true);
+});
+
+test('loadSettings keeps a stored false and defaults a missing value to true', async () => {
+  const fb = defaultSettings({});
+  const base = { version: 1, region: 'us', language: 'en', regionChosen: true, languageChosen: true };
+  expect((await loadSettings(memoryStore({ 'settings:v1': JSON.stringify({ ...base, rotateToFullscreen: false }) }), fb)).rotateToFullscreen).toBe(false);
+  expect((await loadSettings(memoryStore({ 'settings:v1': JSON.stringify(base) }), fb)).rotateToFullscreen).toBe(true);
+  expect((await loadSettings(memoryStore({ 'settings:v1': JSON.stringify({ ...base, rotateToFullscreen: 'no' }) }), fb)).rotateToFullscreen).toBe(true);
 });
 
 test('loadSettings: invalid region or language falls back', async () => {
@@ -22,9 +34,9 @@ test('a detected (not chosen) region follows the device on next start', async ()
 
 test('a chosen region wins over detection and survives a save/load round trip', async () => {
   const store = memoryStore();
-  await saveSettings(store, { version: 1, region: 'mx', language: 'es', regionChosen: true, languageChosen: true });
+  await saveSettings(store, { version: 1, region: 'mx', language: 'es', regionChosen: true, languageChosen: true, rotateToFullscreen: true });
   expect(await loadSettings(store, defaultSettings({ timeZone: 'Europe/Madrid' })))
-    .toEqual({ version: 1, region: 'mx', language: 'es', regionChosen: true, languageChosen: true });
+    .toEqual({ version: 1, region: 'mx', language: 'es', regionChosen: true, languageChosen: true, rotateToFullscreen: true });
 });
 
 test('every supported region has a name in both languages and a currency', () => {
@@ -35,7 +47,7 @@ test('every supported region has a name in both languages and a currency', () =>
   }
 });
 
-const local = (o: Partial<Settings> = {}): Settings => ({ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: false, ...o });
+const local = (o: Partial<Settings> = {}): Settings => ({ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: false, rotateToFullscreen: true, ...o });
 
 test('cloud choice wins over detected values', () => {
   const r = reconcileSettings(local(), { region: 'mx', regionChosen: true, language: 'en', languageChosen: true });
@@ -63,4 +75,11 @@ test('stored settings without languageChosen load as not chosen and keep followi
 test('a hand-picked language survives a device change', async () => {
   const store = memoryStore({ 'settings:v1': JSON.stringify({ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: true }) });
   expect((await loadSettings(store, local({ language: 'en' }))).language).toBe('es');
+});
+
+test('reconcileSettings never pushes rotateToFullscreen and keeps the local value', () => {
+  const r = reconcileSettings(local({ rotateToFullscreen: false }), null);
+  expect(r.push).not.toBeNull();
+  expect(r.push).not.toHaveProperty('rotateToFullscreen');
+  expect(r.next.rotateToFullscreen).toBe(false);
 });

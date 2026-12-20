@@ -140,7 +140,7 @@ export function authWrapper(svc: AuthService) {
 
 import type { Settings } from '../src/settings/settings';
 
-export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false, languageChosen: false };
+export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false, languageChosen: false, rotateToFullscreen: true };
 
 type RenderOptions = NonNullable<Parameters<typeof import('@testing-library/react-native').render>[1]>;
 

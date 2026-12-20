@@ -11,6 +11,8 @@ export interface Settings {
   regionChosen: boolean;
   /** True once the user picked the language by hand; until then it follows the device on every start. */
   languageChosen: boolean;
+  /** Local only (never sent to the account): open the trailer full screen when the phone is turned sideways. */
+  rotateToFullscreen: boolean;
 }
 
 /** The settings fields stored in users/{uid}; any may be missing. */
@@ -46,6 +48,7 @@ export function defaultSettings(env: { timeZone?: string | null; regionCode?: st
     language: detectLanguage(env.languageCode),
     regionChosen: false,
     languageChosen: false,
+    rotateToFullscreen: true,
   };
 }
 
@@ -67,6 +70,7 @@ export async function loadSettings(store: KeyValueStore, fallback: Settings): Pr
       language: languageChosen ? s.language : fallback.language,
       regionChosen: s.regionChosen,
       languageChosen,
+      rotateToFullscreen: s.rotateToFullscreen !== false,
     };
   } catch {
     return fallback;
@@ -85,7 +89,7 @@ export async function saveSettings(store: KeyValueStore, s: Settings): Promise<v
 export function reconcileSettings(local: Settings, remote: RemoteSettings | null): { next: Settings; push: RemoteSettings | null } {
   const region = pick(local.region, local.regionChosen, remote?.region, remote?.regionChosen === true);
   const language = pick(local.language, local.languageChosen, remote?.language, remote?.languageChosen === true);
-  const next: Settings = { version: 1, region: region.value, regionChosen: region.chosen, language: language.value, languageChosen: language.chosen };
+  const next: Settings = { version: 1, region: region.value, regionChosen: region.chosen, language: language.value, languageChosen: language.chosen, rotateToFullscreen: local.rotateToFullscreen };
   const push = region.write || language.write
     ? { region: next.region, language: next.language, regionChosen: next.regionChosen, languageChosen: next.languageChosen }
     : null;

@@ -49,7 +49,7 @@ test('setRegion persists, marks it chosen and changes the catalog prices region'
   await fireEvent.press(screen.getByText('pick-mx'));
   expect(await screen.findByText('MXN')).toBeTruthy();
   expect(urls).toContainEqual(expect.stringMatching(/\/prices\/mx\.json$/));
-  expect(JSON.parse((await store.getItem('settings:v1'))!)).toEqual({ version: 1, region: 'mx', language: 'en', regionChosen: true, languageChosen: false });
+  expect(JSON.parse((await store.getItem('settings:v1'))!)).toEqual({ version: 1, region: 'mx', language: 'en', regionChosen: true, languageChosen: false, rotateToFullscreen: true });
 });
 
 test('a stored chosen region is used from the first render and never replaced by the detected one', async () => {
@@ -92,9 +92,10 @@ describe('settings in the user document', () => {
   const settle = () => act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
 
   function Probe() {
-    const { settings, setLanguage, setRegion } = useSettings();
+    const { settings, setLanguage, setRegion, setRotateToFullscreen } = useSettings();
     return (
       <>
+        <Pressable onPress={() => setRotateToFullscreen(false)}><Text>rotate-off</Text></Pressable>
         <Pressable onPress={() => setLanguage('es')}><Text>to-es</Text></Pressable>
         <Pressable onPress={() => setRegion('mx')}><Text>to-mx</Text></Pressable>
         <Text>{`state-${settings.region}-${settings.language}`}</Text>
@@ -147,6 +148,26 @@ describe('settings in the user document', () => {
     await settle();
     expect(screen.getByText('state-us-en')).toBeTruthy();
     expect(remote.saved).toEqual([]);
+  });
+
+  test('setRotateToFullscreen saves locally without a remote write', async () => {
+    const remote = fakeSettingsRemote({ 'anon-1': { region: 'us', language: 'en', regionChosen: false, languageChosen: false } });
+    const store = memoryStore();
+    await render(tree(fakeAuthService(), remote, store));
+    await settle();
+    await fireEvent.press(screen.getByText('rotate-off'));
+    await settle();
+    expect(JSON.parse((await store.getItem('settings:v1'))!).rotateToFullscreen).toBe(false);
+    expect(remote.saved).toEqual([]);
+  });
+
+  test('a cloud reconcile keeps the local rotateToFullscreen', async () => {
+    const remote = fakeSettingsRemote({ 'anon-1': { region: 'mx', regionChosen: true, language: 'en', languageChosen: false } });
+    const store = memoryStore({ 'settings:v1': JSON.stringify({ version: 1, region: 'us', language: 'en', regionChosen: false, languageChosen: false, rotateToFullscreen: false }) });
+    await render(tree(fakeAuthService(), remote, store));
+    await settle();
+    expect(screen.getByText('state-mx-en')).toBeTruthy();
+    expect(JSON.parse((await store.getItem('settings:v1'))!).rotateToFullscreen).toBe(false);
   });
 
   test('a failed save is ignored', async () => {

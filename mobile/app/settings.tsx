@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { SUPPORTED_REGIONS } from '@shared/regions';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../src/auth/AuthProvider';
 import { AuthError, type AuthErrorCode } from '../src/auth/authService';
@@ -219,7 +219,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
-  const { settings, setRegion, setLanguage } = useSettings();
+  const { settings, setRegion, setLanguage, setRotateToFullscreen } = useSettings();
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
@@ -250,6 +250,18 @@ export default function SettingsScreen() {
           onChange={setLanguage}
           testID="settings-language"
         />
+
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{copy.rotateSetting}</Text>
+          <Switch
+            value={settings.rotateToFullscreen}
+            onValueChange={setRotateToFullscreen}
+            accessibilityRole="switch"
+            accessibilityLabel={copy.rotateSetting}
+            testID="settings-rotate"
+          />
+        </View>
+        <Text style={styles.regionHint}>{copy.rotateSettingHint}</Text>
       </ScrollView>
     </View>
   );
@@ -263,6 +275,8 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16 },
   section: { color: '#fff', fontSize: 18, fontWeight: '700', marginTop: 24, marginBottom: 8 },
   hint: { color: 'rgba(255,255,255,0.6)', fontSize: 14, marginBottom: 8 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 },
+  switchLabel: { color: '#fff', fontSize: 16, flex: 1, marginRight: 12 },
   regionHint: { color: 'rgba(255,255,255,0.6)', fontSize: 14, marginTop: 6 },
   block: { gap: 10 },
   input: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 16 },

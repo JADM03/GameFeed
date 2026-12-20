@@ -13,6 +13,8 @@ interface SettingsContextValue {
   settings: Settings;
   setRegion(r: RegionCode): void;
   setLanguage(l: Language): void;
+  /** Saved on the device only; never written to the account. */
+  setRotateToFullscreen(on: boolean): void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -81,18 +83,25 @@ export function SettingsProvider({ children, store, initial, remote }: {
 
   const apply = useCallback((patch: Partial<Settings>) => {
     if (!latest.current) return;
-    const next = { ...latest.current, ...patch };
+    const previous = latest.current;
+    const next = { ...previous, ...patch };
     latest.current = next;
     setSettings(next);
     saveSettings(storeRef.current, next).catch(() => {});
     const remote = remoteRef.current;
-    if (remote !== null && uid !== null && syncedUid.current === uid) {
+    const remoteChanged = next.region !== previous.region || next.language !== previous.language
+      || next.regionChosen !== previous.regionChosen || next.languageChosen !== previous.languageChosen;
+    if (remoteChanged && remote !== null && uid !== null && syncedUid.current === uid) {
       remote.save(uid, { region: next.region, language: next.language, regionChosen: next.regionChosen, languageChosen: next.languageChosen }).catch(() => {});
     }
   }, [uid]);
   const setRegion = useCallback((region: RegionCode) => apply({ region, regionChosen: true }), [apply]);
   const setLanguage = useCallback((language: Language) => apply({ language, languageChosen: true }), [apply]);
-  const value = useMemo(() => (settings ? { settings, setRegion, setLanguage } : null), [settings, setRegion, setLanguage]);
+  const setRotateToFullscreen = useCallback((rotateToFullscreen: boolean) => apply({ rotateToFullscreen }), [apply]);
+  const value = useMemo(
+    () => (settings ? { settings, setRegion, setLanguage, setRotateToFullscreen } : null),
+    [settings, setRegion, setLanguage, setRotateToFullscreen],
+  );
 
   if (!value) return null;
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
