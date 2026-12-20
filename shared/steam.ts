@@ -18,6 +18,10 @@ export interface SteamAppData {
     mp4?: Record<string, string>;
     hls_h264?: string;
   }[];
+  short_description?: string;
+  screenshots?: { path_thumbnail: string; path_full: string }[];
+  developers?: string[];
+  publishers?: string[];
   price_overview?: {
     currency: string;
     initial: number;

@@ -1,5 +1,5 @@
 import { formatMoney } from '../src/format';
-import { searchStore, fetchLiveGame, isLiveEligible, clearStoreMemo } from '../src/steam/storeApi';
+import { searchStore, fetchLiveGame, fetchStoreDetails, plainText, isLiveEligible, clearStoreMemo } from '../src/steam/storeApi';
 
 type Json = unknown;
 const res = (body: Json, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => body }) as unknown as Response;
@@ -303,5 +303,69 @@ describe('fix round 1', () => {
     });
     const out = await searchStore('x', 'us', 'english', { fetchFn: f.fn });
     expect(out.map((h) => h.appid)).toEqual([1]);
+  });
+});
+
+describe('fetchStoreDetails', () => {
+  const shots = (n: number) => Array.from({ length: n }, (_, i) => ({ path_thumbnail: `https://t/${i}.jpg`, path_full: `https://f/${i}.jpg` }));
+  const full = (id: number) => detail(id, {
+    short_description: 'Fast &amp; <b>fun</b><br>game',
+    screenshots: shots(8), developers: ['Dev A'], publishers: ['Pub B'],
+  });
+  const ok = (id: number) => res({ [id]: { success: true, data: full(id) } });
+
+  it('fetchStoreDetails asks appdetails in the app language and region', async () => {
+    const f = fakeFetch({ details: (id) => ok(id) });
+    await fetchStoreDetails(7, 'co', 'spanish', { fetchFn: f.fn });
+    expect(f.calls[0]).toContain('appids=7');
+    expect(f.calls[0]).toContain('cc=CO');
+    expect(f.calls[0]).toContain('l=spanish');
+  });
+
+  it('fetchStoreDetails returns description, up to 6 screenshots, developers, publishers and price', async () => {
+    const f = fakeFetch({ details: (id) => ok(id) });
+    const out = await fetchStoreDetails(7, 'us', 'english', { fetchFn: f.fn });
+    expect(out!.description).toBe('Fast & fun game');
+    expect(out!.screenshots).toHaveLength(6);
+    expect(out!.screenshots[0]).toEqual({ thumb: 'https://t/0.jpg', full: 'https://f/0.jpg' });
+    expect(out!.developers).toEqual(['Dev A']);
+    expect(out!.publishers).toEqual(['Pub B']);
+    expect(out!.price).toEqual({ initial: 1999, final: 999, discountPercent: 50, formatted: formatMoney(999, 'USD') });
+    expect(out!.currency).toBe('USD');
+  });
+
+  it('fetchStoreDetails returns null on success false, a network error or a timeout', async () => {
+    const a = fakeFetch({ details: (id) => res({ [id]: { success: false } }) });
+    expect(await fetchStoreDetails(7, 'us', 'english', { fetchFn: a.fn })).toBeNull();
+    const b = fakeFetch({ details: () => { throw new Error('offline'); } });
+    expect(await fetchStoreDetails(8, 'us', 'english', { fetchFn: b.fn })).toBeNull();
+    jest.useFakeTimers();
+    try {
+      const fn = jest.fn((_u: unknown, init?: RequestInit) => new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      }));
+      const p = fetchStoreDetails(9, 'us', 'english', { fetchFn: fn as unknown as typeof fetch });
+      await jest.advanceTimersByTimeAsync(8_001);
+      expect(await p).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a failed fetch is retried on the next call; a success is memoized', async () => {
+    let fail = true;
+    const f = fakeFetch({ details: (id) => (fail ? res({}, false) : ok(id)) });
+    expect(await fetchStoreDetails(7, 'us', 'english', { fetchFn: f.fn })).toBeNull();
+    fail = false;
+    expect(await fetchStoreDetails(7, 'us', 'english', { fetchFn: f.fn })).not.toBeNull();
+    expect(await fetchStoreDetails(7, 'us', 'english', { fetchFn: f.fn })).not.toBeNull();
+    expect(f.mock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('plainText', () => {
+  it('plainText strips tags and decodes entities', () => {
+    expect(plainText('Fast &amp; <b>fun</b><br>game')).toBe('Fast & fun game');
+    expect(plainText('&quot;a&quot; &#39;b&#39; &lt;c&gt;&nbsp;d')).toBe('"a" \'b\' <c> d');
   });
 });

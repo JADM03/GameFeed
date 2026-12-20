@@ -102,11 +102,13 @@ async function getItems(
 
 let tagNameMemo: Promise<Map<number, string>> | null = null;
 const liveMemo = new Map<string, Promise<LiveOutcome>>();
+const detailsMemo = new Map<string, Promise<StoreDetails | null>>();
 
 /** Forgets every memoized tag list and live game (tests, or after a language change). */
 export function clearStoreMemo(): void {
   tagNameMemo = null;
   liveMemo.clear();
+  detailsMemo.clear();
 }
 
 function loadTagNames(opts?: StoreOpts): Promise<Map<number, string>> {
@@ -215,6 +217,71 @@ function memoLive(
   liveMemo.set(key, p);
   // failures are not remembered, so a retry can succeed
   void p.then((r) => { if (r.kind === 'failed' && liveMemo.get(key) === p) liveMemo.delete(key); });
+  return p;
+}
+
+export interface StoreDetails {
+  description: string;
+  screenshots: { thumb: string; full: string }[];
+  developers: string[];
+  publishers: string[];
+  price: PriceEntry | null;
+  currency: string | null;
+}
+
+const MAX_SCREENSHOTS = 6;
+const ENTITIES: Record<string, string> = { amp: '&', quot: '"', '#39': "'", lt: '<', gt: '>', nbsp: ' ' };
+
+/** Steam descriptions carry HTML: drop the tags (a break becomes a space), decode the common entities. */
+export function plainText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&(amp|quot|#39|lt|gt|nbsp);/g, (_m, name: string) => ENTITIES[name]!)
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x !== '') : [];
+
+async function loadDetails(
+  appid: number, region: RegionCode, lang: StoreLang, opts: StoreOpts | undefined,
+): Promise<StoreDetails | null> {
+  try {
+    const url = `https://store.steampowered.com/api/appdetails?appids=${appid}&cc=${region.toUpperCase()}&l=${lang}`;
+    const body = await getJson<Record<string, { success?: boolean; data?: SteamAppData } | undefined>>(url, opts);
+    const entry = body?.[String(appid)];
+    if (!entry?.success || !entry.data) return null;
+    const data = entry.data;
+    const screenshots = (Array.isArray(data.screenshots) ? data.screenshots : [])
+      .filter((s) => typeof s?.path_thumbnail === 'string' && typeof s.path_full === 'string')
+      .slice(0, MAX_SCREENSHOTS)
+      .map((s) => ({ thumb: s.path_thumbnail, full: s.path_full }));
+    return {
+      description: typeof data.short_description === 'string' ? plainText(data.short_description) : '',
+      screenshots,
+      developers: strings(data.developers),
+      publishers: strings(data.publishers),
+      price: priceFromOverview(data.price_overview),
+      currency: data.price_overview?.currency ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Description, screenshots, studio and regional price of one game, in the app's language and region. */
+export function fetchStoreDetails(
+  appid: number, region: RegionCode, lang: StoreLang, opts?: StoreOpts,
+): Promise<StoreDetails | null> {
+  const key = `${appid}:${region}:${lang}`;
+  const hit = detailsMemo.get(key);
+  if (hit) return hit;
+  const p = loadDetails(appid, region, lang, opts);
+  detailsMemo.set(key, p);
+  // only successes are remembered, so a failed fetch is retried
+  void p.then((r) => { if (r === null && detailsMemo.get(key) === p) detailsMemo.delete(key); });
   return p;
 }
 
