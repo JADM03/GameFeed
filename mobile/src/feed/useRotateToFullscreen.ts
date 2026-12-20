@@ -9,6 +9,8 @@ const lockPortrait = () => ScreenOrientation.lockAsync(ScreenOrientation.Orienta
  * While `enabled` the phone may rotate, and turning it to landscape calls `enterFullscreen`. Otherwise (and on web)
  * the screen stays locked in portrait, so a menu, a pause or a zoom never rotates the interface.
  *
+ * `itemKey` identifies the item the hook serves; a new key forgets that full screen was open.
+ *
  * Returns `onFullscreenExit`: leaving full screen locks portrait again and keeps it locked, even if the phone is still
  * held sideways, until `enabled` changes or the phone reports portrait.
  *
@@ -16,7 +18,7 @@ const lockPortrait = () => ScreenOrientation.lockAsync(ScreenOrientation.Orienta
  * the accelerometer decides when the phone is sideways. Leaving full screen while still sideways holds until the sensor
  * reads upright.
  */
-export function useRotateToFullscreen(enabled: boolean, enterFullscreen: () => void): { onFullscreenEnter(): void; onFullscreenExit(): void } {
+export function useRotateToFullscreen(enabled: boolean, enterFullscreen: () => void, itemKey?: string | number): { onFullscreenEnter(): void; onFullscreenExit(): void } {
   const enterRef = useRef(enterFullscreen);
   enterRef.current = enterFullscreen;
   const enabledRef = useRef(enabled);
@@ -28,16 +30,18 @@ export function useRotateToFullscreen(enabled: boolean, enterFullscreen: () => v
   const iosHeld = useRef(false);
   const iosSideways = useRef(false);
   const iosFullscreen = useRef(false);
+  // A recycled cell shows another game: its full screen state is not this one's. The hold stays (the phone is still
+  // sideways and needs an upright reading).
+  useEffect(() => () => { iosFullscreen.current = false; }, [itemKey]);
   useEffect(() => {
     if (ios && enabled) void lockPortrait();
   }, [ios, enabled]);
   useSideways(ios && enabled, (state) => {
     iosSideways.current = state === 'sideways';
     if (state === 'sideways') {
-      if (!iosHeld.current && !iosFullscreen.current) {
-        iosFullscreen.current = true;
-        enterRef.current();
-      }
+      // `iosFullscreen` is set only by the native enter event; 'sideways' is reported once per change, so no second
+      // request can arrive while the first presentation animates.
+      if (!iosHeld.current && !iosFullscreen.current) enterRef.current();
     } else {
       iosHeld.current = false;
     }

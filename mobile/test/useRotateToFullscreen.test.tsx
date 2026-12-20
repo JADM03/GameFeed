@@ -263,6 +263,35 @@ describe('on iOS', () => {
     expect(enter).toHaveBeenCalledTimes(2);
   });
 
+  test('ios: a requested full screen that never reports entering does not block the next sideways', async () => {
+    const enter = jest.fn();
+    await renderHook(() => useRotateToFullscreen(true, enter));
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+    await upright();
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(2);
+  });
+
+  test('ios: changing the item forgets a full screen that never reported leaving', async () => {
+    const enter = jest.fn();
+    const view = await renderHook((key: number) => useRotateToFullscreen(true, enter, key), { initialProps: 1 });
+    await act(async () => { view.result.current.onFullscreenEnter(); });
+    await view.rerender(2);
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  test('ios: changing the item keeps the hold until upright', async () => {
+    const enter = jest.fn();
+    const view = await renderHook((key: number) => useRotateToFullscreen(true, enter, key), { initialProps: 1 });
+    await sideways();
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await view.rerender(2);
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
   test('disabled on ios does not listen to the sensor', async () => {
     const enter = jest.fn();
     await renderHook(() => useRotateToFullscreen(false, enter));
