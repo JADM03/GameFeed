@@ -8,7 +8,8 @@ Hecha con React Native y Expo, Firebase en el plan gratuito y un catálogo que g
 
 ## Qué hace
 
-- **Feed de tráilers a pantalla completa.** Un toque pausa, doble toque da like, mantener pulsado un lado lo pone a 2x y el centro abre un menú con la velocidad, «Pantalla completa» y «No me interesa». Hay barra de tiempo, zoom con dos dedos (al ampliar desaparece la interfaz) y, si giro el móvil a horizontal mientras el tráiler suena, se abre la pantalla completa (respeta el bloqueo de rotación). El carrito tiene su propio botón.
+- **Feed de tráilers a pantalla completa.** Un toque pausa, doble toque da like, mantener pulsado un lado lo pone a 2x y el centro abre un menú con la velocidad, «Pantalla completa» y «No me interesa». Hay barra de tiempo, zoom con dos dedos (al ampliar desaparece la interfaz) y, si giro el móvil a horizontal mientras el tráiler suena, se abre la pantalla completa (en Android respeta el bloqueo de rotación; en iPhone lo detecta el acelerómetro y se puede desactivar en Ajustes con «Girar para pantalla completa»). El carrito tiene su propio botón.
+- **Ficha del juego.** Al abrirla pido a Steam la descripción, hasta 6 capturas, el desarrollador y el editor, y el precio de mi región. Mientras carga salen rectángulos grises y, si Steam no responde, la ficha se queda como estaba. Si un juego de pago no tiene precio, pone «No disponible en tu región».
 - **«Para ti» y «Descubrir».** «Para ti» se ordena según lo que ves; «Descubrir» va a propósito por géneros que no sueles ver.
 - **Búsqueda.** Busca en el catálogo y, a la vez, en la tienda de Steam. Al tocar un resultado se abre un feed con ese juego y otros parecidos (por etiquetas de la comunidad).
 - **Guardados y carpetas.** Para apartar juegos sin comprarlos, organizados en carpetas.
