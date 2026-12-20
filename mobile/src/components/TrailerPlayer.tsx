@@ -19,6 +19,8 @@ interface Props {
   onProgress?(current: number, duration: number): void;
   /** Full screen was left (by the button, by rotating back or by the system). */
   onFullscreenLeft?(): void;
+  /** Full screen was entered (by the menu, by rotating or by the system). */
+  onFullscreenEntered?(): void;
 }
 
 export interface TrailerPlayerHandle {
@@ -33,7 +35,7 @@ const FULLSCREEN_OPTIONS = { enable: true, orientation: 'landscape', autoExitOnR
  * One player per mounted item (active ± 1). Neighbours load and render their first frame while
  * paused, so swiping to them starts almost instantly; unmounting releases the native player.
  */
-export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function TrailerPlayer({ appid, source, thumbnail, active, paused, muted, rate, tracker, onError, onProgress, onFullscreenLeft }, ref) {
+export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function TrailerPlayer({ appid, source, thumbnail, active, paused, muted, rate, tracker, onError, onProgress, onFullscreenLeft, onFullscreenEntered }, ref) {
   const player = useVideoPlayer(source, (p) => {
     p.loop = true;
     p.muted = muted;
@@ -43,8 +45,8 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
   const [frameShown, setFrameShown] = useState(false);
   const [errored, setErrored] = useState(false);
 
-  const live = useRef({ active, paused, rate, tracker, onError, onProgress, onFullscreenLeft });
-  live.current = { active, paused, rate, tracker, onError, onProgress, onFullscreenLeft };
+  const live = useRef({ active, paused, rate, tracker, onError, onProgress, onFullscreenLeft, onFullscreenEntered });
+  live.current = { active, paused, rate, tracker, onError, onProgress, onFullscreenLeft, onFullscreenEntered };
   const videoRef = useRef<VideoView>(null);
   // Second at which full screen was entered: native exit can hand the player back reset to the start.
   const enteredAt = useRef(0);
@@ -64,7 +66,7 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
     enterFullscreen: async () => { await videoRef.current?.enterFullscreen(); },
   }), [player]);
 
-  const onFullscreenEnter = () => { enteredAt.current = player.currentTime; };
+  const onFullscreenEnter = () => { enteredAt.current = player.currentTime; live.current.onFullscreenEntered?.(); };
   // Only a reset (back near 0 while we entered later) is undone; real progress made in full screen is kept.
   const onFullscreenExit = () => {
     // The native speed menu changes the player's own rate; the session speed wins. Setting a rate can start

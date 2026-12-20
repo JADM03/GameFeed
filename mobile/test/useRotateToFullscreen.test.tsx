@@ -200,6 +200,69 @@ describe('on iOS', () => {
     expect(enter).toHaveBeenCalledTimes(1);
   });
 
+  test('ios: the hold survives toggling enabled, and only an upright reading releases it', async () => {
+    const enter = jest.fn();
+    const view = await renderHook((enabled: boolean) => useRotateToFullscreen(enabled, enter), { initialProps: true });
+    await sideways();
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await view.rerender(false);
+    await view.rerender(true);
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+    await upright();
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(2);
+  });
+
+  test('ios: leaving full screen while disabled still holds; an upright reading after enabling releases it', async () => {
+    const enter = jest.fn();
+    const view = await renderHook((enabled: boolean) => useRotateToFullscreen(enabled, enter), { initialProps: true });
+    await sideways();
+    await view.rerender(false);
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await view.rerender(true);
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+    await upright();
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(2);
+  });
+
+  test('ios: held while disabled, phone turned upright meanwhile, the first reading after enabling releases the hold', async () => {
+    const enter = jest.fn();
+    const view = await renderHook((enabled: boolean) => useRotateToFullscreen(enabled, enter), { initialProps: true });
+    await sideways();
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await view.rerender(false);
+    await view.rerender(true);
+    await upright();
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(2);
+  });
+
+  test('ios: full screen opened from the menu is not entered again when the phone turns sideways', async () => {
+    const enter = jest.fn();
+    const view = await renderHook(() => useRotateToFullscreen(true, enter));
+    await act(async () => { view.result.current.onFullscreenEnter(); });
+    await sideways();
+    expect(enter).not.toHaveBeenCalled();
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await upright();
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  test('ios: sideways, enter, upright (auto exit), exit, sideways enters again', async () => {
+    const enter = jest.fn();
+    const view = await renderHook(() => useRotateToFullscreen(true, enter));
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+    await upright();
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(2);
+  });
+
   test('disabled on ios does not listen to the sensor', async () => {
     const enter = jest.fn();
     await renderHook(() => useRotateToFullscreen(false, enter));

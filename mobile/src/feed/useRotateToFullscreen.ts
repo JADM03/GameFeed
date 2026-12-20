@@ -16,26 +16,28 @@ const lockPortrait = () => ScreenOrientation.lockAsync(ScreenOrientation.Orienta
  * the accelerometer decides when the phone is sideways. Leaving full screen while still sideways holds until the sensor
  * reads upright.
  */
-export function useRotateToFullscreen(enabled: boolean, enterFullscreen: () => void): { onFullscreenExit(): void } {
+export function useRotateToFullscreen(enabled: boolean, enterFullscreen: () => void): { onFullscreenEnter(): void; onFullscreenExit(): void } {
   const enterRef = useRef(enterFullscreen);
   enterRef.current = enterFullscreen;
+  const enabledRef = useRef(enabled);
+  enabledRef.current = enabled;
   // Set on leaving full screen; the effect below owns the unlock, so it is reached through this handle.
   const exited = useRef<(() => void) | null>(null);
   const ios = Platform.OS === 'ios';
+  // Full screen was left while sideways: stays held until the sensor reads upright. Survives `enabled` toggling.
   const iosHeld = useRef(false);
   const iosSideways = useRef(false);
+  const iosFullscreen = useRef(false);
   useEffect(() => {
-    if (!ios || !enabled) return;
-    iosHeld.current = false;
-    iosSideways.current = false;
-    void lockPortrait();
-    exited.current = () => { if (iosSideways.current) iosHeld.current = true; };
-    return () => { exited.current = null; };
+    if (ios && enabled) void lockPortrait();
   }, [ios, enabled]);
   useSideways(ios && enabled, (state) => {
     iosSideways.current = state === 'sideways';
     if (state === 'sideways') {
-      if (!iosHeld.current) enterRef.current();
+      if (!iosHeld.current && !iosFullscreen.current) {
+        iosFullscreen.current = true;
+        enterRef.current();
+      }
     } else {
       iosHeld.current = false;
     }
@@ -74,6 +76,12 @@ export function useRotateToFullscreen(enabled: boolean, enterFullscreen: () => v
       void lockPortrait();
     };
   }, [enabled, ios]);
-  const onFullscreenExit = useCallback(() => { exited.current?.(); }, []);
-  return { onFullscreenExit };
+  const onFullscreenEnter = useCallback(() => { iosFullscreen.current = true; }, []);
+  const onFullscreenExit = useCallback(() => {
+    if (!ios) { exited.current?.(); return; }
+    iosFullscreen.current = false;
+    // Disabled, the sensor is not read: hold to be safe; the first upright reading after enabling releases it.
+    if (iosSideways.current || !enabledRef.current) iosHeld.current = true;
+  }, [ios]);
+  return { onFullscreenEnter, onFullscreenExit };
 }

@@ -11,6 +11,7 @@ import * as overlayModule from '../src/components/GameOverlay';
 import { TrailerItem } from '../src/components/TrailerItem';
 import { en as copy } from '../src/i18n/strings';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import * as ExpoSensors from 'expo-sensors';
 import { createGestureController, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { ViewTracker } from '../src/feed/viewTracker';
 import { catalog, prices } from './fixtures';
@@ -33,8 +34,9 @@ function makeProps() {
   };
 }
 let props = makeProps();
+const { accelerometerListeners, resetAccelerometer } = ExpoSensors as unknown as typeof import('../__mocks__/expo-sensors');
 const { emitOrientation, resetOrientation } = ScreenOrientation as unknown as typeof import('../__mocks__/expo-screen-orientation');
-beforeEach(() => { resetPlayers(); resetOrientation(); props = makeProps(); });
+beforeEach(() => { resetPlayers(); resetOrientation(); resetAccelerometer(); props = makeProps(); });
 
 test('far items show only the thumbnail', async () => {
   await render(<TrailerItem {...props} mounted={false} active={false} />);
@@ -323,6 +325,19 @@ describe('rotating to full screen', () => {
     expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
     await landscape();
     expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
+  });
+
+  test('on iOS with the rotate setting off nothing listens to the accelerometer', async () => {
+    Platform.OS = 'ios';
+    function SettingOff() {
+      const { setRotateToFullscreen } = useSettings();
+      return <Pressable testID="rotate-off" onPress={() => setRotateToFullscreen(false)} />;
+    }
+    await render(<><TrailerItem {...props} /><SettingOff /></>);
+    expect(accelerometerListeners.size).toBe(1);
+    await fireEvent.press(screen.getByTestId('rotate-off'));
+    expect(accelerometerListeners.size).toBe(0);
+    expect(ScreenOrientation.unlockAsync).not.toHaveBeenCalled();
   });
 
   test('a trailer that is not the active one never reacts to rotation', async () => {

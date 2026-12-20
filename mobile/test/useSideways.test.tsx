@@ -35,8 +35,6 @@ test('a short or slight tilt reports nothing', async () => {
 test('reports upright when y comes back', async () => {
   const onChange = jest.fn();
   await renderHook(() => useSideways(true, onChange));
-  await act(async () => emitAccelerometer(0, 0.99));
-  expect(onChange).not.toHaveBeenCalled();
   await act(async () => { emitAccelerometer(-0.9, 0); jest.advanceTimersByTime(500); });
   await act(async () => emitAccelerometer(0.1, -0.9));
   expect(onChange.mock.calls).toEqual([['sideways'], ['upright']]);
@@ -53,4 +51,25 @@ test('stops listening when disabled', async () => {
   expect(accelerometerListeners.size).toBe(0);
   await act(async () => { jest.advanceTimersByTime(1000); });
   expect(onChange).not.toHaveBeenCalled();
+});
+
+test('the first upright reading after enabling is reported, even if nothing was sideways before', async () => {
+  const onChange = jest.fn();
+  const view = await renderHook((enabled: boolean) => useSideways(enabled, onChange), { initialProps: true });
+  await act(async () => { emitAccelerometer(0.9, 0.1); jest.advanceTimersByTime(500); });
+  await view.rerender(false);
+  await view.rerender(true);
+  await act(async () => emitAccelerometer(0, 0.98));
+  await act(async () => emitAccelerometer(0, 0.98));
+  expect(onChange.mock.calls).toEqual([['sideways'], ['upright']]);
+});
+
+test('sideways is reported again after re-enabling while the phone stays on its side', async () => {
+  const onChange = jest.fn();
+  const view = await renderHook((enabled: boolean) => useSideways(enabled, onChange), { initialProps: true });
+  await act(async () => { emitAccelerometer(0.9, 0.1); jest.advanceTimersByTime(500); });
+  await view.rerender(false);
+  await view.rerender(true);
+  await act(async () => { emitAccelerometer(0.9, 0.1); jest.advanceTimersByTime(500); });
+  expect(onChange.mock.calls).toEqual([['sideways'], ['sideways']]);
 });

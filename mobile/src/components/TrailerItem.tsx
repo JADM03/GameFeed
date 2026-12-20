@@ -211,7 +211,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   // Rotating the phone to landscape opens the same full screen as the hold menu, but only while the trailer plays.
   const enterFullscreen = useCallback(() => { void playerRef.current?.enterFullscreen(); }, []);
   const overlayOpen = useAnyOverlayOpen();
-  const { onFullscreenExit } = useRotateToFullscreen(active && mounted && !failed && !paused && !userPaused && !menuOpen && !zoomed && !overlayOpen && settings.rotateToFullscreen, enterFullscreen);
+  const { onFullscreenEnter, onFullscreenExit } = useRotateToFullscreen(active && mounted && !failed && !paused && !userPaused && !menuOpen && !zoomed && !overlayOpen && settings.rotateToFullscreen, enterFullscreen);
 
   const menu = useMemo<MenuSpec | null>(() => menuOpen ? {
     title: copy.speed,
@@ -248,6 +248,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
             rate={holding ? HOLD_SPEED : speed}
             ref={playerRef}
             onProgress={onProgress}
+            onFullscreenEntered={onFullscreenEnter}
             onFullscreenLeft={onFullscreenExit}
             tracker={tracker}
             onError={() => setFailedId(game.appid)}
