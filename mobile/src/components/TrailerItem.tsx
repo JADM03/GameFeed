@@ -52,7 +52,8 @@ export interface TrailerItemProps {
 function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested, discover = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
   const copy = useCopy();
   const heart = useFeedHeart(game, discover);
-  const { language } = useSettings().settings;
+  const { settings } = useSettings();
+  const { language } = settings;
   const insets = useSafeAreaInsets();
   const { speed, setSpeed } = usePlayback();
   const source = pickSource(game.trailer, platform);
@@ -210,7 +211,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   // Rotating the phone to landscape opens the same full screen as the hold menu, but only while the trailer plays.
   const enterFullscreen = useCallback(() => { void playerRef.current?.enterFullscreen(); }, []);
   const overlayOpen = useAnyOverlayOpen();
-  const { onFullscreenExit } = useRotateToFullscreen(active && mounted && !failed && !paused && !userPaused && !menuOpen && !zoomed && !overlayOpen, enterFullscreen);
+  const { onFullscreenExit } = useRotateToFullscreen(active && mounted && !failed && !paused && !userPaused && !menuOpen && !zoomed && !overlayOpen && settings.rotateToFullscreen, enterFullscreen);
 
   const menu = useMemo<MenuSpec | null>(() => menuOpen ? {
     title: copy.speed,

@@ -1,13 +1,19 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import * as ExpoSensors from 'expo-sensors';
 import { useRotateToFullscreen } from '../src/feed/useRotateToFullscreen';
 
 // expo-screen-orientation resolves to mobile/__mocks__/expo-screen-orientation.ts automatically.
 const { emitOrientation, resetOrientation, listeners } = ScreenOrientation as unknown as typeof import('../__mocks__/expo-screen-orientation');
 const { Orientation, OrientationLock } = ScreenOrientation;
 
-beforeEach(() => resetOrientation());
+const { emitAccelerometer, resetAccelerometer, accelerometerListeners, Accelerometer } = ExpoSensors as unknown as typeof import('../__mocks__/expo-sensors');
+
+// Jest's default platform is iOS; the orientation-listener path below is the Android one.
+const defaultPlatform = Platform.OS;
+beforeEach(() => { resetOrientation(); resetAccelerometer(); Platform.OS = 'android'; });
+afterEach(() => { Platform.OS = defaultPlatform; jest.useRealTimers(); });
 
 test('enabled unlocks and rotating to landscape enters full screen', async () => {
   const enter = jest.fn();
@@ -136,5 +142,71 @@ describe('leaving full screen', () => {
     const view = await renderHook(() => useRotateToFullscreen(false, enter));
     await act(async () => { view.result.current.onFullscreenExit(); });
     expect(ScreenOrientation.lockAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('on iOS', () => {
+  beforeEach(() => { Platform.OS = 'ios'; jest.useFakeTimers(); });
+  const sideways = () => act(async () => { emitAccelerometer(0.95, 0.1); jest.advanceTimersByTime(500); });
+  const upright = () => act(async () => emitAccelerometer(0, 0.98));
+
+  test('ios never unlocks the screen', async () => {
+    const enter = jest.fn();
+    const view = await renderHook((enabled: boolean) => useRotateToFullscreen(enabled, enter), { initialProps: true });
+    expect(ScreenOrientation.lockAsync).toHaveBeenCalledWith(OrientationLock.PORTRAIT_UP);
+    await sideways();
+    await view.rerender(false);
+    await view.rerender(true);
+    await view.unmount();
+    expect(ScreenOrientation.unlockAsync).not.toHaveBeenCalled();
+    expect(ScreenOrientation.addOrientationChangeListener).not.toHaveBeenCalled();
+  });
+
+  test('ios sideways enters full screen once', async () => {
+    const enter = jest.fn();
+    await renderHook(() => useRotateToFullscreen(true, enter));
+    expect(Accelerometer.setUpdateInterval).toHaveBeenCalledWith(100);
+    await act(async () => { emitAccelerometer(0.95, 0.1); jest.advanceTimersByTime(300); });
+    expect(enter).not.toHaveBeenCalled();
+    await act(async () => { emitAccelerometer(-0.95, 0.2); jest.advanceTimersByTime(200); });
+    expect(enter).toHaveBeenCalledTimes(1);
+    await act(async () => { emitAccelerometer(0.9, 0.1); jest.advanceTimersByTime(2000); });
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  test('ios: after leaving full screen sideways, waits for upright before entering again', async () => {
+    const enter = jest.fn();
+    const view = await renderHook(() => useRotateToFullscreen(true, enter));
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await upright();
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(2);
+    // Leaving again while sideways: still sideways readings do not reopen it.
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await act(async () => { emitAccelerometer(0.9, 0.2); jest.advanceTimersByTime(3000); });
+    expect(enter).toHaveBeenCalledTimes(2);
+    await upright();
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(3);
+  });
+
+  test('ios: leaving full screen with the phone upright holds nothing', async () => {
+    const enter = jest.fn();
+    const view = await renderHook(() => useRotateToFullscreen(true, enter));
+    await act(async () => { view.result.current.onFullscreenExit(); });
+    await sideways();
+    expect(enter).toHaveBeenCalledTimes(1);
+  });
+
+  test('disabled on ios does not listen to the sensor', async () => {
+    const enter = jest.fn();
+    await renderHook(() => useRotateToFullscreen(false, enter));
+    expect(Accelerometer.addListener).not.toHaveBeenCalled();
+    expect(accelerometerListeners.size).toBe(0);
+    expect(ScreenOrientation.lockAsync).not.toHaveBeenCalled();
+    await sideways();
+    expect(enter).not.toHaveBeenCalled();
   });
 });

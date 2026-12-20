@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as React from 'react';
-import { Text } from 'react-native';
+import { Platform, Pressable, Text } from 'react-native';
+import { useSettings } from '../src/settings/SettingsProvider';
 import { useCart } from '../src/cart/CartProvider';
 import { useSaved } from '../src/saved/SavedProvider';
 import { LikesContext } from '../src/social/LikesProvider';
@@ -297,6 +298,10 @@ describe('timeline and full screen', () => {
 });
 
 describe('rotating to full screen', () => {
+  // Jest's default platform is iOS; these tests cover the Android orientation-listener path.
+  const defaultPlatform = Platform.OS;
+  beforeEach(() => { Platform.OS = 'android'; });
+  afterEach(() => { Platform.OS = defaultPlatform; });
   const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
   const landscape = () => act(async () => emitOrientation(ScreenOrientation.Orientation.LANDSCAPE_LEFT));
 
@@ -305,6 +310,19 @@ describe('rotating to full screen', () => {
     expect(ScreenOrientation.unlockAsync).toHaveBeenCalled();
     await landscape();
     expect(videoViews[0].enterFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  test('with the rotate setting off, rotation does nothing', async () => {
+    function SettingOff() {
+      const { setRotateToFullscreen } = useSettings();
+      return <Pressable testID="rotate-off" onPress={() => setRotateToFullscreen(false)} />;
+    }
+    await render(<><TrailerItem {...props} /><SettingOff /></>);
+    expect(ScreenOrientation.unlockAsync).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('rotate-off'));
+    expect(ScreenOrientation.lockAsync).toHaveBeenLastCalledWith(ScreenOrientation.OrientationLock.PORTRAIT_UP);
+    await landscape();
+    expect(videoViews[0].enterFullscreen).not.toHaveBeenCalled();
   });
 
   test('a trailer that is not the active one never reacts to rotation', async () => {
