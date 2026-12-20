@@ -401,4 +401,25 @@ describe('steam content', () => {
     await renderView(13);
     expect(await screen.findByText('Not available in your region')).toBeTruthy();
   });
+
+  test('a paid game with no catalog price shows no note while steam loads, then steam\'s price', async () => {
+    let resolve!: (d: StoreDetails) => void;
+    storeMock.mockImplementation(() => new Promise((r) => { resolve = r; }));
+    await renderView(13);
+    await screen.findByText('Unpriced');
+    expect(screen.queryByText('Not available in your region')).toBeNull();
+    expect(screen.queryByText('€19.99')).toBeNull();
+    await act(async () => { resolve(store({ price: { initial: 1999, final: 1999, discountPercent: 0, formatted: '€19.99' }, currency: 'EUR' })); });
+    expect(await screen.findByText('€19.99')).toBeTruthy();
+  });
+
+  test('the note shows once steam has failed', async () => {
+    let resolve!: (d: null) => void;
+    storeMock.mockImplementation(() => new Promise((r) => { resolve = r; }));
+    await renderView(13);
+    await screen.findByText('Unpriced');
+    expect(screen.queryByText('Not available in your region')).toBeNull();
+    await act(async () => { resolve(null); });
+    expect(await screen.findByText('Not available in your region')).toBeTruthy();
+  });
 });

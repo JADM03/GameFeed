@@ -27,11 +27,13 @@ const MAX_GENRES = 3;
 const INFO_LIFT = 32;
 
 /** Price line shared by the feed overlay and the details screen. */
-export function PriceLine({ game, price, currency, size = 'md' }: { game: CatalogGame; price?: PriceEntry; currency: string; size?: 'md' | 'lg' }) {
+/** `pending`: a price may still arrive, so a missing one shows nothing instead of the not-in-region note. */
+export function PriceLine({ game, price, currency, size = 'md', pending = false }: { game: CatalogGame; price?: PriceEntry; currency: string; size?: 'md' | 'lg'; pending?: boolean }) {
   const copy = useCopy();
   const big = size === 'lg' ? styles.big : null;
   if (game.comingSoon) return <Text style={[styles.price, big]}>{copy.comingSoon}</Text>;
   if (game.isFree) return <Text style={[styles.price, big]}>{copy.free}</Text>;
+  if (!price && pending) return null;
   if (!price) return <Text style={[styles.price, big, styles.unavailable]}>{copy.notInRegion}</Text>;
   const discounted = price.discountPercent > 0;
   return (

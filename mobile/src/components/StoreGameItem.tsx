@@ -106,7 +106,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
       <Image source={{ uri: cover }} style={styles.cover} contentFit="contain" transition={0} />
       <View style={[styles.info, { paddingBottom: insets.bottom + 32 }]}>
         <Text style={styles.name} numberOfLines={2}>{stub.name}</Text>
-        {game && eligible && <PriceLine game={game} price={price} currency={result?.currency ?? merged.currency} />}
+        {game && eligible && <PriceLine game={game} price={price} currency={result?.currency ?? merged.currency} pending={!done} />}
         {status !== null && <Text style={styles.status}>{status}</Text>}
         <Pressable
           style={styles.steam}

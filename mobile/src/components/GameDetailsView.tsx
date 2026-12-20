@@ -150,7 +150,7 @@ function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, 
       </Pressable>
       <View style={styles.body}>
         <Text style={styles.name}>{game.name}</Text>
-        <PriceLine game={game} price={price} currency={currency} size="lg" />
+        <PriceLine game={game} price={price} currency={currency} size="lg" pending={store.status === 'loading'} />
         <View testID="details-actions" style={styles.actionRow}>
           <CartButton game={game} price={price} currency={currency} variant="icon" />
           <SaveButton game={game} variant="tile" />

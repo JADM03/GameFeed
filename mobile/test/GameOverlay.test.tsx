@@ -1,6 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderWithSettings as render } from './helpers';
-import { GameOverlay } from '../src/components/GameOverlay';
+import { GameOverlay, PriceLine } from '../src/components/GameOverlay';
 import { game } from './helpers';
 
 const g = game({ appid: 10, name: 'Hollow Test', genres: ['Action', 'Indie'], releaseDateRaw: '3 Mar, 2026' });
@@ -71,5 +71,9 @@ test('a free or upcoming game never says it is unavailable', async () => {
 });
 test('an upcoming game without a price does not say unavailable', async () => {
   await render(<GameOverlay game={{ ...g, comingSoon: true }} currency="USD" onInfo={jest.fn()} />);
+  expect(screen.queryByText('Not available in your region')).toBeNull();
+});
+test('a pending price line shows nothing instead of the note', async () => {
+  await render(<PriceLine game={g} currency="USD" pending />);
   expect(screen.queryByText('Not available in your region')).toBeNull();
 });

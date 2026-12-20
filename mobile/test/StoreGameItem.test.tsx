@@ -184,3 +184,9 @@ test('a game not sold in the region keeps Share but has no heart', async () => {
   expect(screen.queryByLabelText('Like')).toBeNull();
   expect(screen.queryByLabelText('Comments')).toBeNull();
 });
+
+test('shows no not-in-region note while the live result loads', async () => {
+  fetchLive.mockImplementation(() => new Promise(() => {}));
+  await render(<StoreGameItem {...makeProps()} />);
+  expect(screen.queryByText('Not available in your region')).toBeNull();
+});

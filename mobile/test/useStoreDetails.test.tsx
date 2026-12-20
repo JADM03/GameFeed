@@ -43,3 +43,22 @@ test('refetches when the language changes and ignores the stale answer', async (
   await act(async () => { resolveOld(details('viejo')); });
   expect(result.current.d.details?.description).toBe('nuevo');
 });
+
+test('failed when the fetch rejects', async () => {
+  fetchMock.mockRejectedValue(new Error('boom'));
+  const { result } = await renderHook(() => useStoreDetails(5), { wrapper });
+  await waitFor(() => expect(result.current.status).toBe('failed'));
+});
+
+test('unmounting aborts the request and ignores its answer', async () => {
+  let resolve!: (d: StoreDetails) => void;
+  fetchMock.mockImplementation(() => new Promise((r) => { resolve = r; }));
+  const { result, unmount } = await renderHook(() => useStoreDetails(5), { wrapper });
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const signal = fetchMock.mock.calls[0][3].signal as AbortSignal;
+  expect(signal.aborted).toBe(false);
+  await unmount();
+  expect(signal.aborted).toBe(true);
+  await act(async () => { resolve(details('late')); });
+  expect(result.current).toEqual({ status: 'loading', details: null });
+});
