@@ -125,3 +125,14 @@ test('a filter with no matches stops measuring until items come back', async () 
   expect(s.record).not.toHaveBeenCalled();
   expect(s.markSeen).not.toHaveBeenCalled();
 });
+
+test('when another game takes the place of the one on screen, its view starts and the old one counts for nothing', async () => {
+  const s = setup({ items, paused: false });
+  const { result, rerender } = await s.render();
+  await act(async () => result.current.onActiveChange(1));
+  s.record.mockClear(); s.markSeen.mockClear();
+  await rerender({ items: [items[0], items[2]], paused: false });
+  expect(s.tracker.currentAppid).toBe(3);
+  expect(s.record).not.toHaveBeenCalled();
+  expect(s.markSeen).not.toHaveBeenCalled();
+});

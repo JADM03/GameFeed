@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isStub, type FeedEntry } from './entry';
 import type { SignalKind } from './profile';
 import { signalsForView } from './signals';
@@ -54,10 +54,19 @@ export function useViewSession({ tracker, items, paused, record, markSeen, genre
     }
   }, [tracker, record, markSeen, genresOf]);
 
-  const first = items[0];
-  useEffect(() => {
-    if (first && viewing.current === null) startView(first);
-  }, [first, generation, startView]);
+  const discardView = useCallback(() => {
+    tracker.finish();
+    viewing.current = null;
+  }, [tracker]);
+
+  // The first item, or another one that took the place of the item on screen: that view was cut short, so it counts
+  // for nothing. A layout effect, so the new view exists before the item's own effects report to the tracker.
+  const current = items[active];
+  useLayoutEffect(() => {
+    if (!current) return;
+    if (viewing.current !== null && viewing.current.appid !== current.appid) discardView();
+    if (viewing.current === null) startView(current);
+  }, [current, generation, startView, discardView]);
 
   // Called from the scroll handler (not an effect) so the new view is started before the newly
   // active item's own effects report anything to the tracker.
@@ -67,11 +76,6 @@ export function useViewSession({ tracker, items, paused, record, markSeen, genre
     startView(items[next]);
     setActive(next);
   }, [active, items, finishView, startView]);
-
-  const discardView = useCallback(() => {
-    tracker.finish();
-    viewing.current = null;
-  }, [tracker]);
 
   const reset = useCallback(() => {
     discardView();

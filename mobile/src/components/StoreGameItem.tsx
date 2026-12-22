@@ -93,7 +93,14 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
   }
 
   const price: PriceEntry | undefined = result?.price ?? undefined;
-  if (dropped) return <View testID="store-dropped" style={[styles.item, { height }]} />;
+  // On screen only when it was already passed, so the list kept its place: never its name or its picture.
+  if (dropped) {
+    return (
+      <View testID="store-dropped" style={[styles.item, styles.dropped, { height }]}>
+        <Text style={styles.status}>{copy.notAvailable}</Text>
+      </View>
+    );
+  }
 
   const status = !done ? null : result === null ? copy.notAvailable : !eligible ? copy.notAvailableRegion : null;
   // The details' cover replaces the search result's tiny one once they are loaded.
@@ -139,6 +146,7 @@ export const StoreGameItem = memo(StoreGameItemImpl);
 
 const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: '#000', overflow: 'hidden', justifyContent: 'center' },
+  dropped: { alignItems: 'center' },
   shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   cover: { width: '100%', height: 220, backgroundColor: '#111' },
   info: { position: 'absolute', left: 16, right: 80, bottom: 0, gap: 8 },

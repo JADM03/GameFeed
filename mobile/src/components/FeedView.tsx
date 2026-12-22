@@ -10,6 +10,7 @@ import { filterKey, type FeedFilter } from '../feed/filters';
 import { useMute } from '../feed/MuteProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
+import { useShownItems } from '../feed/shownItems';
 import { useFeed, type FeedSource, type SearchSeed } from '../feed/useFeed';
 import { useViewSession } from '../feed/useViewSession';
 import { ViewTracker } from '../feed/viewTracker';
@@ -39,8 +40,8 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
   // The overload for a source known only at run time returns catalog games, which is what every source but 'search' yields;
   // widening it to entries keeps the search stubs that the list may hold.
   const { items: built, loadMore }: { items: FeedEntry[]; loadMore(): boolean } = useFeed({ data, profile, filter, platform, source, search, loaded, isPristine });
-  // Games hidden elsewhere leave the list as it is shown, without rebuilding it or losing the position. Only the
-  // games you answer in this session stay behind you; older hidden ones never show.
+  // Games hidden elsewhere leave the list as it is shown while they are still ahead; the one on screen and the ones
+  // already passed stay, so the feed never moves. Older hidden ones never show.
   const hiddenNow = useRef(new Set<number>());
   // Search: a game that was already hidden when the feed opened still shows if it leads the list (you tapped it).
   const hiddenAtOpen = useRef<Set<number> | null>(null);
@@ -51,13 +52,13 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
   // Store games that must not show: adult ones, and in a query the failed or unsellable ones.
   const [dropped, setDropped] = useState<ReadonlySet<number>>(new Set());
   const onDrop = useCallback((appid: number) => setDropped((d) => (d.has(appid) ? d : new Set(d).add(appid))), []);
-  const items = useMemo(() => {
-    if (profile.hidden.length === 0 && dropped.size === 0) return built;
+  const gone = useMemo(() => {
     const hidden = new Set(profile.hidden);
     hiddenNow.current.forEach((id) => hidden.delete(id));
     hiddenAtOpen.current?.forEach((id) => hidden.delete(id));
-    return built.filter((g) => !hidden.has(g.appid) && !dropped.has(g.appid));
-  }, [built, profile.hidden, dropped]);
+    return (appid: number) => (dropped.has(appid) ? 'dropped' : hidden.has(appid) ? 'hidden' : null);
+  }, [profile.hidden, dropped]);
+  const { items, onMove } = useShownItems(built, gone, activeRef);
   // Genres of store games, known once their details arrive: until then watching them counts for nothing.
   const storeGenres = useRef(new Map<number, string[]>());
   const onResolved = useCallback((appid: number, genres: string[]) => { storeGenres.current.set(appid, genres); }, []);
@@ -72,8 +73,9 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
   // Same update as the index change, so the pause icon never shows for a render on the new item.
   const onActiveChange = useCallback((index: number) => {
     setUserPaused(false);
+    onMove(index);
     changeActive(index);
-  }, [changeActive]);
+  }, [changeActive, onMove]);
   const onTogglePause = useCallback(() => setUserPaused((p) => !p), []);
 
   // Discover: the list ran out while the last game was being answered.

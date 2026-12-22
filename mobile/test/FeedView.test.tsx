@@ -21,19 +21,18 @@ test('a game hidden elsewhere (Discover) disappears from the rendered feed witho
   await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
   const shown = catalog.filter((g) => screen.queryByText(g.name) !== null);
   expect(shown.length).toBeGreaterThan(1);
-  const [victim, other] = shown;
-  await act(async () => { profileApi.hide(victim.appid); });
-  expect(screen.queryByText(victim.name)).toBeNull();
-  expect(screen.getByText(other.name)).toBeTruthy();
+  await act(async () => { shown.forEach((g) => profileApi.hide(g.appid)); });
+  // Only the one on screen stays.
+  expect(shown.filter((g) => screen.queryByText(g.name) !== null)).toHaveLength(1);
 });
 
-test('a game hidden elsewhere leaves the list in discover too (only a game answered here stays behind)', async () => {
+test('a game hidden elsewhere leaves the list in discover too (only the one on screen stays)', async () => {
   await render(<MuteProvider><Probe /><FeedView source="discover" data={data} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
   await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
-  const [victim] = catalog.filter((g) => screen.queryByText(g.name) !== null);
-  expect(victim).toBeTruthy();
-  await act(async () => { profileApi.hide(victim.appid); });
-  expect(screen.queryByText(victim.name)).toBeNull();
+  const shown = catalog.filter((g) => screen.queryByText(g.name) !== null);
+  expect(shown.length).toBeGreaterThan(1);
+  await act(async () => { shown.forEach((g) => profileApi.hide(g.appid)); });
+  expect(shown.filter((g) => screen.queryByText(g.name) !== null)).toHaveLength(1);
 });
 
 test('discover leaves the empty state when new data arrives after the list ran out', async () => {
@@ -48,7 +47,7 @@ test('discover leaves the empty state when new data arrives after the list ran o
 
 test('a store stub hidden with not interested leaves the list like a catalog game', async () => {
   const stub = { kind: 'store' as const, appid: 9001, name: 'Store Stub', headerImage: 'h', tags: ['RPG'], tapped: true };
-  const search = { leading: [stub, catalog[0]], origins: [] };
+  const search = { leading: [catalog[0], stub], origins: [] };
   await render(<MuteProvider><Probe /><FeedView source="search" search={search} data={data} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
   await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
   expect(screen.getByText('Store Stub')).toBeTruthy();

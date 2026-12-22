@@ -90,7 +90,9 @@ test('a failed or unavailable game that was not tapped is dropped silently', asy
   const failed = makeProps();
   const view = await render(<StoreGameItem {...failed} />);
   await waitFor(() => expect(failed.onDrop).toHaveBeenCalledWith(777));
-  expect(screen.queryByText('Not available')).toBeNull();
+  // Seen only when the list keeps it because it was already passed: a notice instead of a black page.
+  expect(screen.getByText('Not available')).toBeTruthy();
+  expect(screen.queryByText('Store Game')).toBeNull();
   expect(screen.queryByRole('button', { name: 'View on Steam' })).toBeNull();
   await view.unmount();
   fetchLive.mockResolvedValue(live({}, null));
@@ -106,7 +108,6 @@ test('an adult game is dropped and its name and cover never show, even when tapp
   await render(<StoreGameItem {...props} />);
   await waitFor(() => expect(props.onDrop).toHaveBeenCalledWith(777));
   expect(screen.queryByText('Store Game')).toBeNull();
-  expect(screen.queryByText('Not available')).toBeNull();
   expect(screen.queryByRole('button', { name: 'View on Steam' })).toBeNull();
   expect(coverCount('h777')).toBe(0);
 });
