@@ -189,10 +189,11 @@ describe('sync with the remote cart', () => {
     await act(async () => { jest.advanceTimersByTime(1000); });
     await act(async () => { result.current.cart.add(game({ appid: 6 }), undefined, 'EUR'); });
     await act(async () => { jest.advanceTimersByTime(1999); });
-    expect(remote.pulls).toEqual(['anon-1']);
+    expect(remote.checks).toEqual([]);
     await act(async () => { jest.advanceTimersByTime(1); });
     await settle();
-    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+    expect(remote.checks).toEqual(['anon-1']);
+    expect(remote.pulls).toEqual(['anon-1']);
     expect(remote.pushed).toEqual([[5, 6]]);
   });
 
@@ -208,11 +209,42 @@ describe('sync with the remote cart', () => {
     await act(async () => { release(); });
     await settle();
     expect(result.current.cart.items.map((i) => i.appid).sort()).toEqual([3, 5]);
-    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);  // repeated once the first finished
+    expect(remote.checks).toEqual(['anon-1']);           // repeated once the first finished
     expect(remote.pushed).toEqual([[5]]);
     await act(async () => { jest.advanceTimersByTime(60000); });
     await settle();
-    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+    expect(remote.checks).toEqual(['anon-1']);
+    expect(remote.pulls).toEqual(['anon-1']);
+  });
+
+  test('opening the app again or coming back to it asks once and reads nothing', async () => {
+    const remote = fakeCartRemote({ 'anon-1': { '3': item(3, { updatedAt: 4 }) } });
+    const store = memoryStore();
+    const first = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote, store) });
+    await settle();
+    await act(async () => { jest.advanceTimersByTime(500); });
+    await first.unmount();
+    expect(remote.pulls).toEqual(['anon-1']);
+    const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote, store) });
+    await settle();
+    await act(async () => app.emit('active'));
+    await settle();
+    expect(result.current.cart.has(3)).toBe(true);
+    expect(remote.checks).toEqual(['anon-1', 'anon-1']);
+    expect(remote.pulls).toEqual(['anon-1']);
+  });
+
+  test('signing out forgets what was known of the account', async () => {
+    const store = memoryStore();
+    const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+    const { result } = await renderHook(all, { wrapper: syncWrapper(auth, fakeCartRemote({ 'user-2': { '9': item(9, { updatedAt: 3 }) } }), store) });
+    await settle();
+    await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+    await settle();
+    expect(await store.getItem('cart:known:v1')).toContain('user-2');
+    await act(async () => { await result.current.auth.signOut(); });
+    await settle();
+    expect((await store.getItem('cart:known:v1')) ?? '').not.toContain('user-2');
   });
 
   test('signing in to another account merges the local cart with that account', async () => {

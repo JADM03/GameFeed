@@ -197,19 +197,27 @@ export function item(appid: number, overrides: Partial<CartItem> = {}): CartItem
 
 import type { CartState } from '../src/cart/cart';
 import type { CartRemote } from '../src/cart/cartRemote';
+import { fingerprintOf, NOTHING, type Fingerprint } from '../src/sync/fingerprint';
+import { timesOf, type Versioned } from '../src/sync/lww';
+
+const printOf = (docs: Record<string, Versioned> | undefined): Fingerprint => fingerprintOf(timesOf(docs ?? {}));
 
 export interface FakeCartRemote extends CartRemote {
   /** Server-side carts by uid; push writes here. */
   data: Record<string, CartState>;
   /** Appids of each successful push, in order. */
   pushed: number[][];
-  /** Uids of each pull, in order. */
+  /** Uids of each full read, in order. */
   pulls: string[];
+  /** Uids of each count-and-sum question, in order. */
+  checks: string[];
+  /** When true only the questions reject. */
+  failCheck: boolean;
   /** When true every call rejects. */
   fail: boolean;
   /** When true every call never settles. */
   hang: boolean;
-  /** Holds the next pulls until the returned function is called. */
+  /** Holds the next reads (questions and pulls) until the returned function is called. */
   pause(): () => void;
 }
 
@@ -221,7 +229,7 @@ export function fakeCartRemote(initial: Record<string, CartState> = {}, opts: { 
   };
   const remote: FakeCartRemote = {
     data: Object.fromEntries(Object.entries(initial).map(([uid, cart]) => [uid, { ...cart }])),
-    pushed: [], pulls: [],
+    pushed: [], pulls: [], checks: [], failCheck: false,
     fail: opts.fail ?? false,
     hang: opts.hang ?? false,
     pause() {
@@ -229,11 +237,18 @@ export function fakeCartRemote(initial: Record<string, CartState> = {}, opts: { 
       gate = new Promise<void>((r) => { release = () => { gate = null; r(); }; });
       return release;
     },
+    async check(uid) {
+      remote.checks.push(uid);
+      if (gate) await gate;
+      await enter();
+      if (remote.failCheck) throw new Error('aggregation unavailable');
+      return printOf(remote.data[uid]);
+    },
     async pull(uid) {
       remote.pulls.push(uid);
       if (gate) await gate;
       await enter();
-      return { ...(remote.data[uid] ?? {}) };
+      return { docs: { ...(remote.data[uid] ?? {}) }, skipped: NOTHING };
     },
     async push(uid, items) {
       await enter();
@@ -290,21 +305,35 @@ export interface FakeSavedRemote extends SavedRemote {
   data: Record<string, SavedState>;
   /** Appids and folder ids of each successful push, in order. */
   pushed: Array<{ games: number[]; folders: string[] }>;
-  /** Uids of each pull, in order. */
+  /** Uids of each full read of the games, in order. */
   pulls: string[];
+  /** Uids of each full read of the folders, in order. */
+  folderPulls: string[];
   fail: boolean;
 }
 
 export function fakeSavedRemote(initial: Record<string, SavedState> = {}, opts: { fail?: boolean } = {}): FakeSavedRemote {
   const remote: FakeSavedRemote = {
     data: { ...initial },
-    pushed: [], pulls: [],
+    pushed: [], pulls: [], folderPulls: [],
     fail: opts.fail ?? false,
-    async pull(uid) {
+    async checkGames(uid) {
+      if (remote.fail) throw new Error('remote unavailable');
+      return printOf(remote.data[uid]?.games);
+    },
+    async checkFolders(uid) {
+      if (remote.fail) throw new Error('remote unavailable');
+      return printOf(remote.data[uid]?.folders);
+    },
+    async pullGames(uid) {
       remote.pulls.push(uid);
       if (remote.fail) throw new Error('remote unavailable');
-      const s = remote.data[uid];
-      return { games: { ...(s?.games ?? {}) }, folders: { ...(s?.folders ?? {}) } };
+      return { docs: { ...(remote.data[uid]?.games ?? {}) }, skipped: NOTHING };
+    },
+    async pullFolders(uid) {
+      remote.folderPulls.push(uid);
+      if (remote.fail) throw new Error('remote unavailable');
+      return { docs: { ...(remote.data[uid]?.folders ?? {}) }, skipped: NOTHING };
     },
     async push(uid, p: { games: SavedGame[]; folders: Folder[] }) {
       if (remote.fail) throw new Error('remote unavailable');

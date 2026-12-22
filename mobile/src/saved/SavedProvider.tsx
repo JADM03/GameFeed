@@ -7,6 +7,7 @@ import type { KeyValueStore } from '../data/catalogClient';
 import { useBeforeSignOut, useReadySession } from '../auth/AuthProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { isFirebaseConfigured } from '../firebase/config';
+import { createKnownStore } from '../sync/known';
 import { useRemoteSync } from '../sync/useRemoteSync';
 import {
   emptySaved, findFolderByName, INTERESTED, isSaved, mergeSaved, normalizeFolderName, savedReducer,
@@ -126,12 +127,16 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
   // --- Sync with the remote (only with a ready session and a remote) ---
   const remoteRef = useRef<SavedRemote | null>(remote ?? null);
   if (remoteRef.current === null && uid !== null && isFirebaseConfigured) remoteRef.current = firestoreSavedRemote();
+  const [known] = useState(() => ({
+    games: createKnownStore(storeRef.current, 'saved:known:v1'),
+    folders: createKnownStore(storeRef.current, 'folders:known:v1'),
+  }));
   const { syncNow, schedule: scheduleSync, cancel: cancelSync, flush: flushSync } = useRemoteSync<SavedState>({
     uid,
     ready: () => pending.current === null,
     read: () => stateRef.current,
     write: (next) => { stateRef.current = next; setState(next); },
-    sync: (u, local, isCurrent) => (remoteRef.current === null ? null : syncSaved(u, local, { remote: remoteRef.current, isCurrent })),
+    sync: (u, local, isCurrent) => (remoteRef.current === null ? null : syncSaved(u, local, { remote: remoteRef.current, known, isCurrent })),
     merge: (local, merged) => mergeSaved(local, merged).merged,
     same: sameSaved,
   });
@@ -148,6 +153,8 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
     const prev = lastSession.current;
     lastSession.current = session;
     if (prev === null || prev.anonymous || prev.uid === session.uid) return;
+    void known.games.clear();
+    void known.folders.clear();
     if (pending.current !== null) {
       // Not loaded yet: the stored state and the queued actions belong to the previous account.
       pending.current = [{ kind: 'action', action: { type: 'replace', state: emptySaved() } }];
@@ -159,7 +166,7 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
     stateRef.current = empty;
     setState(empty);
     saveSaved(storeRef.current, empty).catch(() => {});
-  }, [session, cancelSync]);
+  }, [session, cancelSync, known]);
 
   useEffect(() => {
     if (loaded && uid !== null) syncNow();

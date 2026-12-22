@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { ProfileProvider, useProfile } from '../src/feed/ProfileProvider';
 import { LikesProvider, useLikes } from '../src/social/LikesProvider';
 import type { LikesRemote } from '../src/social/likesRemote';
+import { fingerprintOf } from '../src/sync/fingerprint';
 import { game, memoryStore } from './helpers';
 
 const mockPush = jest.fn();
@@ -42,6 +43,7 @@ interface FakeRemote extends LikesRemote {
 function fakeRemote(server: Record<string, Record<string, number>> = {}): FakeRemote {
   const r: FakeRemote = {
     calls: [], pending: [], server, hold: false, failNext: false,
+    async check(uid) { return fingerprintOf(r.server[uid] ?? {}); },
     async pull(uid) { r.calls.push(`pull:${uid}`); return { ...(r.server[uid] ?? {}) }; },
     async like(uid, appid, now) { return r.write(`like:${appid}`, () => { (r.server[uid] ??= {})[String(appid)] = now; }); },
     async unlike(uid, appid) { return r.write(`unlike:${appid}`, () => { delete (r.server[uid] ??= {})[String(appid)]; }); },
@@ -429,4 +431,33 @@ test('rapid like, unlike, like records the like signal once', async () => {
   const { result } = await mount(remote);
   for (let i = 0; i < 3; i += 1) await act(async () => { result.current.likes.toggle(g); });
   expect(result.current.profile.profile.weights).toEqual({ RPG: 3 });
+});
+
+describe('asking before reading the likes', () => {
+  const stored = (liked: Record<string, number>) => memoryStore({ 'likes:v1:u1': JSON.stringify({ liked, unliked: {} }) });
+
+  test('the same likes as on this device: the list is not read, and unliking still works', async () => {
+    const remote = fakeRemote({ u1: { '5': 50, '7': 70 } });
+    const { result } = await mount(remote, stored({ '5': 50, '7': 70 }));
+    expect(remote.calls).toEqual([]);
+    expect(result.current.likes.isLiked(7)).toBe(true);
+    await act(async () => { result.current.likes.toggle(g); });
+    await settle();
+    expect(remote.calls).toEqual(['unlike:5']);
+    expect(remote.server.u1).toEqual({ '7': 70 });
+  });
+
+  test('a like made or removed elsewhere reads the list', async () => {
+    const remote = fakeRemote({ u1: { '7': 70 } });
+    const { result } = await mount(remote, stored({ '5': 70 , '7': 70 }));
+    expect(remote.calls).toEqual(['pull:u1']);
+    expect(result.current.likes.isLiked(5)).toBe(false);
+  });
+
+  test('when the question fails the list is read', async () => {
+    const remote = fakeRemote({ u1: { '5': 50 } });
+    remote.check = () => Promise.reject(new Error('aggregation unavailable'));
+    await mount(remote, stored({ '5': 50 }));
+    expect(remote.calls).toEqual(['pull:u1']);
+  });
 });

@@ -1,23 +1,31 @@
-import { withTimeout } from '../sync/lww';
-import { mergeSaved, sameFolder, sameGame, type SavedState } from './saved';
+import { DEFAULT_TIMEOUT_MS, reconcile, withTimeout } from '../sync/lww';
+import type { KnownStore } from '../sync/known';
+import { sameFolder, sameGame, type SavedState } from './saved';
 import type { SavedRemote } from './savedRemote';
 
 export interface SavedSyncDeps {
   remote: SavedRemote;
-  /** Applies to pull and to push separately. Defaults to 15000. */
+  /** Without them every sync reads the whole collections. */
+  known?: { games: KnownStore; folders: KnownStore };
+  /** Applies to each call separately. Defaults to 15000. */
   timeoutMs?: number;
-  /** Checked after pulling: when it returns false the sync stops without pushing. */
+  /** Checked after reading: when it returns false the sync stops without pushing. */
   isCurrent?: () => boolean;
 }
 
-/** Pulls the remote saved state, merges it with local, pushes the local winners and returns the merged state. */
+/** Merges the local games and folders with those in the account, pushes the local changes in one batch and returns the merged state. */
 export async function syncSaved(uid: string, local: SavedState, deps: SavedSyncDeps): Promise<SavedState> {
-  const ms = deps.timeoutMs ?? 15000;
-  const remote = await withTimeout(deps.remote.pull(uid), ms);
-  if (deps.isCurrent && !deps.isCurrent()) throw new Error('session changed during sync');
-  const { merged, toPush } = mergeSaved(local, remote);
-  if (toPush.games.length > 0 || toPush.folders.length > 0) await withTimeout(deps.remote.push(uid, toPush), ms);
-  return merged;
+  const { remote, known, timeoutMs, isCurrent } = deps;
+  const [games, folders] = await Promise.all([
+    reconcile(uid, local.games, { check: remote.checkGames, pull: remote.pullGames }, { same: sameGame, known: known?.games, timeoutMs, isCurrent }),
+    reconcile(uid, local.folders, { check: remote.checkFolders, pull: remote.pullFolders }, { same: sameFolder, known: known?.folders, timeoutMs, isCurrent }),
+  ]);
+  if (isCurrent && !isCurrent()) throw new Error('session changed during sync');
+  if (games.toPush.length > 0 || folders.toPush.length > 0) {
+    await withTimeout(remote.push(uid, { games: games.toPush, folders: folders.toPush }), timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  }
+  await Promise.all([games.settle(), folders.settle()]);
+  return { games: games.merged, folders: folders.merged };
 }
 
 function sameMap<T>(a: Record<string, T>, b: Record<string, T>, same: (x: T, y: T) => boolean): boolean {

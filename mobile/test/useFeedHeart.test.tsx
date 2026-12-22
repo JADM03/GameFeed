@@ -5,6 +5,7 @@ import { ProfileProvider, useProfile } from '../src/feed/ProfileProvider';
 import { SavedProvider, useSaved } from '../src/saved/SavedProvider';
 import { LikesProvider, useLikes } from '../src/social/LikesProvider';
 import type { LikesRemote } from '../src/social/likesRemote';
+import { fingerprintOf } from '../src/sync/fingerprint';
 import { game, memoryStore } from './helpers';
 
 const mockShow = jest.fn();
@@ -25,6 +26,7 @@ jest.mock('../src/settings/SettingsProvider', () => ({
 
 const server: Record<string, Record<string, number>> = {};
 const remote: LikesRemote = {
+  async check(uid) { return fingerprintOf(server[uid] ?? {}); },
   async pull(uid) { return { ...(server[uid] ?? {}) }; },
   async like(uid, appid, now) { (server[uid] ??= {})[String(appid)] = now; },
   async unlike(uid, appid) { delete (server[uid] ??= {})[String(appid)]; },

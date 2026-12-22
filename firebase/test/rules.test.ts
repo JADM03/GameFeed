@@ -7,14 +7,17 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  count,
   deleteDoc,
   doc,
   getDoc,
+  getAggregateFromServer,
   getDocs,
   increment,
   limit,
   query,
   setDoc,
+  sum,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
@@ -453,4 +456,18 @@ describe('public listings', () => {
       await assertSucceeds(getDocs(query(collection(unauthenticated(), name), limit(300))));
     }
   });
+});
+
+describe('asking whether anything changed (count and sum)', () => {
+  const ask = (db: Firestore, name: string, field: string) =>
+    getAggregateFromServer(collection(db, 'users', A, name), { count: count(), sum: sum(field) });
+
+  it.each([['cart', 'updatedAt'], ['saved', 'updatedAt'], ['folders', 'updatedAt'], ['likes', 'likedAt']])(
+    'the owner can ask it of %s and nobody else can', async (name, field) => {
+      const at = 1797900000000;
+      await seed({ [`users/${A}/${name}/1`]: { [field]: at }, [`users/${A}/${name}/2`]: { [field]: at + 1 } });
+      expect((await ask(registered(A), name, field)).data()).toEqual({ count: 2, sum: 2 * at + 1 });
+      await assertFails(ask(registered(B), name, field));
+      await assertFails(ask(unauthenticated(), name, field));
+    });
 });

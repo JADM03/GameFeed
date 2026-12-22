@@ -1,16 +1,10 @@
-import { sameItem, type CartState } from './cart';
+import { sameItem, type CartItem, type CartState } from './cart';
 import type { CartRemote } from './cartRemote';
-import { syncLww } from '../sync/lww';
+import { syncLww, type ReconcileDeps } from '../sync/lww';
 
-export interface SyncDeps {
-  remote: CartRemote;
-  /** Applies to pull and to push separately. Defaults to 15000. */
-  timeoutMs?: number;
-  /** Checked after pulling: when it returns false the sync stops without pushing. */
-  isCurrent?: () => boolean;
-}
+export type SyncDeps = Omit<ReconcileDeps<CartItem>, 'same'> & { remote: CartRemote };
 
-/** Pulls the remote cart, merges it with local, pushes the local winners and returns the merged cart. */
+/** Merges the local cart with the one in the account, pushes the local changes and returns the merged cart. */
 export function syncCart(uid: string, local: CartState, deps: SyncDeps): Promise<CartState> {
   return syncLww(uid, local, { ...deps, same: sameItem });
 }

@@ -1,3 +1,4 @@
+import { NOTHING } from '../src/sync/fingerprint';
 import { mergeLww, syncLww, type LwwRemote, type Versioned } from '../src/sync/lww';
 
 interface Row extends Versioned { id: string; v: number }
@@ -39,7 +40,7 @@ describe('mergeLww', () => {
 describe('syncLww', () => {
   it('pushes local winners and returns the merge', async () => {
     const push = jest.fn().mockResolvedValue(undefined);
-    const remote: LwwRemote<Row> = { pull: async () => ({ a: row('a', 2, 10) }), push };
+    const remote: LwwRemote<Row> = { check: async () => NOTHING, pull: async () => ({ docs: { a: row('a', 2, 10) }, skipped: NOTHING }), push };
     const out = await syncLww('u', { a: row('a', 1, 20) }, { remote, same });
     expect(out.a.v).toBe(1);
     expect(push).toHaveBeenCalledWith('u', [row('a', 1, 20)]);
@@ -47,7 +48,7 @@ describe('syncLww', () => {
 
   it('does not push when isCurrent is false after the pull', async () => {
     const push = jest.fn();
-    const remote: LwwRemote<Row> = { pull: async () => ({}), push };
+    const remote: LwwRemote<Row> = { check: async () => NOTHING, pull: async () => ({ docs: {}, skipped: NOTHING }), push };
     await expect(syncLww('u', { a: row('a', 1, 1) }, { remote, same, isCurrent: () => false }))
       .rejects.toThrow('session changed during sync');
     expect(push).not.toHaveBeenCalled();

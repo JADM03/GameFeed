@@ -7,6 +7,7 @@ import type { KeyValueStore } from '../data/catalogClient';
 import { useBeforeSignOut, useReadySession } from '../auth/AuthProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { isFirebaseConfigured } from '../firebase/config';
+import { createKnownStore } from '../sync/known';
 import { useRemoteSync } from '../sync/useRemoteSync';
 import { cartCount, cartReducer, mergeCarts, sameCart, visibleItems, type CartItem, type CartState } from './cart';
 import { firestoreCartRemote, type CartRemote } from './cartRemote';
@@ -101,12 +102,13 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
   // --- Sync with the remote cart (only with a ready session and a remote) ---
   const remoteRef = useRef<CartRemote | null>(remote ?? null);
   if (remoteRef.current === null && uid !== null && isFirebaseConfigured) remoteRef.current = firestoreCartRemote();
+  const [known] = useState(() => createKnownStore(storeRef.current, 'cart:known:v1'));
   const { syncNow, schedule: scheduleSync, cancel: cancelSync, flush: flushSync } = useRemoteSync<CartState>({
     uid,
     ready: () => pending.current === null,
     read: () => stateRef.current,
     write: (next) => { stateRef.current = next; setState(next); },
-    sync: (u, local, isCurrent) => (remoteRef.current === null ? null : syncCart(u, local, { remote: remoteRef.current, isCurrent })),
+    sync: (u, local, isCurrent) => (remoteRef.current === null ? null : syncCart(u, local, { remote: remoteRef.current, known, isCurrent })),
     merge: (local, merged) => mergeCarts(local, merged).merged,
     same: sameCart,
   });
@@ -121,6 +123,7 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
     const prev = lastSession.current;
     lastSession.current = session;
     if (prev === null || prev.anonymous || prev.uid === session.uid) return;
+    void known.clear();
     if (pending.current !== null) {
       // Not loaded yet: the stored cart and the queued actions belong to the previous account.
       pending.current = [{ kind: 'replace', state: {} }];
@@ -131,7 +134,7 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
     stateRef.current = {};
     setState({});
     saveCart(storeRef.current, {}).catch(() => {});
-  }, [session, cancelSync]);
+  }, [session, cancelSync, known]);
 
   useEffect(() => {
     if (loaded && uid !== null) syncNow();

@@ -1,9 +1,14 @@
 import { getFirebase } from '../firebase/app';
 import type { Folder, SavedGame, SavedState } from './saved';
 import { isFolder, isSavedGame } from './savedStore';
+import { readFingerprint, skippedIn, type Fingerprint } from '../sync/fingerprint';
+import type { Pulled } from '../sync/lww';
 
 export interface SavedRemote {
-  pull(uid: string): Promise<SavedState>;
+  checkGames(uid: string): Promise<Fingerprint>;
+  checkFolders(uid: string): Promise<Fingerprint>;
+  pullGames(uid: string): Promise<Pulled<SavedGame>>;
+  pullFolders(uid: string): Promise<Pulled<Folder>>;
   /** One batch: games at users/{uid}/saved/{appid}, folders at users/{uid}/folders/{id}. */
   push(uid: string, p: { games: SavedGame[]; folders: Folder[] }): Promise<void>;
 }
@@ -40,16 +45,23 @@ export function savedFromDocs(gameDocs: RawDoc[], folderDocs: RawDoc[]): SavedSt
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreSavedRemote(): SavedRemote {
   const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
+  const read = async (uid: string, name: 'saved' | 'folders'): Promise<RawDoc[]> => {
+    const { collection, getDocs } = fs();
+    const snap = await getDocs(collection(getFirebase().db, 'users', uid, name));
+    return snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+  };
   return {
-    async pull(uid) {
-      const { collection, getDocs } = fs();
-      const { db } = getFirebase();
-      const [games, folders] = await Promise.all([
-        getDocs(collection(db, 'users', uid, 'saved')),
-        getDocs(collection(db, 'users', uid, 'folders')),
-      ]);
-      const raw = (snap: typeof games): RawDoc[] => snap.docs.map((d) => ({ id: d.id, data: d.data() }));
-      return savedFromDocs(raw(games), raw(folders));
+    checkGames: (uid) => readFingerprint(uid, 'saved', 'updatedAt'),
+    checkFolders: (uid) => readFingerprint(uid, 'folders', 'updatedAt'),
+    async pullGames(uid) {
+      const raw = await read(uid, 'saved');
+      const docs = savedFromDocs(raw, []).games;
+      return { docs, skipped: skippedIn(raw, docs, 'updatedAt') };
+    },
+    async pullFolders(uid) {
+      const raw = await read(uid, 'folders');
+      const docs = savedFromDocs([], raw).folders;
+      return { docs, skipped: skippedIn(raw, docs, 'updatedAt') };
     },
     async push(uid, { games, folders }) {
       const { doc, writeBatch } = fs();

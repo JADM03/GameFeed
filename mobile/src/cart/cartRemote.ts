@@ -1,12 +1,11 @@
 import { getFirebase } from '../firebase/app';
 import type { CartItem, CartState } from './cart';
 import { isCartItem } from './cartStore';
+import { readFingerprint, skippedIn } from '../sync/fingerprint';
+import type { LwwRemote } from '../sync/lww';
 
-export interface CartRemote {
-  pull(uid: string): Promise<CartState>;
-  /** One batch: each item is set at users/{uid}/cart/{appid}. */
-  push(uid: string, items: CartItem[]): Promise<void>;
-}
+/** users/{uid}/cart/{appid}; a push is one batch. */
+export type CartRemote = LwwRemote<CartItem>;
 
 /** Builds a cart from pulled documents, dropping any that are malformed or whose appid does not match the id. */
 export function cartFromDocs(docs: Array<{ id: string; data: unknown }>): CartState {
@@ -30,10 +29,13 @@ function toDoc(i: CartItem): CartItem {
 export function firestoreCartRemote(): CartRemote {
   const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   return {
+    check: (uid) => readFingerprint(uid, 'cart', 'updatedAt'),
     async pull(uid) {
       const { collection, getDocs } = fs();
       const snap = await getDocs(collection(getFirebase().db, 'users', uid, 'cart'));
-      return cartFromDocs(snap.docs.map((d) => ({ id: d.id, data: d.data() })));
+      const raw = snap.docs.map((d) => ({ id: d.id, data: d.data() as unknown }));
+      const docs = cartFromDocs(raw);
+      return { docs, skipped: skippedIn(raw, docs, 'updatedAt') };
     },
     async push(uid, items) {
       const { doc, writeBatch } = fs();

@@ -1,6 +1,9 @@
 import { getFirebase } from '../firebase/app';
+import { readFingerprint, type Fingerprint } from '../sync/fingerprint';
 
 export interface LikesRemote {
+  /** How many likes the account has and the sum of their dates. */
+  check(uid: string): Promise<Fingerprint>;
   /** appid -> likedAt for every like of the account. */
   pull(uid: string): Promise<Record<string, number>>;
   /** One batch: users/{uid}/likes/{appid} and likeCounts/{appid} +1. */
@@ -24,6 +27,7 @@ export function likesFromDocs(docs: { id: string; data: unknown }[]): Record<str
 export function firestoreLikesRemote(): LikesRemote {
   const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   return {
+    check: (uid) => readFingerprint(uid, 'likes', 'likedAt'),
     async pull(uid) {
       const { collection, getDocs } = fs();
       const snap = await getDocs(collection(getFirebase().db, 'users', uid, 'likes'));

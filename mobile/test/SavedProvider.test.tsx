@@ -121,7 +121,7 @@ describe('sync with the remote', () => {
     await act(async () => { result.current.saved.save(game({ appid: 5 })); });
     await act(async () => { jest.advanceTimersByTime(2000); });
     await settle();
-    expect(remote.pulls).toEqual(['anon-1', 'anon-1']);
+    expect(remote.pulls).toEqual(['anon-1']);
     expect(remote.data['anon-1'].games['5']).toMatchObject({ appid: 5, deleted: false });
   });
 
@@ -154,6 +154,20 @@ describe('sync with the remote', () => {
     await settle();
     expect(remote.pulls).toHaveLength(3);
     expect(remote.data['anon-1'].games['5']).toMatchObject({ appid: 5, deleted: false });
+  });
+
+  test('a folder changed on another device reads the folders and not the games', async () => {
+    const remote = fakeSavedRemote({ 'anon-1': { games: { 3: savedGame(3, { updatedAt: 7 }) }, folders: { fa: folder('fa', 'RPGs') } } });
+    const { result } = await renderHook(all, { wrapper: syncWrapper(fakeAuthService(), remote) });
+    await settle();
+    remote.data['anon-1'].folders = { fa: folder('fa', 'Role', 9) };
+    await act(async () => { result.current.saved.save(game({ appid: 5 })); });
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    await settle();
+    expect(result.current.saved.state.folders.fa.name).toBe('Role');
+    expect(remote.folderPulls).toEqual(['anon-1', 'anon-1']);
+    expect(remote.pulls).toEqual(['anon-1']);
+    expect(remote.pushed).toEqual([{ games: [5], folders: [] }]);
   });
 
   test('signing out of a registered account empties saved games on this device', async () => {
@@ -197,8 +211,8 @@ describe('sync with the remote', () => {
     const remote = fakeSavedRemote({ 'anon-1': { games: { 4: savedGame(4, { updatedAt: 2 }) }, folders: {} } });
     let release: () => void = () => {};
     const gate = new Promise<void>((r) => { release = r; });
-    const pull = remote.pull;
-    remote.pull = async (uid) => { const s = await pull(uid); if (uid === 'anon-1') await gate; return s; };
+    const pull = remote.pullGames;
+    remote.pullGames = async (uid) => { const s = await pull(uid); if (uid === 'anon-1') await gate; return s; };
     const { result } = await renderHook(all, { wrapper: syncWrapper(auth, remote, storedSaved({ games: { 1: savedGame(1, { updatedAt: 1 }) }, folders: {} })) });
     await settle();
     await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });

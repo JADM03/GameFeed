@@ -9,6 +9,8 @@ import type { KeyValueStore } from '../data/catalogClient';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { useCopy } from '../settings/SettingsProvider';
+import { fingerprintOf, sameFingerprint } from '../sync/fingerprint';
+import { CHECK_TIMEOUT_MS, withTimeout } from '../sync/lww';
 import { useIdentity } from './IdentityProvider';
 import { displayedLikes, emptyLikes, type LikesState, type Tombstone } from './likes';
 import { firestoreLikesRemote, type LikesRemote } from './likesRemote';
@@ -96,12 +98,15 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
     }
     loadLikes(storeRef.current, uid)
       .catch(emptyLikes)
-      .then((stored) => {
+      .then(async (stored) => {
         if (epochRef.current !== epoch) return;
         epoch.server = { ...stored.liked };
         epoch.loaded = true;
         stateRef.current = stored;
         setState(stored);
+        // The list is only read when it is not the one stored here (or there is no answer).
+        const server = await withTimeout(getRemote().check(uid), CHECK_TIMEOUT_MS).catch(() => null);
+        if (epochRef.current !== epoch || (server && sameFingerprint(server, fingerprintOf(stored.liked)))) return;
         return getRemote().pull(uid).then((pulled) => {
           if (epochRef.current !== epoch) return;
           const cur = stateRef.current;
