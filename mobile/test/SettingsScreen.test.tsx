@@ -56,6 +56,17 @@ test('the account section comes first', async () => {
   expect(texts.indexOf(en.region)).toBeLessThan(texts.indexOf(en.language));
 });
 
+test('the legal notice closes the screen, in both languages', async () => {
+  await renderSettings();
+  await screen.findByText(en.createAccount);
+  const last = () => textOrder(screen.toJSON()).slice(-2);
+  expect(last()).toEqual([en.about, en.legalNotice]);
+  expect(en.legalNotice).toContain('not affiliated with');
+  await chooseLanguage('Español');
+  await waitFor(() => expect(last()).toEqual([es.about, es.legalNotice]));
+  expect(es.legalNotice).toContain('sin afiliación');
+});
+
 test('the rotate switch reflects and changes the setting', async () => {
   await renderSettings();
   const sw = await screen.findByRole('switch', { name: en.rotateSetting });

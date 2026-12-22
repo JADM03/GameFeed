@@ -38,7 +38,7 @@ Algunas decisiones que creo que vale la pena explicar:
 
 - **El feed no lee de Firestore.** El catálogo es un JSON estático en GitHub Pages; Firestore solo guarda lo tuyo (carrito, guardados). Así el plan gratuito aguanta y desplazarse por el feed no cuesta nada.
 - **La personalización vive en el móvil.** Cada vídeo visto entero, repetido o saltado mueve unos pesos por género. Una parte del feed siempre se reserva para cosas fuera de tus gustos, para no encerrarte en lo de siempre.
-- **Nada de contenido adulto.** La ingesta descarta los juegos con los descriptores de contenido sexual de Steam, y la búsqueda en vivo hace la misma comprobación antes de enseñar un resultado.
+- **Nada de juegos eróticos.** La ingesta descarta los juegos con los descriptores de contenido sexual de Steam y los que la comunidad etiqueta así, y la búsqueda en vivo hace la misma comprobación antes de enseñar un resultado.
 - **Descarté leer Steam directamente desde el móvil** para todo: choca con sus límites de peticiones. La búsqueda en vivo es la excepción, porque es una consulta puntual.
 - **El APK se compila solo.** Al subir una etiqueta de versión, un flujo de GitHub Actions (`android.yml`) pasa los tests, genera el proyecto Android, lo firma con mi clave y publica el APK en Releases.
 
@@ -98,3 +98,7 @@ Para usar tu propio Firebase, sigue [docs/firebase-setup.md](docs/firebase-setup
 ## Lo siguiente
 
 - Avisos de bajada de precio.
+
+## Aviso legal
+
+GameFeed es un proyecto independiente, sin afiliación, patrocinio ni aprobación de Valve Corporation. Steam y el logotipo de Steam son marcas comerciales o marcas registradas de Valve Corporation en EE. UU. y otros países. Los tráilers, las imágenes y los nombres de los juegos pertenecen a sus respectivos dueños.

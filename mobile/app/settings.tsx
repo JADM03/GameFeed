@@ -291,6 +291,9 @@ export default function SettingsScreen() {
           />
         </View>
         <Text style={styles.regionHint}>{copy.rotateSettingHint}</Text>
+
+        <Text style={styles.section}>{copy.about}</Text>
+        <Text style={styles.hint}>{copy.legalNotice}</Text>
       </ScrollView>
     </View>
   );
