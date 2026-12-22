@@ -89,8 +89,9 @@ const past = (ms: number) => Timestamp.fromMillis(Date.now() - ms);
 const chatIdOf = (x: string, y: string) => (x < y ? `${x}_${y}` : `${y}_${x}`);
 const AB = chatIdOf(A, B);
 
+const STEAM_CDN = 'https://shared.akamai.steamstatic.com/';
 type Game = { appid: unknown; name: unknown; image: unknown };
-const GAME: Game = { appid: 730, name: 'Counter-Strike 2', image: 'https://cdn.example.com/730/header.jpg' };
+const GAME: Game = { appid: 730, name: 'Counter-Strike 2', image: 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/730/header.jpg' };
 
 type SendOpts = {
   chatId?: string;
@@ -410,8 +411,8 @@ describe('the chat preview always comes from a real message', () => {
       { ...GAME, appid: '730' },
       { ...GAME, name: '' },
       { ...GAME, name: 'x'.repeat(201) },
-      { ...GAME, image: 'http://cdn.example.com/730.jpg' },
-      { ...GAME, image: 'https://' + 'x'.repeat(500) },
+      { ...GAME, image: 'http://shared.akamai.steamstatic.com/730.jpg' },
+      { ...GAME, image: STEAM_CDN + 'x'.repeat(501 - STEAM_CDN.length) },
       { ...GAME, extra: true },
       { appid: 730, name: 'CS2' },
     ];
@@ -420,9 +421,26 @@ describe('the chat preview always comes from a real message', () => {
     }
   });
 
+  it('only takes game images from the Steam CDN', async () => {
+    await seedChat(1);
+    const outside = [
+      'https://cdn.example.com/730.jpg',
+      'https://steamstatic.com.example.com/730.jpg',
+      'https://notsteamstatic.com/730.jpg',
+      'https://example.com/steamstatic.com/730.jpg',
+      'https://user@example.com/.steamstatic.com/730.jpg',
+      'https://shared.akamai.steamstatic.com',
+    ];
+    for (const image of outside) {
+      await assertFails(send(registered(A), A, B, { n: 2, message: { kind: 'game', text: '', game: { ...GAME, image } } }));
+    }
+    const image = 'https://cdn.cloudflare.steamstatic.com/steam/apps/730/header.jpg';
+    await assertSucceeds(send(registered(A), A, B, { n: 2, message: { kind: 'game', text: '', game: { ...GAME, image } } }));
+  });
+
   it('a game name of 200 characters and an image of 500 pass', async () => {
     await seedChat(1);
-    const game = { ...GAME, name: 'x'.repeat(200), image: 'https://' + 'x'.repeat(492) };
+    const game = { ...GAME, name: 'x'.repeat(200), image: STEAM_CDN + 'x'.repeat(500 - STEAM_CDN.length) };
     await assertSucceeds(send(registered(A), A, B, { n: 2, message: { kind: 'game', text: '', game } }));
   });
 

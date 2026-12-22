@@ -47,7 +47,7 @@ Además hay colecciones para lo social:
 - `commentCounts/{appid}`: cuántos comentarios tiene cada juego. También es público, por lo mismo que `likeCounts`.
 - `users/{uid}/commentLikes` y `users/{uid}/commentSeq`: los comentarios que te gustan y un documento de control por juego. Solo los lees tú.
 
-Cualquiera puede leer `usernames`, `profiles` y `likeCounts`, pero solo las cuentas con el correo verificado pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego. Con los comentarios pasa igual: cada contador sube o baja 1 junto al documento que lo justifica.
+Cualquiera puede leer `likeCounts` y consultar un nombre o un perfil concreto, pero nadie puede listar todos los usuarios. Los comentarios se piden en páginas de 50 como mucho. Solo las cuentas con el correo verificado pueden reservar un nombre o dar like. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego. Con los comentarios pasa igual: cada contador sube o baja 1 junto al documento que lo justifica.
 
 ## Cuando cambian las reglas
 
@@ -93,11 +93,11 @@ Las reglas tienen tests que corren contra el emulador de Firestore, en local y s
 
 ```sh
 cd firebase
-npm install
+npm ci
 npm test
 ```
 
-`npm test` arranca el emulador con `firebase/firestore.rules`, lanza los tests de `firebase/test/rules.test.ts` y lo apaga al terminar. Si cambio las reglas, los paso antes de copiarlas en la consola.
+`npm test` arranca el emulador con `firebase/firestore.rules`, lanza los tests de `firebase/test/` y lo apaga al terminar. Si cambio las reglas, los paso antes de copiarlas en la consola.
 
 ## 6. Pegar la configuración en la app
 

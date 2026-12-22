@@ -6,10 +6,14 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   increment,
+  limit,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -644,5 +648,17 @@ describe('reads', () => {
       }),
     );
     await assertFails(deleteDoc(seqRef(db, A)));
+  });
+});
+
+describe('listing comments', () => {
+  it('comments and replies are only listed in pages of up to 50', async () => {
+    const db = unauthenticated();
+    for (const path of ['games/10/comments', 'games/10/comments/c1/replies']) {
+      await assertSucceeds(getDocs(query(collection(db, path), limit(20))));
+      await assertSucceeds(getDocs(query(collection(db, path), limit(50))));
+      await assertFails(getDocs(query(collection(db, path), limit(51))));
+      await assertFails(getDocs(collection(db, path)));
+    }
   });
 });

@@ -260,6 +260,11 @@ service cloud.firestore {
       return text is string && text.size() <= 1000 && text.trim().size() >= 1;
     }
 
+    // Only Steam's image servers: the phone of whoever receives the message loads this address.
+    function isSteamImage(url) {
+      return url.matches('^https://([a-z0-9-]+[.])+steamstatic[.]com/.+');
+    }
+
     function isMessageGame(game) {
       return game is map
         && game.keys().hasOnly(['appid', 'name', 'image'])
@@ -267,7 +272,7 @@ service cloud.firestore {
         && game.appid is int
         && game.name is string && game.name.size() >= 1 && game.name.size() <= 200
         && game.image is string && game.image.size() <= 500
-        && game.image.matches('^https://.+');
+        && isSteamImage(game.image);
     }
 
     // A send of the caller's message number prevSeq + 1, stamped now, at least 1 s
@@ -301,8 +306,9 @@ service cloud.firestore {
 
     // usernames/{name} = { uid }. A name is created only together with the
     // profile pointing at it, and deleted only when the profile stops pointing at it.
+    // Read one by one: nobody can list every user.
     match /usernames/{name} {
-      allow read: if true;
+      allow get: if true;
       allow create: if isRegistered()
         && isValidUsername(name)
         && request.resource.data.keys().hasOnly(['uid'])
@@ -319,7 +325,7 @@ service cloud.firestore {
     // profiles/{uid} = { username, createdAt }. The username must be reserved by
     // this uid after the batch; on a rename the old reservation must be gone.
     match /profiles/{uid} {
-      allow read: if true;
+      allow get: if true;
       allow create: if isOwner(uid) && isRegistered()
         && request.resource.data.keys().hasOnly(['username', 'createdAt'])
         && isValidUsername(request.resource.data.username)
@@ -362,9 +368,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Public; written only through the batches described above.
+    // Public, listed in pages; written only through the batches described above.
     match /games/{appid}/comments/{cid} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
       allow create: if isNewPost(appid, cid, '',
           ['uid', 'username', 'text', 'createdAt', 'likes', 'replies', 'deleted'])
         && request.resource.data.replies is int && request.resource.data.replies == 0;
@@ -374,7 +381,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /replies/{rid} {
-        allow read: if true;
+        allow get: if true;
+        allow list: if request.query.limit <= 50;
         allow create: if isNewPost(appid, rid, cid,
             ['uid', 'username', 'text', 'createdAt', 'likes', 'deleted'])
           && get(commentPath(appid, cid)).data.deleted == false

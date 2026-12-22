@@ -6,10 +6,14 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   increment,
+  limit,
+  query,
   setDoc,
   writeBatch,
   type Firestore,
@@ -429,5 +433,24 @@ describe('existing rules smoke test', () => {
     await assertFails(getDoc(doc(other, 'users', A)));
     await assertFails(getDoc(doc(other, 'users', A, 'cart', APPID)));
     await assertFails(setDoc(doc(other, 'users', A), { language: 'en' }));
+  });
+});
+
+describe('public listings', () => {
+  it('nobody can list usernames or profiles', async () => {
+    await seed({ 'usernames/juan': { uid: A }, [`profiles/${A}`]: { username: 'juan', createdAt: 1000 } });
+    for (const db of [unauthenticated(), anonymous(), registered(B)]) {
+      for (const name of ['usernames', 'profiles']) {
+        await assertFails(getDocs(collection(db, name)));
+        await assertFails(getDocs(query(collection(db, name), limit(1))));
+      }
+    }
+  });
+
+  it('the ingest can still list likeCounts and commentCounts in pages of 300', async () => {
+    await seed({ 'likeCounts/10': { count: 1 }, 'commentCounts/10': { count: 1 } });
+    for (const name of ['likeCounts', 'commentCounts']) {
+      await assertSucceeds(getDocs(query(collection(unauthenticated(), name), limit(300))));
+    }
   });
 });
