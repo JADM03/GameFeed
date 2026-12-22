@@ -1,10 +1,22 @@
+<img src="mobile/assets/icon.png" alt="" width="96">
+
 # GameFeed
 
-Una app tipo TikTok, pero solo de videojuegos: deslizas y vas viendo tráilers de Steam (lanzamientos recientes, ofertas, próximos y los más populares). El feed aprende de lo que ves, y lo que te interesa lo guardas o lo metes en un carrito para comprarlo luego en Steam.
+[English](README.md) · **Español**
 
-La hice como proyecto de portfolio de desarrollo móvil. La idea de fondo es enseñársela algún día a Valve como propuesta: una forma de descubrir juegos nuevos que no dependa de entrar a buscarlos.
+**Una app tipo TikTok, pero solo de tráilers de Steam.** Deslizas, ves un juego nuevo y, si te gusta, lo guardas o lo metes en un carrito para comprarlo en Steam.
 
-Hecha con React Native y Expo, Firebase en el plan gratuito y un catálogo que genera GitHub Actions cada 6 horas. Coste: 0.
+## Por qué
+
+En Steam hay muchísimos juegos, pero para descubrir uno casi siempre tengo que entrar a buscarlo. Quería lo contrario: que los juegos vinieran a mí, en vídeo y en segundos, y que comprarlos siguiera pasando en la tienda oficial. La hice como proyecto de portfolio de desarrollo móvil, y la idea de fondo es enseñársela algún día a Valve como propuesta.
+
+Tres decisiones que la definen:
+
+- **El feed no necesita servidor.** Es un archivo estático que GitHub Actions genera cada 6 horas, y el orden se calcula en el propio móvil.
+- **Cuesta 0.** GitHub y el plan gratuito de Firebase bastan, porque la app pregunta si algo ha cambiado antes de volver a leerlo.
+- **Más de 1.300 tests** entre la app, las reglas de Firestore y el catálogo, y pasan en cada subida.
+
+Hecha con React Native, Expo, TypeScript y Firebase.
 
 ## Qué hace
 
