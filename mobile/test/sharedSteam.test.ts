@@ -1,4 +1,4 @@
-import { isAdult, normalizeSteamApp, ADULT_DESCRIPTOR_IDS, type SteamAppData } from '@shared/steam';
+import { hasAdultTags, isAdult, normalizeSteamApp, ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, ADULT_TAG_NAMES, type SteamAppData } from '@shared/steam';
 
 const base: SteamAppData = {
   type: 'game',
@@ -33,6 +33,28 @@ describe('shared steam', () => {
     expect(isAdult(withIds([1, 2, 5]), ADULT_DESCRIPTOR_IDS)).toBe(false);
     expect(isAdult(withIds(null), ADULT_DESCRIPTOR_IDS)).toBe(false);
     expect(isAdult(base, ADULT_DESCRIPTOR_IDS)).toBe(false);
+  });
+
+  // Players vote the tags, most voted first, and sometimes as a joke: a cozy game can carry «Hentai» in the last place.
+  const others = Array.from({ length: 20 }, (_, i) => `Tag ${i}`);
+  const tagged = (at: Record<number, string>) => others.map((t, i) => at[i] ?? t);
+  it.each<[string, Record<number, string>, boolean]>([
+    ['Hentai as the most voted tag', { 0: 'Hentai' }, true],
+    ['Hentai as the eighth', { 7: 'Hentai' }, true],
+    ['Hentai as the ninth', { 8: 'Hentai' }, false],
+    ['Hentai last, with Sexual Content among the first three', { 2: 'Sexual Content', 19: 'Hentai' }, true],
+    ['Hentai last, with Nudity among the first three', { 1: 'Nudity', 19: 'Hentai' }, true],
+    ['Hentai last, with Sexual Content fourth', { 3: 'Sexual Content', 10: 'Hentai' }, false],
+    ['Sexual Content and Nudity without Hentai', { 0: 'Sexual Content', 1: 'Nudity' }, false],
+    ['none of them', {}, false],
+  ])('hasAdultTags: %s', (_label, at, expected) => {
+    expect(hasAdultTags(tagged(at), ADULT_TAG_NAMES)).toBe(expected);
+  });
+
+  it('hasAdultTags also reads tag ids', () => {
+    expect(hasAdultTags([1, 9130, 2], ADULT_TAG_IDS)).toBe(true);
+    expect(hasAdultTags([12095, 6650], ADULT_TAG_IDS)).toBe(false);
+    expect(hasAdultTags([], ADULT_TAG_IDS)).toBe(false);
   });
 
   it('normalizeSteamApp produces the full catalog shape', () => {

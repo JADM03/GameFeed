@@ -40,6 +40,21 @@ export function isAdult(data: SteamAppData, adultIds: readonly number[]): boolea
   return ids.some((id) => adultIds.includes(id));
 }
 
+/** Community tags that give an adult game away, as names (the catalog) or as Steam's ids (the live lookups). */
+export interface AdultTags<T> { hentai: T; explicit: readonly T[] }
+export const ADULT_TAG_NAMES: AdultTags<string> = { hentai: 'Hentai', explicit: ['Sexual Content', 'Nudity'] };
+export const ADULT_TAG_IDS: AdultTags<number> = { hentai: 9130, explicit: [12095, 6650] };
+
+/**
+ * Some erotic games do not carry Steam's adult warnings, but their tags tell. Players vote the tags, sometimes as a joke
+ * (cozy games end up with «Hentai» in the last place), so it only counts among the eight most voted, or anywhere when
+ * «Sexual Content» or «Nudity» is among the three most voted. `tags` goes from most to least voted.
+ */
+export function hasAdultTags<T>(tags: readonly T[], names: AdultTags<T>): boolean {
+  const at = tags.indexOf(names.hentai);
+  return at !== -1 && (at < 8 || tags.slice(0, 3).some((t) => names.explicit.includes(t)));
+}
+
 const MONTHS: Record<string, number> = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
   jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,

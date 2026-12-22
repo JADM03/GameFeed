@@ -63,6 +63,15 @@ describe('searchStore', () => {
     expect(f.calls.some((u) => u.includes('key='))).toBe(false);
   });
 
+  it('filters games whose tags say they are adult, even without the warning', async () => {
+    const f = fakeFetch({
+      search: () => res(searchBody([hit(1), hit(2)])),
+      items: () => res(itemsBody([{ appid: 1, tagids: [1, 2] }, { appid: 2, tagids: [1, 9130], content_descriptorids: [1, 5] }])),
+    });
+    const out = await searchStore('game', 'us', 'english', { fetchFn: f.fn });
+    expect(out.map((h) => h.appid)).toEqual([1]);
+  });
+
   it('keeps only apps', async () => {
     const f = fakeFetch({
       search: () => res(searchBody([hit(1), hit(2, { type: 'sub' }), hit(3, { type: 'bundle' })])),
@@ -198,6 +207,15 @@ describe('fetchLiveGame', () => {
     const f = fakeFetch({
       details: (id) => res({ [id]: { success: true, data: detail(id) } }),
       items: () => res(itemsBody([{ appid: 7, tagids: [1], content_descriptorids: [4] }])),
+    });
+    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
+  });
+
+  it('fetchLiveGame reports adult by its tags, even when their names cannot be loaded', async () => {
+    const f = fakeFetch({
+      details: (id) => res({ [id]: { success: true, data: detail(id) } }),
+      items: () => res(itemsBody([{ appid: 7, tagids: [12095, 1, 2, 3, 9130] }])),
+      tags: () => res({}, false),
     });
     expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
   });

@@ -10,7 +10,7 @@ import type { HttpClient } from './http.js';
 import { discoverAppIds } from './steam/search.js';
 import { fetchAppDetails, normalizeGame, parseSteamDate, type SteamAppData } from './steam/details.js';
 import { fetchRegionPrices, fetchSaleEndDates } from './steam/prices.js';
-import { isAdult, classifyQuality } from './filters.js';
+import { ADULT_TAG_NAMES, classifyQuality, hasAdultTags, isAdult } from './filters.js';
 import { fetchItemTags, fetchTagNames, TAG_BATCH } from './steam/tags.js';
 import { mergeHistory, type PriceHistory } from './history.js';
 
@@ -243,7 +243,7 @@ export async function runIngest(
 
   // 2-3. details, filters, normalization
   const detailsCache: Record<string, CachedDetails> = { ...state.detailsCache };
-  const games: CatalogGame[] = [];
+  let games: CatalogGame[] = [];
   const start = runStart; // the details deadline counts from the start of the run
   const deadlineMs = cfg.detailsDeadlineMinutes * 60_000;
   let consecutiveFailures = 0;
@@ -308,6 +308,9 @@ export async function runIngest(
   const tagsCache: Record<string, CachedTags> = { ...state.tagsCache };
   phaseStart = performance.now();
   await applyTags(http, games, tagsCache, cfg, now);
+  const listed = games.length;
+  games = games.filter((g) => !hasAdultTags(g.tags, ADULT_TAG_NAMES));
+  console.log(`left out by their tags: ${listed - games.length}`);
   logPhase('tags', phaseStart);
 
   // 4c. like counts from Firestore (public collection, read through REST)

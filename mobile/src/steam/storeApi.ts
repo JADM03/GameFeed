@@ -1,7 +1,7 @@
 import { formatMoney } from '../format';
 import type { PriceEntry } from '@shared/catalog';
 import type { RegionCode } from '@shared/regions';
-import { ADULT_DESCRIPTOR_IDS, isAdult, normalizeSteamApp } from '@shared/steam';
+import { ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, hasAdultTags, isAdult, normalizeSteamApp } from '@shared/steam';
 import type { LiveGame, SteamAppData } from '@shared/steam';
 
 export interface StoreHit { appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[]; free: boolean }
@@ -146,7 +146,8 @@ async function tagNamesFor(
 const namesOf = (info: ItemInfo, names: Map<number, string>): string[] =>
   info.tagids.map((id) => names.get(id)).filter((n): n is string => !!n).slice(0, MAX_TAGS);
 
-const isAdultId = (ids: number[]): boolean => ids.some((id) => (ADULT_DESCRIPTOR_IDS as readonly number[]).includes(id));
+const isAdultItem = (i: ItemInfo): boolean =>
+  i.descriptors.some((id) => (ADULT_DESCRIPTOR_IDS as readonly number[]).includes(id)) || hasAdultTags(i.tagids, ADULT_TAG_IDS);
 
 function safeMoney(cents: number, currency: string): string {
   try { return formatMoney(cents, currency); } catch { return `${currency} ${(cents / 100).toFixed(2)}`; }
@@ -192,7 +193,7 @@ async function loadLive(
     const items = skipItems ? null : await getItems([appid], region, opts);
     const info = items?.get(appid);
     if (info) {
-      if (isAdultId(info.descriptors)) return { kind: 'adult' };
+      if (isAdultItem(info)) return { kind: 'adult' };
       const names = await tagNamesFor([info], opts);
       const named = names ? namesOf(info, names) : [];
       if (named.length > 0) tags = named;
@@ -322,7 +323,7 @@ export async function searchStore(
   if (confirmed) {
     const kept = items.filter((i) => {
       const info = confirmed.get(i.id as number);
-      return !!info && info.isGame && !isAdultId(info.descriptors);
+      return !!info && info.isGame && !isAdultItem(info);
     });
     const names = await tagNamesFor(kept.map((i) => confirmed.get(i.id as number)!), opts);
     return kept.map((i) => {

@@ -4,7 +4,7 @@ import type { GameDetails } from './steam/details.js';
 
 const DAY_MS = 86_400_000;
 
-export { isAdult } from '../../shared/steam.js';
+export { ADULT_TAG_NAMES, hasAdultTags, isAdult } from '../../shared/steam.js';
 
 export function classifyQuality(
   game: GameDetails,

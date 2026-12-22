@@ -475,6 +475,18 @@ describe('runIngest', () => {
     expect(res.state.tagsCache['5']).toEqual({ fetchedAt: NOW.toISOString(), tags: ['RPG', 'Action'] });
   });
 
+  it('leaves out the games whose tags say they are adult, and publishes no price for them', async () => {
+    const t = baseTable();
+    const state = emptyState();
+    state.tagsCache['1'] = { fetchedAt: '2026-11-30T00:00:00Z', tags: ['Anime', 'Hentai'] };
+    state.tagsCache['5'] = { fetchedAt: '2026-11-30T00:00:00Z', tags: ['Cozy', 'Casual', 'Cute', 'Indie', 'Farming', '2D', 'Music', 'Relaxing', 'Hentai'] };
+    for (const cc of ['us', 'gb']) t[pricesUrl([5], cc)] = { '5': priceOf(500) };
+    const { http } = fakeHttp(t);
+    const res = await runIngest(http, state, cfg, NOW);
+    expect(res.catalog.games.map((g) => g.appid)).toEqual([5]);
+    expect(Object.keys(res.prices.us!.prices)).toEqual(['5']);
+  });
+
   it('a tags failure publishes games with empty tags', async () => {
     const t = baseTable();
     t[tagListUrl('english')] = new HttpError(503, 'x');
