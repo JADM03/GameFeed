@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { getLocales } from 'expo-localization';
 import { Stack, useRouter } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
@@ -12,6 +10,11 @@ import { enSettings, memoryStore } from './helpers';
 
 jest.mock('expo-localization', () => ({ ...jest.requireActual('expo-localization'), getLocales: jest.fn(() => [{ languageCode: 'en', regionCode: 'US', languageTag: 'en-US' }]) }));
 
+// The app has no Node types; these two are all this file needs.
+const { readdirSync, readFileSync } = require('fs') as {
+  readdirSync(dir: string, opts: { recursive: true; encoding: 'utf8' }): string[];
+  readFileSync(file: string, encoding: 'utf8'): string;
+};
 declare const __dirname: string;
 let broken = true;
 function Broken() {
@@ -62,9 +65,9 @@ test('the whole-app one needs no provider and speaks the language of the device'
 });
 
 test('every page has it', () => {
-  const root = join(__dirname, '../app');
+  const root = `${__dirname}/../app`;
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f: string) => f.endsWith('.tsx'));
   expect(files.length).toBeGreaterThan(10);
-  const missing = files.filter((f: string) => !/export \{ (RootErrorBoundary as )?ErrorBoundary \} from/.test(readFileSync(join(root, f), 'utf8')));
+  const missing = files.filter((f: string) => !/export \{ (RootErrorBoundary as )?ErrorBoundary \} from/.test(readFileSync(`${root}/${f}`, 'utf8')));
   expect(missing).toEqual([]);
 });
