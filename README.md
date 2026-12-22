@@ -78,7 +78,7 @@ Hace falta Node.js 22.
 ```powershell
 git clone https://github.com/JADM03/GameFeed.git
 cd GameFeed/mobile
-npm install
+npm ci
 npx expo start --tunnel
 ```
 
@@ -96,5 +96,4 @@ Para usar tu propio Firebase, sigue [docs/firebase-setup.md](docs/firebase-setup
 
 ## Lo siguiente
 
-- Notificaciones de mensajes nuevos.
 - Avisos de bajada de precio.
