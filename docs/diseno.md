@@ -39,6 +39,7 @@ Uso el SDK de JavaScript de Firebase y no `@react-native-firebase` porque la app
 - Al abrirla pido a Steam (`appdetails`, en el idioma y la región de la app) la descripción corta, hasta 6 capturas en una fila horizontal, el desarrollador y el editor («Desarrollador: X · Editor: Y») y el precio. Mientras carga salen rectángulos grises. Si Steam no responde, no hay error: la ficha se queda como antes.
 - Si el catálogo no trae precio y Steam sí, uso el de Steam; mientras Steam carga, la línea del precio va vacía para no enseñar algo que luego cambie.
 - Un juego de pago sin precio muestra «No disponible en tu región» en todos los sitios donde sale el precio (feed, ficha, carrito, búsqueda, carpetas de guardados y página de la tienda), nunca mientras aún se espera un precio en vivo.
+- Un juego que no está en el catálogo (enviado por chat o guardado desde la búsqueda) abre la misma ficha con lo que dice Steam en ese momento. Si Steam no responde, se puede reintentar o abrir su página; si es para adultos, solo pone «No disponible».
 
 ## Personalización
 
@@ -49,6 +50,7 @@ Todo pasa en el móvil; no hay recomendación en servidor.
 - **Exploración:** un 20 % de cada tanda se reserva para juegos fuera de tus gustos, con preferencia por los nuevos, y hay una cuota para indies recién salidos que aún no tienen reseñas.
 - **Populares:** los juegos que solo son populares ocupan como mucho el 20 % de cada tanda de «Para ti». Si no hubiera suficientes de lo demás para llenar la tanda, se permiten más; prefiero eso a un feed que se queda corto.
 - **«Descubrir»** es el mismo feed pero ordenado al revés: primero géneros que nunca has tocado, luego los que te gustan poco y al final los que rechazaste. «No me interesa» oculta el juego para siempre y baja el peso de sus géneros.
+- **Ocultar un juego no mueve el feed.** Lo que ocultas en una pestaña solo desaparece de la otra si aún no habías llegado a él. Quitar uno que ya habías pasado cambiaba el juego que estabas viendo, así que esos se quedan hasta que se vuelve a crear la lista.
 
 ## Búsqueda
 
@@ -62,6 +64,7 @@ Todo pasa en el móvil; no hay recomendación en servidor.
 ## Carrito y «Añadir todo»
 
 - El carrito se guarda primero en el móvil y se sincroniza con Firestore cuando hay red. En cada juego se apunta el precio al añadirlo, para poder avisar más adelante si baja.
+- Al cerrar sesión se suben antes los cambios pendientes del carrito y de guardados (5 segundos como mucho), porque después se vacían en el móvil. Si no se puede, la app pregunta en vez de perderlos.
 - Steam no tiene ningún enlace que meta varios juegos en su carrito. Así que «Añadir todo» avisa primero de que voy a la tienda oficial de Steam y, al continuar, abre esa tienda en un navegador dentro de la app, con una barra «Juego 2 de 5 · Siguiente». Tú inicias sesión en Steam si hace falta y pulsas su botón de añadir; la app solo navega entre páginas públicas.
 - La integración está detrás de una interfaz (`StoreCartProvider`), para que si algún día existiera una API oficial bastara con cambiar esa pieza.
 
@@ -114,6 +117,11 @@ Están el nombre de usuario, los likes, Compartir, los comentarios y el chat. So
 - **La firma.** Un plugin propio (`mobile/plugins/withReleaseSigning.js`) añade al proyecto generado la firma con mi clave, que llega por variables de entorno desde los secretos del repositorio. Si falta, la compilación se para: nunca sale un APK firmado con la clave de depuración. La clave es lo único que no se puede perder: Android solo instala una versión nueva encima de la anterior si está firmada con la misma, así que sin ella habría que desinstalar la app para actualizar. Cómo crearla y guardarla está en [android-release.md](android-release.md).
 - **El número de versión interno** (`versionCode`) son los minutos transcurridos desde el 1 de enero de 2026 al compilar. Descarté el contador de ejecuciones de GitHub porque vuelve a 1 si el flujo se renombra, y entonces un APK nuevo no podría instalarse encima. La versión visible sigue siendo `expo.version`, y la etiqueta tiene que coincidir con ella o el flujo falla antes de compilar.
 - Un solo APK para todas las arquitecturas, con mínimo Android 7. Lo pruebo en un Android 10.
+
+## Accesibilidad y errores
+
+- **Lectores de pantalla.** iOS lee un elemento pulsable como una sola pieza y no deja entrar en lo que contiene. Por eso ni la página del feed ni el fondo de los menús son elementos: el tráiler es un botón aparte (pausa, velocidad y pantalla completa) y cada botón se alcanza por separado. Solo se lee la página que está en pantalla.
+- **Si falla una pantalla**, sale un aviso con «Reintentar» e «Ir al inicio» y el resto de la app sigue funcionando. Si falla la app entera, el aviso usa el idioma del móvil, porque los ajustes pueden ser justo lo que ha fallado.
 
 ## Pendiente
 
