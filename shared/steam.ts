@@ -48,11 +48,13 @@ export const ADULT_TAG_IDS: AdultTags<number> = { hentai: 9130, explicit: [12095
 /**
  * Some erotic games do not carry Steam's adult warnings, but their tags tell. Players vote the tags, sometimes as a joke
  * (cozy games end up with «Hentai» in the last place), so it only counts among the eight most voted, or anywhere when
- * «Sexual Content» or «Nudity» is among the three most voted. `tags` goes from most to least voted.
+ * the game has both «Sexual Content» and «Nudity» and one of them is among the three most voted.
+ * `tags` goes from most to least voted.
  */
 export function hasAdultTags<T>(tags: readonly T[], names: AdultTags<T>): boolean {
   const at = tags.indexOf(names.hentai);
-  return at !== -1 && (at < 8 || tags.slice(0, 3).some((t) => names.explicit.includes(t)));
+  if (at === -1) return false;
+  return at < 8 || (names.explicit.every((t) => tags.includes(t)) && tags.slice(0, 3).some((t) => names.explicit.includes(t)));
 }
 
 const MONTHS: Record<string, number> = {

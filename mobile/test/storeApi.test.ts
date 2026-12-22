@@ -214,7 +214,7 @@ describe('fetchLiveGame', () => {
   it('fetchLiveGame reports adult by its tags, even when their names cannot be loaded', async () => {
     const f = fakeFetch({
       details: (id) => res({ [id]: { success: true, data: detail(id) } }),
-      items: () => res(itemsBody([{ appid: 7, tagids: [12095, 1, 2, 3, 9130] }])),
+      items: () => res(itemsBody([{ appid: 7, tagids: [12095, 1, 2, 3, 9130, 6650] }])),
       tags: () => res({}, false),
     });
     expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });

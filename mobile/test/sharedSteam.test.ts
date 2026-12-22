@@ -42,9 +42,10 @@ describe('shared steam', () => {
     ['Hentai as the most voted tag', { 0: 'Hentai' }, true],
     ['Hentai as the eighth', { 7: 'Hentai' }, true],
     ['Hentai as the ninth', { 8: 'Hentai' }, false],
-    ['Hentai last, with Sexual Content among the first three', { 2: 'Sexual Content', 19: 'Hentai' }, true],
-    ['Hentai last, with Nudity among the first three', { 1: 'Nudity', 19: 'Hentai' }, true],
-    ['Hentai last, with Sexual Content fourth', { 3: 'Sexual Content', 10: 'Hentai' }, false],
+    ['Hentai last, with Sexual Content third and Nudity', { 2: 'Sexual Content', 9: 'Nudity', 19: 'Hentai' }, true],
+    ['Hentai last, with Nudity second and Sexual Content', { 1: 'Nudity', 9: 'Sexual Content', 19: 'Hentai' }, true],
+    ['Hentai last, with both but none among the first three', { 3: 'Sexual Content', 4: 'Nudity', 19: 'Hentai' }, false],
+    ['a horror game with Sexual Content first and no Nudity', { 0: 'Sexual Content', 10: 'Hentai' }, false],
     ['Sexual Content and Nudity without Hentai', { 0: 'Sexual Content', 1: 'Nudity' }, false],
     ['none of them', {}, false],
   ])('hasAdultTags: %s', (_label, at, expected) => {
