@@ -239,6 +239,40 @@ describe('runIngest', () => {
     expect(urls).toContain(detailsUrl(5));
   });
 
+  describe('a cached game whose release date has come', () => {
+    const upcoming = (date: string) => game(1, { release_date: { coming_soon: true, date } });
+    const run = async (date: string, table = baseTable()) => {
+      const state = emptyState();
+      state.detailsCache['1'] = { fetchedAt: '2026-11-30T00:00:00Z', data: upcoming(date) };
+      const { http, urls } = fakeHttp(table);
+      const res = await runIngest(http, state, cfg, NOW);
+      return { urls, game: res.catalog.games.find((g) => g.appid === 1)! };
+    };
+
+    it('is fetched again from its release day, so it stops being "coming soon"', async () => {
+      for (const date of ['Dec 1, 2026', '29 Nov, 2026']) {
+        const { urls, game: g } = await run(date);
+        expect(urls).toContain(detailsUrl(1));
+        expect(g.comingSoon).toBe(false);
+      }
+    });
+
+    it('keeps using the cache while the date is ahead or unknown', async () => {
+      for (const date of ['Dec 2, 2026', 'Coming soon', 'December 2026']) {
+        const { urls, game: g } = await run(date);
+        expect(urls).not.toContain(detailsUrl(1));
+        expect(g.comingSoon).toBe(true);
+      }
+    });
+
+    it('keeps the cached game when Steam does not answer', async () => {
+      const table = baseTable();
+      table[detailsUrl(1)] = new HttpError(500, detailsUrl(1));
+      const { game: g } = await run('Nov 29, 2026', table);
+      expect(g.comingSoon).toBe(true);
+    });
+  });
+
   it('excluye adultos, sin tráiler y retirados', async () => {
     const { http } = fakeHttp(baseTable());
     const res = await runIngest(http, emptyState(), cfg, NOW);

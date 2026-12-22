@@ -8,7 +8,7 @@ import type {
 import type { IngestConfig } from './config.js';
 import type { HttpClient } from './http.js';
 import { discoverAppIds } from './steam/search.js';
-import { fetchAppDetails, normalizeGame, type SteamAppData } from './steam/details.js';
+import { fetchAppDetails, normalizeGame, parseSteamDate, type SteamAppData } from './steam/details.js';
 import { fetchRegionPrices, fetchSaleEndDates } from './steam/prices.js';
 import { isAdult, classifyQuality } from './filters.js';
 import { fetchItemTags, fetchTagNames, TAG_BATCH } from './steam/tags.js';
@@ -67,6 +67,13 @@ function errMsg(err: unknown): string {
 
 function ageDays(iso: string, now: Date): number {
   return (now.getTime() - Date.parse(iso)) / DAY_MS;
+}
+
+// A cached "coming soon" game stops being reliable on its release day: Steam already has its new state and price.
+function releasedSinceCached(data: SteamAppData | null, now: Date): boolean {
+  if (!data?.release_date.coming_soon) return false;
+  const date = parseSteamDate(data.release_date.date);
+  return date !== null && date <= now.toISOString().slice(0, 10);
 }
 
 // Merges the per-group id lists, interleaving groups, and records each id's groups.
@@ -247,7 +254,7 @@ export async function runIngest(
       const key = String(appid);
       const cached = detailsCache[key];
       let data: SteamAppData | null;
-      const fresh = cached && ageDays(cached.fetchedAt, now) < cfg.detailsTtlDays;
+      const fresh = cached && ageDays(cached.fetchedAt, now) < cfg.detailsTtlDays && !releasedSinceCached(cached.data, now);
       if (fresh) {
         data = cached.data;
       } else {
