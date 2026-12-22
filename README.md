@@ -50,6 +50,7 @@ La ingesta (`ingest/`) recorre las búsquedas de la tienda de Steam y junta hast
 
 - `https://jadm03.github.io/GameFeed/public/catalog.json`
 - `https://jadm03.github.io/GameFeed/public/prices/<región>.json` (por ejemplo `es.json`)
+- `https://jadm03.github.io/GameFeed/public/version.json` (fechas de los archivos anteriores)
 
 Detalles prácticos:
 

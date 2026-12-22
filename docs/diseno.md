@@ -26,6 +26,7 @@ Uso el SDK de JavaScript de Firebase y no `@react-native-firebase` porque la app
 - Las etiquetas de la comunidad salen de `IStoreBrowseService/GetItems`, en lotes de 50. Si un lote falla, se salta ese lote y nada más.
 - Los precios van por región (13 regiones) en archivos separados, porque el catálogo es el mismo para todos y los precios no. La primera pasada del día los refresca todos; las demás, solo ofertas, nuevos y juegos sin precio. Si una pasada va justa de tiempo, refresca solo una parte para no pasarse del límite de GitHub y perderlo todo.
 - El código que convierte una ficha de Steam en un juego del catálogo está en `shared/`, porque la app lo usa también para los juegos que encuentra en la búsqueda en vivo.
+- Lo último que se escribe es `public/version.json`, con la fecha del catálogo y de cada archivo de precios. La app lo mira al arrancar y solo descarga lo que haya cambiado: el catálogo comprimido pesa casi 0,9 MB y se publica unas pocas veces al día. No uso el `ETag` de GitHub Pages porque a menudo devuelve el archivo entero aunque no haya cambiado.
 
 ## Feed
 
@@ -64,6 +65,7 @@ Todo pasa en el móvil; no hay recomendación en servidor.
 ## Carrito y «Añadir todo»
 
 - El carrito se guarda primero en el móvil y se sincroniza con Firestore cuando hay red. En cada juego se apunta el precio al añadirlo, para poder avisar más adelante si baja.
+- **Preguntar antes de leer.** Leer la colección entera en cada sincronización gastaba una lectura por juego. Ahora la app pide primero a Firestore cuántos documentos hay y la suma de sus fechas (1 lectura por cada 1.000 documentos). Si coincide con lo último que sabía, solo sube lo suyo; si no, o si no hay respuesta, lee todo y mezcla. Los guardados, las carpetas y los «me gusta» hacen lo mismo. No filtro por fecha de modificación porque la pone cada móvil: un cambio hecho sin conexión llegaría con una fecha antigua y los demás no lo verían.
 - Al cerrar sesión se suben antes los cambios pendientes del carrito y de guardados (5 segundos como mucho), porque después se vacían en el móvil. Si no se puede, la app pregunta en vez de perderlos.
 - Steam no tiene ningún enlace que meta varios juegos en su carrito. Así que «Añadir todo» avisa primero de que voy a la tienda oficial de Steam y, al continuar, abre esa tienda en un navegador dentro de la app, con una barra «Juego 2 de 5 · Siguiente». Tú inicias sesión en Steam si hace falta y pulsas su botón de añadir; la app solo navega entre páginas públicas.
 - La integración está detrás de una interfaz (`StoreCartProvider`), para que si algún día existiera una API oficial bastara con cambiar esa pieza.
