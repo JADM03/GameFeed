@@ -11,10 +11,11 @@ import type { RegionPrices } from '@shared/catalog';
 import GameDetails from '../app/game/[appid]';
 import { en as copy } from '../src/i18n/strings';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
-import { fetchStoreDetails, type StoreDetails } from '../src/steam/storeApi';
+import { fetchLiveGame, fetchStoreDetails, type LiveOutcome, type StoreDetails } from '../src/steam/storeApi';
 import { modalDismisser, game, fakeFetch, fakeComments, memoryStore } from './helpers';
 
-jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchStoreDetails: jest.fn() }));
+jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchStoreDetails: jest.fn(), fetchLiveGame: jest.fn() }));
+const liveMock = fetchLiveGame as jest.MockedFunction<typeof fetchLiveGame>;
 const storeMock = fetchStoreDetails as jest.Mock;
 const store = (over: Partial<StoreDetails> = {}): StoreDetails => ({ description: '', screenshots: [], developers: [], publishers: [], price: null, currency: null, ...over });
 
@@ -76,7 +77,7 @@ function renderDetails() {
   );
 }
 
-beforeEach(() => { mockBack.mockClear(); resetPlayers(); storeMock.mockReset(); storeMock.mockResolvedValue(null); });
+beforeEach(() => { mockBack.mockClear(); resetPlayers(); storeMock.mockReset(); storeMock.mockResolvedValue(null); liveMock.mockReset(); liveMock.mockResolvedValue({ kind: 'failed' }); });
 
 test('shows the game with price, genres, categories, date and reviews', async () => {
   mockAppid = '10';
@@ -98,10 +99,10 @@ test('upcoming games hide the review count', async () => {
   expect(screen.queryByText(copy.reviews(0))).toBeNull();
 });
 
-test('unknown appid shows not found with a way back', async () => {
+test('a game nobody knows is not available, with a way back', async () => {
   mockAppid = '999';
   await renderDetails();
-  expect(await screen.findByText(copy.notFound)).toBeTruthy();
+  expect(await screen.findByText(copy.notAvailable)).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Back'));
   expect(mockBack).toHaveBeenCalled();
 });
@@ -224,9 +225,76 @@ test('a saved game missing from the catalog with no saved image shows the name a
   expect(screen.queryByTestId('details-image')).toBeNull();
 });
 
-test('an unknown game that is not saved still shows Game not found', async () => {
-  await renderView(999);
-  expect(await screen.findByText(copy.notFound)).toBeTruthy();
+describe('a game outside the catalog', () => {
+  const live = (over: Record<string, unknown> = {}, price: { formatted: string } | null = { formatted: '$9.99' }): LiveOutcome => ({
+    kind: 'ok',
+    game: { ...game({ appid: 50, name: 'Live Game', genres: ['Indie'] }), tags: ['Co-op'], ...over },
+    price: price && { initial: 999, final: 999, discountPercent: 0, ...price }, currency: 'USD',
+  } as LiveOutcome);
+
+  test('opens its full page with what Steam says', async () => {
+    liveMock.mockResolvedValue(live());
+    await renderView(50);
+    expect(await screen.findByText('Live Game')).toBeTruthy();
+    expect(screen.getByText('$9.99')).toBeTruthy();
+    expect(screen.getByTestId('details-trailer')).toBeTruthy();
+    for (const label of [copy.addToCart, copy.save, copy.like, copy.comments, copy.share, copy.openInSteam]) expect(screen.getByLabelText(label)).toBeTruthy();
+    expect(screen.queryByText(copy.notInCatalog)).toBeNull();
+    expect(liveMock).toHaveBeenCalledWith(50, 'us', 'english');
+  });
+
+  test('without a trailer shows its picture', async () => {
+    liveMock.mockResolvedValue(live({ trailer: null, headerImage: 'https://img/live.jpg' }));
+    await renderView(50);
+    expect(await screen.findByText('Live Game')).toBeTruthy();
+    expect(screen.getByTestId('details-image')).toBeTruthy();
+  });
+
+  test('not sold in the region: says so and has no cart button', async () => {
+    liveMock.mockResolvedValue(live({ isFree: false, comingSoon: false }, null));
+    await renderView(50);
+    expect(await screen.findByText(copy.notInRegion)).toBeTruthy();
+    expect(screen.queryByLabelText(copy.addToCart)).toBeNull();
+    expect(screen.getByLabelText(copy.save)).toBeTruthy();
+  });
+
+  test('an adult game only says it is not available', async () => {
+    liveMock.mockResolvedValue({ kind: 'adult' });
+    await renderView(50);
+    expect(await screen.findByText(copy.notAvailable)).toBeTruthy();
+    expect(screen.queryByLabelText(copy.openInSteam)).toBeNull();
+    expect(screen.queryByText(copy.retry)).toBeNull();
+  });
+
+  test('when Steam fails offers another try and the store page', async () => {
+    liveMock.mockResolvedValueOnce({ kind: 'failed' }).mockResolvedValue(live());
+    await renderView(50);
+    expect(await screen.findByText(copy.notAvailable)).toBeTruthy();
+    expect(screen.getByLabelText(copy.openInSteam)).toBeTruthy();
+    await fireEvent.press(screen.getByText(copy.retry));
+    expect(await screen.findByText('Live Game')).toBeTruthy();
+  });
+
+  test('a saved one opens the same page, which stays open when it is unsaved', async () => {
+    liveMock.mockResolvedValue(live());
+    await renderView(50, { extra: <SaveOnMount saved={gone} /> });
+    expect(await screen.findByText('$9.99')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(copy.saved));
+    expect(screen.getByText('Live Game')).toBeTruthy();
+    expect(screen.getByLabelText(copy.save)).toBeTruthy();
+  });
+
+  test('a saved one shows what is stored while Steam answers', async () => {
+    liveMock.mockReturnValue(new Promise(() => {}));
+    await renderView(50, { extra: <SaveOnMount saved={gone} /> });
+    expect(await screen.findByText('Gone Game')).toBeTruthy();
+  });
+
+  test('an address that is not a game asks Steam nothing', async () => {
+    await renderView(Number('abc'));
+    expect(await screen.findByText(copy.notFound)).toBeTruthy();
+    expect(liveMock).not.toHaveBeenCalled();
+  });
 });
 
 test('a game outside the catalog can be unsaved, restored with its folders by Undo, and saved again', async () => {

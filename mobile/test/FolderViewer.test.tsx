@@ -7,6 +7,8 @@ import { game, savedGame } from './helpers';
 import { VIEWER_SCREEN_OPTIONS } from '../app/_layout';
 import { renderApp, savedApi } from './routerHarness';
 
+jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), fetchLiveGame: jest.fn(async () => ({ kind: 'failed' })) }));
+
 const { players, resetPlayers } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
 
 const ids = [10, 11, 12, 13, 14];

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import type { CatalogGame, PriceEntry, RegionPrices } from '@shared/catalog';
+import type { PriceEntry, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +8,7 @@ import type { StoreStub } from '../feed/entry';
 import type { Platform } from '../feed/eligibility';
 import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
+import { toCatalogGame } from '../steam/liveGame';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
 import { CartButton } from './CartButton';
 import { PriceLine } from './GameOverlay';
@@ -31,12 +32,6 @@ export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mou
 }
 
 type Loaded = { appid: number; result: LiveOutcome };
-type LiveOk = Extract<LiveOutcome, { kind: 'ok' }>;
-
-/** A live store game becomes a catalog-shaped game; it only exists in this session. Without a trailer it keeps its cover. */
-function toCatalogGame(live: LiveOk['game']): CatalogGame {
-  return { ...live, groups: [], quality: 'ok', likes: 0, comments: 0, offCatalog: true, trailer: live.trailer ?? { thumbnail: live.headerImage } };
-}
 
 const openSteam = (appid: number) => { void Linking.openURL(`https://store.steampowered.com/app/${appid}`); };
 

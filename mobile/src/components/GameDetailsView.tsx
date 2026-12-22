@@ -14,6 +14,9 @@ import type { SavedGame } from '../saved/saved';
 import { useSaved } from '../saved/SavedProvider';
 import { formatSpeed } from '../format';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
+import { toCatalogGame } from '../steam/liveGame';
+import { isLiveEligible } from '../steam/storeApi';
+import { useLiveGame } from '../steam/useLiveGame';
 import { useStoreDetails } from '../steam/useStoreDetails';
 import { ErrorState } from './ErrorState';
 import { CommentButton } from './CommentButton';
@@ -41,7 +44,7 @@ interface Props {
   onScrubbingChange?(scrubbing: boolean): void;
 }
 
-/** One game's details: trailer on top (tap pauses), price and a row of icon buttons; a saved game missing from the catalog shows its saved image, name, a note and "Open in Steam". */
+/** One game's details: trailer on top (tap pauses), price and a row of icon buttons. A game that is not in the catalog is asked to Steam. */
 export function GameDetailsView({ appid, active, focused, onScrubbingChange }: Props) {
   const catalog = useCatalog();
   const copy = useCopy();
@@ -59,20 +62,47 @@ export function GameDetailsView({ appid, active, focused, onScrubbingChange }: P
   }
   // A tombstone (just unsaved from this page) keeps the page up, showing "Save".
   const savedGame = state.games[String(appid)];
-  if (savedGame) return <MissingDetails game={savedGame} />;
-  return <View style={styles.center}><Text style={styles.message}>{copy.notFound}</Text></View>;
+  if (!Number.isInteger(appid) || appid <= 0) return <View style={styles.center}><Text style={styles.message}>{copy.notFound}</Text></View>;
+  return <LiveDetails key={appid} appid={appid} saved={savedGame} active={active} focused={focused} onScrubbingChange={onScrubbingChange} />;
+}
+
+/** A game outside the catalog (shared in a chat, or saved from the search): the same page, with what Steam says. A saved one shows what was stored while Steam answers or when it fails. */
+function LiveDetails({ appid, saved, ...page }: Props & { saved: SavedGame | undefined }) {
+  const copy = useCopy();
+  const { outcome, retry } = useLiveGame(appid);
+  const game = useMemo(() => (outcome?.kind === 'ok' ? toCatalogGame(outcome.game) : null), [outcome]);
+  if (outcome?.kind === 'ok' && game) {
+    return <CatalogDetails {...page} game={game} price={outcome.price ?? undefined} currency={outcome.currency ?? ''} sellable={isLiveEligible(outcome.game, outcome.price)} />;
+  }
+  if (saved) return <MissingDetails game={saved} />;
+  if (outcome === null) return <View style={styles.center}><ActivityIndicator color="#fff" size="large" /></View>;
+  return (
+    <View style={styles.center}>
+      <Text style={styles.message}>{copy.notAvailable}</Text>
+      {outcome.kind === 'failed' && (
+        <View style={styles.failedActions}>
+          <Pressable style={styles.retry} onPress={retry} accessibilityRole="button">
+            <Text style={styles.retryText}>{copy.retry}</Text>
+          </Pressable>
+          <SteamButton appid={appid} variant="row" />
+        </View>
+      )}
+    </View>
+  );
 }
 
 type CatalogProps = {
   game: CatalogGame;
   price: PriceEntry | undefined;
   currency: string;
+  /** False for a game that is not sold in the region: it cannot go to the cart. */
+  sellable?: boolean;
   active: boolean;
   focused: boolean;
   onScrubbingChange?(scrubbing: boolean): void;
 };
 
-function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, active, focused, onScrubbingChange }: CatalogProps) {
+function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, sellable = true, active, focused, onScrubbingChange }: CatalogProps) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const { muted, toggleMute } = useMute();
@@ -152,7 +182,7 @@ function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, 
         <Text style={styles.name}>{game.name}</Text>
         <PriceLine game={game} price={price} currency={currency} size="lg" pending={store.status === 'loading'} />
         <View testID="details-actions" style={styles.actionRow}>
-          <CartButton game={game} price={price} currency={currency} variant="icon" />
+          {sellable && <CartButton game={game} price={price} currency={currency} variant="icon" />}
           <SaveButton game={game} variant="tile" />
           <LikeButton game={game} variant="tile" />
           <CommentButton game={game} variant="tile" />
@@ -266,6 +296,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', padding: 24 },
   message: { color: '#fff', fontSize: 16, textAlign: 'center' },
+  failedActions: { alignSelf: 'stretch', gap: 12, marginTop: 20 },
+  retry: { alignItems: 'center', paddingVertical: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.18)' },
+  retryText: { color: '#fff', fontSize: 17, fontWeight: '700' },
   media: { width: '100%', aspectRatio: 16 / 9, backgroundColor: '#111', overflow: 'hidden' },
   timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   body: { padding: 16, gap: 10 },
