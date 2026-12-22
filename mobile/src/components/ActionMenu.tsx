@@ -25,9 +25,10 @@ export function ActionMenu({ menu, onClose }: { menu: MenuSpec | null; onClose()
   };
   return (
     <Modal visible={menu !== null} transparent animationType="fade" onRequestClose={onClose} onDismiss={onDismiss}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={copy.close}>
+      {/* Neither the backdrop nor the dialog is an element of its own: a screen reader would not reach the options. */}
+      <Pressable style={styles.backdrop} onPress={onClose} accessible={false} onAccessibilityEscape={onClose}>
         {menu && (
-          <Pressable style={styles.dialog} onPress={() => {}}>
+          <Pressable style={styles.dialog} onPress={() => {}} accessible={false}>
             <Text style={styles.title} numberOfLines={2}>{menu.title}</Text>
             {menu.message !== undefined && <Text style={styles.message}>{menu.message}</Text>}
             {menu.actions.map((a) => (

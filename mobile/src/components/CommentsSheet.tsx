@@ -43,14 +43,22 @@ function Row({ item, thread, me, onReply, onDelete }: RowProps) {
   if (item.deleted) return <Text style={styles.deleted}>{copy.commentDeleted}</Text>;
   const liked = thread.isLiked(item.id, item.parent);
   return (
-    <Pressable style={styles.row} onLongPress={own ? () => onDelete(item) : undefined} delayLongPress={350}>
+    <Pressable style={styles.row} onLongPress={own ? () => onDelete(item) : undefined} delayLongPress={350} accessible={false}>
       <Avatar name={item.username} size={32} />
       <View style={styles.body}>
-        <View style={styles.meta}>
-          <Text style={styles.name}>{`@${item.username}`}</Text>
-          <Text style={styles.time}>{pending ? copy.timeNow : relativeTime(item.createdAt, Date.now(), settings.language)}</Text>
+        <View
+          testID="comment-content"
+          style={styles.content}
+          accessible
+          accessibilityActions={own ? [{ name: 'delete', label: copy.deleteComment }] : undefined}
+          onAccessibilityAction={own ? () => onDelete(item) : undefined}
+        >
+          <View style={styles.meta}>
+            <Text style={styles.name}>{`@${item.username}`}</Text>
+            <Text style={styles.time}>{pending ? copy.timeNow : relativeTime(item.createdAt, Date.now(), settings.language)}</Text>
+          </View>
+          <Text style={styles.text}>{item.text}</Text>
         </View>
-        <Text style={styles.text}>{item.text}</Text>
         {!pending && onReply && (
           <Pressable onPress={() => onReply({ id: item.id, name: item.username })} accessibilityRole="button" accessibilityLabel={copy.reply} hitSlop={8}>
             <Text style={styles.action}>{copy.reply}</Text>
@@ -204,7 +212,7 @@ export function CommentsSheet() {
   const translateY = Animated.add(enter.interpolate({ inputRange: [0, 1], outputRange: [0, height] }), slide);
   const dim = enter.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   return (
-    <View style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]} testID="comments-overlay">
+    <View style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]} testID="comments-overlay" accessibilityViewIsModal={isOpen}>
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: dim }]}>
           <Pressable style={styles.fill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={copy.close} />
@@ -301,6 +309,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
   reply: { paddingLeft: 28 },
   body: { flex: 1, gap: 4 },
+  content: { gap: 4 },
   meta: { flexDirection: 'row', gap: 8, alignItems: 'baseline' },
   name: { color: '#fff', fontSize: 13, fontWeight: '700' },
   time: { color: 'rgba(255,255,255,0.5)', fontSize: 12 },

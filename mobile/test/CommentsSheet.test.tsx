@@ -1,11 +1,12 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { BackHandler, StyleSheet } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { CommentsSheet, shouldCloseSheet } from '../src/components/CommentsSheet';
 import { useToast } from '../src/components/Toast';
 import { en as copy } from '../src/i18n/strings';
 import { relativeTime, type CommentItem } from '../src/social/comments';
 import type { ThreadApi } from '../src/social/CommentsProvider';
 import { renderWithSettings as render } from './helpers';
+import { unreachableButtons } from './a11y';
 import { OverlayProbe, overlayOpen } from './OverlayProbe';
 
 let mockThread: ThreadApi;
@@ -94,7 +95,7 @@ test('a toast fired while the sheet is open renders above the sheet', async () =
   function Grab() { toast = useToast(); return null; }
   mockTarget = { appid: 7, name: 'Hades' };
   mockThread = thread({ post: jest.fn(() => { toast!.show(copy.commentTooSoon); return Promise.resolve('skipped' as const); }) as unknown as ThreadApi['post'] });
-  await render(<><CommentsSheet /><Grab /></>);
+  await render(<><View><CommentsSheet /></View><Grab /></>);
   await fireEvent.changeText(input(), 'again');
   await fireEvent.press(send());
   expect(screen.getByText(copy.commentTooSoon)).toBeTruthy();
@@ -289,6 +290,21 @@ test('long press on your own comment asks to delete and confirming removes it', 
   expect(t.remove).toHaveBeenCalledWith('a', null);
 });
 
+test('with a screen reader every button of a comment can be reached, and your own can be deleted', async () => {
+  await open({ items: [item('a', { uid: 'me' }), item('b')] });
+  expect(unreachableButtons()).toEqual([]);
+  const [mine, other] = screen.getAllByTestId('comment-content');
+  expect(other.props.accessibilityActions).toBeUndefined();
+  expect(mine.props.accessibilityActions).toEqual([{ name: 'delete', label: copy.deleteComment }]);
+  await fireEvent(mine, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
+  expect(screen.getByText(copy.deleteCommentConfirm)).toBeTruthy();
+});
+
+test('while the sheet is open a screen reader does not reach what is behind', async () => {
+  await open();
+  expect(screen.getByTestId('comments-overlay').props.accessibilityViewIsModal).toBe(true);
+});
+
 test('long press on someone else comment does nothing', async () => {
   await open({ items: [item('a')] });
   await act(async () => { fireEvent(screen.getByText('text a'), 'longPress'); });
@@ -373,9 +389,9 @@ test('the drag handle is there and closes only past 80 px or with downward speed
 test('an open sheet counts as an open overlay, and closing it releases it', async () => {
   mockTarget = { appid: 7, name: 'Hades' };
   mockThread = thread();
-  await render(<><OverlayProbe /><CommentsSheet /></>);
+  await render(<><OverlayProbe /><View><CommentsSheet /></View></>);
   expect(overlayOpen()).toBe(true);
   mockTarget = null;
-  await screen.rerender(<><OverlayProbe /><CommentsSheet /></>);
+  await screen.rerender(<><OverlayProbe /><View><CommentsSheet /></View></>);
   expect(overlayOpen()).toBe(false);
 });

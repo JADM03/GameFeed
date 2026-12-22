@@ -30,6 +30,7 @@ import { PriceLine } from './GameOverlay';
 import { PausedControls } from './PausedControls';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
+import { TrailerAccess } from './TrailerAccess';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
@@ -150,7 +151,7 @@ function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, 
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} scrollEnabled={!scrubbing}>
-      <Pressable testID="details-trailer" style={[styles.media, { marginTop: insets.top }]} onPress={() => setUserPaused((p) => !p)} onLongPress={failed ? undefined : () => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel={copy.gameDetails}>
+      <Pressable testID="details-trailer" style={[styles.media, { marginTop: insets.top }]} onPress={() => setUserPaused((p) => !p)} onLongPress={failed ? undefined : () => setMenuOpen(true)} accessible={false}>
         {!failed ? (
           <TrailerPlayer
             key={source}
@@ -169,6 +170,7 @@ function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, 
         ) : (
           <Image testID="details-image" source={{ uri: game.headerImage }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
         )}
+        {!failed && <TrailerAccess name={game.name} onToggle={() => setUserPaused((p) => !p)} onSpeed={() => setMenuOpen(true)} onFullscreen={() => { void playerRef.current?.enterFullscreen(); }} />}
         {!failed && (
           <View style={styles.timeline}>
             <ProgressTimeline ref={progressRef} playerRef={playerRef} onScrubbingChange={onScrub} />

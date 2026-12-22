@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { ShareSheet } from '../src/components/ShareSheet';
 import { en as copy } from '../src/i18n/strings';
 import { chatIdFor, type ChatSummary } from '../src/social/chat';
@@ -28,7 +28,7 @@ let savedApi: ReturnType<typeof useSaved>;
 function Probe() { opener = useShareSheet(); savedApi = useSaved(); return null; }
 
 async function setup(game: { appid: number; name: string; headerImage?: string; genres?: string[] } = { appid: 7, name: 'Hades', headerImage: IMG, genres: ['Action'] }) {
-  await render(<ShareSheetProvider><Probe /><ShareSheet /></ShareSheetProvider>);
+  await render(<ShareSheetProvider><Probe /><View><ShareSheet /></View></ShareSheetProvider>);
   await act(async () => { opener.open(game); });
 }
 
@@ -121,7 +121,7 @@ test('the close button and Android back close it', async () => {
 });
 
 test('an open sheet counts as an open overlay, and closing it releases it', async () => {
-  await render(<ShareSheetProvider><OverlayProbe /><Probe /><ShareSheet /></ShareSheetProvider>);
+  await render(<ShareSheetProvider><OverlayProbe /><Probe /><View><ShareSheet /></View></ShareSheetProvider>);
   expect(overlayOpen()).toBe(false);
   await act(async () => { opener.open({ appid: 7, name: 'Hades' }); });
   expect(overlayOpen()).toBe(true);

@@ -21,6 +21,7 @@ export function SettingsSelect<T extends string>({ label, value, options, onChan
         onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={label}
+        accessibilityValue={{ text: current?.label ?? '' }}
         testID={testID}
       >
         <Text style={styles.label}>{label}</Text>
@@ -30,7 +31,8 @@ export function SettingsSelect<T extends string>({ label, value, options, onChan
         </View>
       </Pressable>
       <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} testID={testID ? `${testID}-backdrop` : undefined}>
+        {/* Not an element of its own: a screen reader would not reach the options. */}
+        <Pressable style={styles.backdrop} accessible={false} onAccessibilityEscape={() => setOpen(false)} onPress={() => setOpen(false)} testID={testID ? `${testID}-backdrop` : undefined}>
           <View style={styles.sheet}>
             <ScrollView>
               {options.map((o) => {

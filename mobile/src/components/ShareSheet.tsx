@@ -97,7 +97,7 @@ export function ShareSheet() {
   const translateY = Animated.add(enter.interpolate({ inputRange: [0, 1], outputRange: [0, height] }), slide);
   const dim = enter.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   return (
-    <View style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]} testID="share-overlay">
+    <View style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]} testID="share-overlay" accessibilityViewIsModal={isOpen}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: dim }]}>
         <Pressable style={styles.fill} onPress={close} accessibilityRole="button" accessibilityLabel={copy.close} />
       </Animated.View>

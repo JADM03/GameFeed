@@ -71,16 +71,19 @@ async function openDiscover(n = 25, profileStore: KeyValueStore = memoryStore())
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 }
 
+/** The pages next to the one on screen are rendered but hidden from screen readers. */
+const ALL = { includeHiddenElements: true };
+const pages = () => within(screen.getByTestId('feed-list')).getAllByTestId('trailer-item', ALL);
 /** Names of the rendered items, in list order. */
-const names = () => screen.getAllByTestId('trailer-item').map((el) => within(el).getByText(/^Game \d+$/).props.children as string);
-const itemFor = (name: string) => screen.getAllByTestId('trailer-item').find((el) => within(el).queryByText(name) !== null)!;
-const press = (name: string, label: string) => fireEvent.press(within(itemFor(name)).getByRole('button', { name: label }));
+const names = () => pages().map((el) => within(el).getByText(/^Game \d+$/, ALL).props.children as string);
+const itemFor = (name: string) => pages().find((el) => within(el).queryByText(name, ALL) !== null)!;
+const press = (name: string, label: string) => fireEvent.press(within(itemFor(name)).getByRole('button', { name: label, ...ALL }));
 const appidOf = (name: string) => Number(name.replace('Game ', ''));
 const scrollEnd = (page: number) => fireEvent(screen.getByTestId('feed-pager'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 0, y: 800 * page } } });
 /** Names whose trailer player is mounted: the active item and its neighbours. */
-const mountedNames = () => screen.getAllByTestId('trailer-item')
-  .filter((el) => within(el).queryByTestId('video-view') !== null)
-  .map((el) => within(el).getByText(/^Game \d+$/).props.children as string);
+const mountedNames = () => pages()
+  .filter((el) => within(el).queryByTestId('video-view', ALL) !== null)
+  .map((el) => within(el).getByText(/^Game \d+$/, ALL).props.children as string);
 const advances = () => scrollTo.mock.calls.filter(([arg]) => arg && typeof arg === 'object' && arg.animated === true);
 
 test('discover shows the same vertical feed as for you, with no queue progress, skip or undo', async () => {
@@ -104,14 +107,14 @@ test('not interested hides the game, lowers its genres and scrolls to the next o
   expect(advances()).toHaveLength(1);
   expect(mountedNames()).toEqual(names().slice(0, 3));
   // The hidden game stays behind in the list and the next one is now the active one.
-  expect(screen.getAllByText(first).length).toBeGreaterThan(0);
-  expect(screen.getAllByText(second).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(first, ALL).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(second, ALL).length).toBeGreaterThan(0);
 });
 
 test('two quick taps on not interested hide one game and advance once', async () => {
   await openDiscover();
   const [first] = names();
-  const button = within(itemFor(first)).getByRole('button', { name: copy.notInterested });
+  const button = within(itemFor(first)).getByRole('button', { name: copy.notInterested, ...ALL });
   await fireEvent.press(button);
   await fireEvent.press(button);
   expect(mountedNames()).toEqual(names().slice(0, 3));

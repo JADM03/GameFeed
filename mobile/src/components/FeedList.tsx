@@ -187,7 +187,7 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
     pendingTarget.current = null;
   }, []);
 
-  const renderItem = useCallback(({ item, index }: ListRenderItemInfo<FeedEntry>) => isStub(item) ? (
+  const renderPage = useCallback(({ item, index }: ListRenderItemInfo<FeedEntry>) => isStub(item) ? (
     <StoreGameItem
       stub={item}
       prices={prices}
@@ -230,6 +230,13 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       platform={platform}
     />
   ), [prices, height, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, tracker, platform]);
+
+  // A screen reader only reads the page on screen, not the neighbours that are ready above and below.
+  const renderItem = useCallback((info: ListRenderItemInfo<FeedEntry>) => (
+    <View accessibilityElementsHidden={info.index !== active} importantForAccessibility={info.index === active ? 'auto' : 'no-hide-descendants'}>
+      {renderPage(info)}
+    </View>
+  ), [renderPage, active]);
 
   return (
     <View style={styles.container} onLayout={onLayout} testID="feed-list">

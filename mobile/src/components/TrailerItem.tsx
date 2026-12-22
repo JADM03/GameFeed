@@ -20,6 +20,7 @@ import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { HeartBurst } from './HeartBurst';
 import { GameOverlay } from './GameOverlay';
 import { PausedControls } from './PausedControls';
+import { TrailerAccess } from './TrailerAccess';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
 import { TIMELINE_HEIGHT } from './Timeline';
@@ -225,7 +226,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   } : null, [menuOpen, copy, language, speed, setSpeed, onNotInterested, game, enterFullscreen]);
 
   return (
-    <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onPress}>
+    <Pressable testID="trailer-item" style={[styles.item, { height }]} onPress={onPress} accessible={false}>
       {/* Landscape trailers are shown whole; a blurred, darkened copy of the cover fills the rest. */}
       <Image
         testID="backdrop"
@@ -275,6 +276,7 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
       <GestureDetector gesture={gestures}>
         <View testID="long-press-zone" style={[styles.longPressZone, { bottom: insets.bottom + TIMELINE_HEIGHT }]} onLayout={(e) => { const w = e.nativeEvent.layout.width; boxW.value = w; setZoneWidth(w); }} />
       </GestureDetector>
+      <TrailerAccess name={game.name} onToggle={onTogglePause} onSpeed={canHold ? () => setMenuOpen(true) : undefined} onFullscreen={canHold ? enterFullscreen : undefined} />
       {!zoomed && <GameOverlay
         game={game}
         price={prices.prices[String(game.appid)]}
