@@ -51,6 +51,25 @@ describe('store', () => {
     expect(existsSync(join(tmp, '.nojekyll'))).toBe(true);
   });
 
+  it('publishes the dates of the catalog and of each price file, last of all', async () => {
+    const result = makeResult();
+    result.catalog.generatedAt = '2026-12-02T00:00:00.000Z';
+    await writeOutputs(tmp, result);
+    const version = JSON.parse(await readFile(join(tmp, 'public/version.json'), 'utf8'));
+    expect(version).toEqual({ version: 1, catalog: '2026-12-02T00:00:00.000Z', prices: { us: '2026-12-01T00:00:00.000Z' } });
+  });
+
+  it('keeps the old version.json when the catalog cannot be written', async () => {
+    await writeOutputs(tmp, makeResult());
+    const before = await readFile(join(tmp, 'public/version.json'), 'utf8');
+    await rm(join(tmp, 'public/catalog.json'));
+    await mkdir(join(tmp, 'public/catalog.json'), { recursive: true });
+    const next = makeResult();
+    next.catalog.generatedAt = '2026-12-03T00:00:00.000Z';
+    await expect(writeOutputs(tmp, next)).rejects.toThrow();
+    expect(await readFile(join(tmp, 'public/version.json'), 'utf8')).toBe(before);
+  });
+
   it('reads and writes the last full price refresh stamp', async () => {
     const result = makeResult();
     result.state.lastFullPriceRefreshAt = '2026-12-01T05:00:00.000Z';

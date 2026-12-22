@@ -70,3 +70,21 @@ test('migrates the AsyncStorage cache to the file store', async () => {
   expect(await old.getItem('prices:v1:us')).toBeNull();
   expect(await store.getItem('catalog:v1')).not.toBeNull();
 });
+
+test('a start with an up-to-date cache downloads only the version and shows the cached data once', async () => {
+  const store = memoryStore({ 'catalog:v1': JSON.stringify(catalog), 'prices:v1:es': JSON.stringify(pricesEs) });
+  const version = { version: 1, catalog: catalog.generatedAt, prices: { es: pricesEs.generatedAt } };
+  const fetchFn = jest.fn(fakeFetch({ '/version.json': version, '/catalog.json': catalog, '/prices/es.json': pricesEs }));
+  const seen = new Set<unknown>();
+  const { result } = await renderHook(() => {
+    const s = useCatalogData('es', { fetchFn: fetchFn as unknown as typeof fetch, store });
+    if (s.status === 'ready') seen.add(s.data);
+    return s;
+  });
+  await waitFor(() => expect(fetchFn).toHaveBeenCalled());
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(fetchFn.mock.calls.map(([u]) => String(u).split('/').pop())).toEqual(['version.json']);
+  expect(result.current.status).toBe('ready');
+  expect(result.current.refreshFailed).toBe(false);
+  expect(seen.size).toBe(1);
+});

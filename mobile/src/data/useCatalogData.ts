@@ -3,7 +3,7 @@ import type { RegionCode } from '@shared/regions';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SUPPORTED_REGIONS } from '@shared/regions';
 import { createFileStore, migrateFromAsyncStorage } from './fileStore';
-import { fetchFresh, loadCached, type CatalogData, type KeyValueStore } from './catalogClient';
+import { fetchLatest, loadCached, type CatalogData, type KeyValueStore } from './catalogClient';
 
 export type CatalogState =
   | { status: 'loading' }
@@ -35,7 +35,7 @@ export function useCatalogData(
     const fetchFn = depsRef.current.fetchFn ?? fetch;
     const store = depsRef.current.store ?? fileStore();
     let cancelled = false;
-    let hasData = false;
+    let cached: CatalogData | null = null;
     const set = (state: CatalogState) => { if (!cancelled) setTagged({ region, state }); };
     set(LOADING);
     setFailedFor(null);
@@ -43,13 +43,14 @@ export function useCatalogData(
       // The cache used to live in AsyncStorage: move it over once, then the old keys are gone.
       await migrateFromAsyncStorage(depsRef.current.legacyStore ?? AsyncStorage, store, LEGACY_KEYS);
       try {
-        const cached = await loadCached(store, region);
-        if (cached) { hasData = true; set({ status: 'ready', data: cached }); }
+        cached = await loadCached(store, region);
+        if (cached) set({ status: 'ready', data: cached });
       } catch { /* cache unreadable: fall through to network */ }
       try {
-        set({ status: 'ready', data: await fetchFresh(fetchFn, store, region) });
+        const data = await fetchLatest(fetchFn, store, region, cached);
+        if (data !== cached) set({ status: 'ready', data });
       } catch (e) {
-        if (!hasData) set({ status: 'error', error: e instanceof Error ? e : new Error(String(e)) });
+        if (!cached) set({ status: 'error', error: e instanceof Error ? e : new Error(String(e)) });
         else if (!cancelled) setFailedFor(region);
       }
     })();
@@ -61,7 +62,7 @@ export function useCatalogData(
   const refresh = useCallback(() => {
     const fetchFn = depsRef.current.fetchFn ?? fetch;
     const store = depsRef.current.store ?? fileStore();
-    fetchFresh(fetchFn, store, region).then(
+    loadCached(store, region).catch(() => null).then((cached) => fetchLatest(fetchFn, store, region, cached)).then(
       (data) => { if (alive.current) { setTagged({ region, state: { status: 'ready', data } }); setFailedFor(null); } },
       () => {},
     );

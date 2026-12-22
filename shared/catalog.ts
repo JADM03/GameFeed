@@ -27,3 +27,6 @@ export interface Catalog {
 export interface PriceEntry { initial: number; final: number; discountPercent: number; formatted: string; saleEndsAt?: string }
 // See CatalogGame.comingSoon: absent prices for upcoming games mean "not purchasable yet".
 export interface RegionPrices { version: 1; region: string; currency: string; generatedAt: string; prices: Record<string, PriceEntry> }
+
+/** public/version.json: the generatedAt of each published file, so the app downloads only what changed. */
+export interface CatalogVersion { version: 1; catalog: string; prices: Record<string, string> }

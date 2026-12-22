@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Catalog, RegionPrices } from '../../shared/catalog.js';
+import type { Catalog, CatalogVersion, RegionPrices } from '../../shared/catalog.js';
 import type { IngestResult, IngestState } from './build.js';
 import type { PriceHistory } from './history.js';
 
@@ -60,8 +60,8 @@ export async function readState(dataDir: string, regions: string[]): Promise<Ing
   return state;
 }
 
-// Order matters: state and prices first, catalog last, so a mid-way failure
-// never leaves a new catalog next to old prices/history.
+// Order matters: state and prices first, then the catalog, so a mid-way failure
+// never leaves a new catalog next to old prices/history. The version goes last: it only announces files already written.
 export async function writeOutputs(dataDir: string, result: IngestResult): Promise<void> {
   await writeAtomic(join(dataDir, '.nojekyll'), '');
   await writeJson(join(dataDir, 'state/details-cache.json'), result.state.detailsCache);
@@ -76,4 +76,10 @@ export async function writeOutputs(dataDir: string, result: IngestResult): Promi
     await writeJson(join(dataDir, 'public/prices', `${cc}.json`), prices);
   }
   await writeJson(join(dataDir, 'public/catalog.json'), result.catalog);
+  const version: CatalogVersion = {
+    version: 1,
+    catalog: result.catalog.generatedAt,
+    prices: Object.fromEntries(Object.entries(result.prices).map(([cc, prices]) => [cc, prices.generatedAt])),
+  };
+  await writeJson(join(dataDir, 'public/version.json'), version);
 }
