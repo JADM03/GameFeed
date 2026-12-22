@@ -352,6 +352,21 @@ describe('fetchStoreDetails', () => {
     }
   });
 
+  it('leaving a page does not cancel the answer for whoever opens it again', async () => {
+    const fn = jest.fn((_u: unknown, init?: RequestInit) => new Promise<Response>((resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      setTimeout(() => resolve(ok(7)), 5);
+    })) as unknown as typeof fetch;
+    const first = new AbortController();
+    void fetchStoreDetails(7, 'us', 'english', { fetchFn: fn, signal: first.signal });
+    first.abort();
+    expect(await fetchStoreDetails(7, 'us', 'english', { fetchFn: fn, signal: new AbortController().signal })).not.toBeNull();
+    const live = new AbortController();
+    void fetchLiveGame(7, 'us', 'english', { fetchFn: fn, signal: live.signal });
+    live.abort();
+    expect((await fetchLiveGame(7, 'us', 'english', { fetchFn: fn })).kind).toBe('ok');
+  });
+
   it('a failed fetch is retried on the next call; a success is memoized', async () => {
     let fail = true;
     const f = fakeFetch({ details: (id) => (fail ? res({}, false) : ok(id)) });

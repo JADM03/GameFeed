@@ -104,6 +104,9 @@ let tagNameMemo: Promise<Map<number, string>> | null = null;
 const liveMemo = new Map<string, Promise<LiveOutcome>>();
 const detailsMemo = new Map<string, Promise<StoreDetails | null>>();
 
+/** A memoized request is shared, so the page that asked first cannot cancel it for the others; its timeout still applies. */
+const shared = (opts: StoreOpts | undefined): StoreOpts => ({ fetchFn: opts?.fetchFn });
+
 /** Forgets every memoized tag list and live game (tests, or after a language change). */
 export function clearStoreMemo(): void {
   tagNameMemo = null;
@@ -213,7 +216,7 @@ function memoLive(
   const key = `${appid}:${region}${skipItems ? ':lite' : ''}`;
   const hit = liveMemo.get(key);
   if (hit) return hit;
-  const p = loadLive(appid, region, opts, skipItems);
+  const p = loadLive(appid, region, shared(opts), skipItems);
   liveMemo.set(key, p);
   // failures are not remembered, so a retry can succeed
   void p.then((r) => { if (r.kind === 'failed' && liveMemo.get(key) === p) liveMemo.delete(key); });
@@ -278,7 +281,7 @@ export function fetchStoreDetails(
   const key = `${appid}:${region}:${lang}`;
   const hit = detailsMemo.get(key);
   if (hit) return hit;
-  const p = loadDetails(appid, region, lang, opts);
+  const p = loadDetails(appid, region, lang, shared(opts));
   detailsMemo.set(key, p);
   // only successes are remembered, so a failed fetch is retried
   void p.then((r) => { if (r === null && detailsMemo.get(key) === p) detailsMemo.delete(key); });
