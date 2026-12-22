@@ -197,6 +197,36 @@ test('a failed profile read is retried when the app becomes active again', async
   await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
 });
 
+test('asking for the name while the profile loads says so and opens no dialog', async () => {
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
+  const remote = fakeIdentityRemote({ juan: 'user-2' });
+  let reads = 0;
+  remote.loadProfile = () => { reads += 1; return new Promise(() => {}); };
+  await mount(svc, remote);
+  await act(() => auth.signIn('a@b.co', 'secret1'));
+  expect(identity.status).toBe('loading');
+  let name: string | null | undefined;
+  await act(async () => { name = await identity.requireUsername(); });
+  expect(name).toBeNull();
+  expect(screen.getByText(en.profileLoading)).toBeTruthy();
+  expect(screen.queryByText(en.chooseUsername)).toBeNull();
+  expect(reads).toBe(1);
+});
+
+test('asking for the name after a failed profile read tries it again', async () => {
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' }, verified: ['a@b.co'] });
+  const remote = fakeIdentityRemote({ juan: 'user-2' });
+  const load = remote.loadProfile.bind(remote);
+  let fail = true;
+  remote.loadProfile = async (uid) => { if (fail) throw new Error('unavailable'); return load(uid); };
+  await mount(svc, remote);
+  await act(() => auth.signIn('a@b.co', 'secret1'));
+  expect(identity.status).toBe('loading');
+  fail = false;
+  await act(async () => { await identity.requireUsername(); });
+  await waitFor(() => expect(identity).toMatchObject({ status: 'ready', username: 'juan' }));
+});
+
 test('an unverified account has no identity', async () => {
   const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
   const remote = fakeIdentityRemote({ juan: 'user-2' });

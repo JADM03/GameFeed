@@ -19,3 +19,8 @@ test('detectLanguage', () => {
   expect(detectLanguage('es')).toBe('es'); expect(detectLanguage('ES')).toBe('es');
   expect(detectLanguage('en')).toBe('en'); expect(detectLanguage('fr')).toBe('en'); expect(detectLanguage(null)).toBe('en');
 });
+
+test('the empty cart does not suggest a double tap, which gives a like', () => {
+  expect(en.cartEmptyHint).not.toMatch(/double tap/i);
+  expect(es.cartEmptyHint).not.toMatch(/dos veces|doble/i);
+});

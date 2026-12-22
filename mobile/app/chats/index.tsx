@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { accountGate } from '../../src/auth/account';
 import { useReadySession } from '../../src/auth/AuthProvider';
 import { Avatar } from '../../src/components/Avatar';
+import { ChatLoadError } from '../../src/components/ChatLoadError';
 import { useCopy, useSettings } from '../../src/settings/SettingsProvider';
 import { isUnread, type ChatSummary } from '../../src/social/chat';
 import { useChat } from '../../src/social/ChatProvider';
@@ -18,8 +19,8 @@ export default function ChatInbox() {
   const session = useReadySession();
   const chat = useChat();
   const me = session?.uid ?? '';
-  // Nothing until the first load; an error says so instead of claiming there are no conversations.
-  const empty = !chat.canChat ? (accountGate(session) === 'verify' ? copy.chatNeedsVerify : copy.chatNeedsAccount) : chat.inboxError ? copy.loadError : chat.inboxReady ? copy.chatEmpty : null;
+  // Nothing until the first load; an error (shown above the list) never claims there are no conversations.
+  const empty = !chat.canChat ? (accountGate(session) === 'verify' ? copy.chatNeedsVerify : copy.chatNeedsAccount) : chat.inboxReady && !chat.inboxError ? copy.chatEmpty : null;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const renderItem = ({ item }: { item: ChatSummary }) => {
@@ -55,6 +56,7 @@ export default function ChatInbox() {
           </Pressable>
         )}
       </View>
+      {chat.canChat && chat.inboxError && <ChatLoadError onRetry={chat.retryInbox} />}
       <FlatList
         data={chat.canChat ? chat.inbox : []}
         keyExtractor={(c) => c.id}

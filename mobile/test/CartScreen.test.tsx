@@ -91,7 +91,7 @@ test('free games count in the total as zero and are not reported as missing a pr
 test('empty cart shows the empty message and no Steam button', async () => {
   await renderCart({ '10': item(10, { name: 'Alpha', deleted: true }) });
   expect(await screen.findByText(copy.cartEmpty)).toBeTruthy();
-  expect(screen.getByText('Double tap a trailer or add games from their details.')).toBeTruthy();
+  expect(screen.getByText('Tap 🛒 on a trailer or on a game page to add it.')).toBeTruthy();
   expect(screen.queryByLabelText(copy.takeToSteam)).toBeNull();
   await fireEvent.press(screen.getByLabelText(copy.back));
   expect(mockBack).toHaveBeenCalled();

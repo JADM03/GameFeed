@@ -29,7 +29,7 @@ let mockCatalog: Record<string, any>;
 jest.mock('../src/data/CatalogDataProvider', () => ({ ...jest.requireActual('../src/data/CatalogDataProvider'), useCatalog: () => mockCatalog }));
 
 const NOW = Date.now();
-const IMG = 'https://img.test/a.jpg';
+const IMG = 'https://shared.akamai.steamstatic.com/a.jpg';
 const names: Record<string, string> = { ana: 'ana', zed: 'zed' };
 const summary = (other: string, over: Partial<ChatSummary> = {}): ChatSummary => ({
   id: chatIdFor('me', other), other, lastText: 'hola', lastKind: 'text', lastFrom: other, lastAt: NOW - 5 * 60_000, readAt: NOW, seq: 0, ...over,
@@ -43,7 +43,7 @@ beforeEach(() => {
     findUser: jest.fn(async (n: string) => (n === 'ana' ? { uid: 'ana', username: 'ana' } : null)),
     sendGame: jest.fn(async () => true), setBlocked: jest.fn(async () => {}),
   };
-  mockConv = { messages: [], ready: true, error: false, hasOlder: false, loadOlder: jest.fn(), send: jest.fn(async (_t: string, ok?: () => void) => { ok?.(); return 'sent'; }), retry: jest.fn() };
+  mockConv = { messages: [], ready: true, error: false, hasOlder: false, loadOlder: jest.fn(), reload: jest.fn(), send: jest.fn(async (_t: string, ok?: () => void) => { ok?.(); return 'sent'; }), retry: jest.fn() };
   mockCatalog = {
     status: 'ready', retry: jest.fn(),
     data: { catalog: { games: [game({ appid: 7, name: 'Hades', headerImage: IMG, genres: ['Action'] })] }, prices: { currency: 'USD', prices: { '7': { initial: 2000, final: 2000, discountPercent: 0, formatted: '$20.00' } } } },
@@ -77,15 +77,26 @@ describe('inbox', () => {
     mockChat.inboxReady = false;
     await render(<ChatInbox />);
     expect(screen.queryByText(copy.chatEmpty)).toBeNull();
-    expect(screen.queryByText(copy.loadError)).toBeNull();
+    expect(screen.queryByText(copy.chatLoadError)).toBeNull();
   });
 
-  test('a load error says so instead of the empty message', async () => {
+  test('a load error says so instead of the empty message, and offers Retry', async () => {
     mockChat.inboxReady = false;
     mockChat.inboxError = true;
+    mockChat.retryInbox = jest.fn();
     await render(<ChatInbox />);
-    expect(screen.getByText(copy.loadError)).toBeTruthy();
+    expect(screen.getByText(copy.chatLoadError)).toBeTruthy();
     expect(screen.queryByText(copy.chatEmpty)).toBeNull();
+    await fireEvent.press(screen.getByLabelText(copy.retry));
+    expect(mockChat.retryInbox).toHaveBeenCalledTimes(1);
+  });
+
+  test('an error after loading keeps the conversations on screen, with Retry', async () => {
+    mockChat.inbox = [summary('ana')];
+    mockChat.inboxError = true;
+    await render(<ChatInbox />);
+    expect(screen.getByText('@ana')).toBeTruthy();
+    expect(screen.getByLabelText(copy.retry)).toBeTruthy();
   });
 });
 
@@ -248,6 +259,15 @@ describe('conversation', () => {
     expect(screen.getByText(copy.chatNotFound)).toBeTruthy();
   });
 
+  test('a load error talks about messages and offers Retry', async () => {
+    mockConv.ready = false;
+    mockConv.error = true;
+    await open();
+    expect(screen.getByText(copy.chatLoadError)).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(copy.retry));
+    expect(mockConv.reload).toHaveBeenCalledTimes(1);
+  });
+
   test('failed messages offer Retry and sending ones say so', async () => {
     mockConv.messages = [msg('me_1', { from: 'me', status: 'failed' }), msg('me_2', { from: 'me', status: 'sending' })];
     await open();
@@ -301,4 +321,17 @@ test('GameCard shows the name and opens the game', async () => {
   await render(<GameCard game={{ appid: 8, name: 'Celeste', image: IMG }} />);
   await fireEvent.press(screen.getByLabelText('Celeste'));
   expect(mockPush).toHaveBeenCalledWith('/game/8');
+});
+
+test.each(['https://example.com/a.jpg', 'https://steamstatic.com.example.com/a.jpg', 'http://shared.akamai.steamstatic.com/a.jpg'])(
+  'GameCard never loads an image from outside Steam (%s)', async (image) => {
+    await render(<GameCard game={{ appid: 8, name: 'Celeste', image }} />);
+    expect(screen.getByLabelText('Celeste')).toBeTruthy();
+    expect(JSON.stringify(screen.toJSON())).not.toContain(image);
+  },
+);
+
+test('GameCard shows an image from Steam', async () => {
+  await render(<GameCard game={{ appid: 8, name: 'Celeste', image: IMG }} />);
+  expect(JSON.stringify(screen.toJSON())).toContain(IMG);
 });

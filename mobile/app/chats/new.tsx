@@ -9,11 +9,10 @@ import { useToast } from '../../src/components/Toast';
 import { useCatalog } from '../../src/data/CatalogDataProvider';
 import { useSaved } from '../../src/saved/SavedProvider';
 import { useCopy } from '../../src/settings/SettingsProvider';
-import { chatIdFor, type SharedGame } from '../../src/social/chat';
+import { chatIdFor, isSteamImage, type SharedGame } from '../../src/social/chat';
 import { useChat } from '../../src/social/ChatProvider';
 
 const SEARCH_DELAY_MS = 350;
-const isHttps = (url: string) => /^https:\/\//.test(url);
 
 type Found = { uid: string; username: string } | null;
 
@@ -55,14 +54,14 @@ export default function NewChat() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [name]);
 
-  /** The game to send: from the catalog, else what was saved; null when there is none with an https image. */
+  /** The game to send: from the catalog, else what was saved; null when there is none with an image from Steam. */
   const pending = (): { game: SharedGame; genres: string[] } | null | undefined => {
     if (params.game === undefined) return undefined;
     const appid = Number(params.game);
     const g = catalog.status === 'ready' ? catalog.data.catalog.games.find((x) => x.appid === appid) : undefined;
-    if (g && isHttps(g.headerImage)) return { game: { appid, name: g.name, image: g.headerImage }, genres: g.genres };
+    if (g && isSteamImage(g.headerImage)) return { game: { appid, name: g.name, image: g.headerImage }, genres: g.genres };
     const s = saved.games[String(appid)];
-    if (s && s.name !== '' && isHttps(s.headerImage)) return { game: { appid, name: s.name, image: s.headerImage }, genres: g?.genres ?? [] };
+    if (s && s.name !== '' && isSteamImage(s.headerImage)) return { game: { appid, name: s.name, image: s.headerImage }, genres: g?.genres ?? [] };
     return null;
   };
 

@@ -9,6 +9,11 @@ export interface SharedGame {
   image: string;
 }
 
+/** Only Steam's image servers (the same check as the rules): any other address would see who opens the chat. */
+export function isSteamImage(url: string | undefined): url is string {
+  return url !== undefined && /^https:\/\/([a-z0-9-]+\.)+steamstatic\.com\/.+/.test(url);
+}
+
 export interface ChatMessage {
   id: string;
   from: string;

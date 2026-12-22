@@ -3,6 +3,7 @@ import { isFullAccount } from '../auth/account';
 import { useAuth, useReadySession } from '../auth/AuthProvider';
 import { useAppActive } from '../feed/useAppActive';
 import { AuthError } from '../auth/authService';
+import { useToast } from '../components/Toast';
 import { UsernamePrompt } from '../components/UsernamePrompt';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { KeyValueStore } from '../data/catalogClient';
@@ -16,7 +17,7 @@ export interface Identity {
   username: string | null;
   /** The name chosen at registration that this device holds until the account's email is verified; null otherwise. */
   pendingUsername: string | null;
-  /** The current name, or opens the username dialog and resolves the chosen one (null if cancelled or not registered). */
+  /** The current name, or opens the username dialog and resolves the chosen one (null if cancelled or not registered). While the profile loads it says so and resolves null; if the read had failed, it is tried again. */
   requireUsername(): Promise<string | null>;
   /** Reserves the first name or renames; rejects with UsernameTakenError / UsernameFormatError. */
   rename(name: string): Promise<void>;
@@ -34,6 +35,9 @@ const pendingKey = (uid: string) => `pendingUsername:${uid}`;
 
 export function IdentityProvider({ remote, store, children }: { remote?: IdentityRemote; store?: KeyValueStore; children: ReactNode }) {
   const copy = useCopy();
+  const { show } = useToast();
+  const live = useRef({ copy, show });
+  live.current = { copy, show };
   const auth = useAuth();
   const session = useReadySession();
   const remoteRef = useRef<IdentityRemote | null>(remote ?? null);
@@ -145,6 +149,11 @@ export function IdentityProvider({ remote, store, children }: { remote?: Identit
 
   const requireUsername = useCallback(async () => {
     const s = stateRef.current;
+    if (s.status === 'loading') {
+      live.current.show(live.current.copy.profileLoading);
+      if (loadFailed.current) setAttempt((n) => n + 1);
+      return null;
+    }
     if (s.status !== 'ready') return null;
     return s.username ?? openPrompt();
   }, [openPrompt]);

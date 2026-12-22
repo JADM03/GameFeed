@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSaved } from '../saved/SavedProvider';
 import { useOverlayOpen } from '../feed/overlays';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
-import { chatIdFor } from '../social/chat';
+import { chatIdFor, isSteamImage } from '../social/chat';
 import { useChat } from '../social/ChatProvider';
 import { useShareSheet, type ShareTarget } from '../social/ShareSheetProvider';
 import { shareGame } from '../social/share';
@@ -18,7 +18,6 @@ import { useToast } from './Toast';
 
 const RECENT = 5;
 const SLIDE_MS = 250;
-const isHttps = (url: string | undefined): url is string => url !== undefined && /^https:\/\//.test(url);
 
 /**
  * Bottom sheet to send the targeted game to a recent conversation, to search for someone, or to use the system share sheet.
@@ -79,8 +78,8 @@ export function ShareSheet() {
 
   if (!mounted || !shown) return null;
   const game = shown;
-  // The server only takes https images: the game's own, else the one kept in Saved.
-  const image = isHttps(game.headerImage) ? game.headerImage : (() => { const s = saved.games[String(game.appid)]?.headerImage; return isHttps(s) ? s : null; })();
+  // The server only takes images from Steam: the game's own, else the one kept in Saved.
+  const image = isSteamImage(game.headerImage) ? game.headerImage : (() => { const s = saved.games[String(game.appid)]?.headerImage; return isSteamImage(s) ? s : null; })();
   const canSend = chat.canChat && me !== '' && image !== null;
   const recent = canSend ? chat.inbox.slice(0, RECENT) : [];
 

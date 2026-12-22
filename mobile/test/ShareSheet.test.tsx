@@ -17,7 +17,7 @@ jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/aut
 let mockChat: Record<string, any>;
 jest.mock('../src/social/ChatProvider', () => ({ ...jest.requireActual('../src/social/ChatProvider'), useChat: () => mockChat }));
 
-const IMG = 'https://img.test/a.jpg';
+const IMG = 'https://shared.akamai.steamstatic.com/a.jpg';
 const summary = (other: string): ChatSummary => ({
   id: chatIdFor('me', other), other, lastText: 'hi', lastKind: 'text', lastFrom: other, lastAt: 1, readAt: 1, seq: 0,
 });

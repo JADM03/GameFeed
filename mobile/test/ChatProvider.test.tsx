@@ -157,6 +157,36 @@ describe('inbox', () => {
     (console.warn as jest.Mock).mockRestore();
   });
 
+  test('retryInbox listens again after an error', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote, null);
+    await act(async () => { remote.failInbox('u1'); });
+    expect(count(remote, 'watchInbox:')).toBe(1);
+    await act(async () => { result.current.chat.retryInbox(); });
+    expect(count(remote, 'watchInbox:')).toBe(2);
+    expect(result.current.chat.inboxError).toBe(false);
+    await act(async () => { remote.emitInbox('u1', [summary(CHAT)]); });
+    expect(result.current.chat.inbox.map((c) => c.id)).toEqual([CHAT]);
+    warn.mockRestore();
+  });
+
+  test('reload listens to the open conversation again and keeps what it had', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote);
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2')]); });
+    await act(async () => { remote.failMessages(CHAT); });
+    expect(result.current.convo.error).toBe(true);
+    await act(async () => { result.current.convo.reload(); });
+    expect(count(remote, 'watchMessages:')).toBe(2);
+    expect(result.current.convo.error).toBe(false);
+    expect(ids(result.current.convo.messages)).toEqual(['u2_1']);
+    await act(async () => { remote.emitMessages(CHAT, [msg('u2_1', 'u2'), msg('u2_2', 'u2', { createdAt: NOW })]); });
+    expect(ids(result.current.convo.messages)).toEqual(['u2_1', 'u2_2']);
+    warn.mockRestore();
+  });
+
   test('a failed profileName read is asked again next time', async () => {
     const remote = fakeChatRemote({ names: { u2: 'ana' } });
     remote.fail.add('profileName');

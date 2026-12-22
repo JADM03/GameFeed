@@ -23,6 +23,8 @@ export interface ChatApi {
   inboxReady: boolean;
   /** The inbox listener failed and nothing has loaded since. */
   inboxError: boolean;
+  /** Listens to the inbox again after an error. */
+  retryInbox(): void;
   /** Some conversation of the inbox has a message from the other person you have not read. */
   unread: boolean;
   /** The cached username, or null while it is read (one read per person and session). */
@@ -49,6 +51,8 @@ export interface ConversationApi {
   error: boolean;
   hasOlder: boolean;
   loadOlder(): void;
+  /** Listens to the conversation again after an error; what was loaded stays. */
+  reload(): void;
   /**
    * `onAccepted` runs synchronously when the message is shown as sending (every check passed). Resolves 'skipped' when
    * nothing was attempted, 'failed' when the message stays as failed (it can be retried) and 'sent' once the server has it.
@@ -132,6 +136,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
   const [inbox, setInbox] = useState<{ key: string; list: ChatSummary[]; ready: boolean; error: boolean }>(
     { key: '', list: [], ready: false, error: false },
   );
+  const [inboxAttempt, setInboxAttempt] = useState(0);
   const [version, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -170,7 +175,12 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
       },
     );
     return () => { on = false; stop(); };
-  }, [uid, sessionKey, active, getRemote]);
+  }, [uid, sessionKey, active, inboxAttempt, getRemote]);
+
+  const retryInbox = useCallback(() => {
+    setInbox((s) => ({ ...s, error: false }));
+    setInboxAttempt((n) => n + 1);
+  }, []);
 
   const internal = useMemo<Internal>(() => {
     const takeN = (scope: Scope, chatId: string) => {
@@ -288,6 +298,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     inbox: list,
     inboxReady,
     inboxError,
+    retryInbox,
     unread: uid !== null && list.some((c) => isUnread(c, uid)),
     nameOf: (who) => {
       const scope = getScope();
@@ -321,7 +332,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     setBlocked,
     // A new version gives a new value, so consumers read the names and blocks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [canChat, list, inboxReady, inboxError, uid, requireAccount, findUser, sendGame, setBlocked, getScope, getRemote, bump, version]);
+  }), [canChat, list, inboxReady, inboxError, retryInbox, uid, requireAccount, findUser, sendGame, setBlocked, getScope, getRemote, bump, version]);
 
   return (
     <InternalContext.Provider value={internal}>
@@ -430,6 +441,7 @@ export function useConversation(chatId: string | null): ConversationApi {
   const { uid, sessionKey, active } = internal;
   const id = chatId !== null && uid !== null && isMember(chatId, uid) ? chatId : null;
   const [state, setState] = useState<ConversationState>(() => emptyConversation(id, sessionKey));
+  const [attempt, setAttempt] = useState(0);
   const stateRef = useRef(state);
   const epochRef = useRef<Epoch | null>(null);
   const live = useRef({ internal, chat, show, copy });
@@ -524,7 +536,13 @@ export function useConversation(chatId: string | null): ConversationApi {
         else readNow?.();
       }
     };
-  }, [id, uid, sessionKey, active, commit, requestRead]);
+  }, [id, uid, sessionKey, active, attempt, commit, requestRead]);
+
+  const reload = useCallback(() => {
+    const epoch = epochRef.current;
+    if (epoch) commit(epoch, (s) => ({ ...s, error: false }));
+    setAttempt((n) => n + 1);
+  }, [commit]);
 
   const loadOlder = useCallback(() => {
     const epoch = epochRef.current;
@@ -637,6 +655,6 @@ export function useConversation(chatId: string | null): ConversationApi {
       ...view.server.map((m) => { const l = mine.get(m.id); return l?.status ? l : m; }),
       ...view.local.filter((m) => !fromServer.has(m.id)),
     ];
-    return { messages, ready: view.ready, error: view.error, hasOlder: view.hasOlder, loadOlder, send, retry };
-  }, [view, loadOlder, send, retry]);
+    return { messages, ready: view.ready, error: view.error, hasOlder: view.hasOlder, loadOlder, reload, send, retry };
+  }, [view, loadOlder, reload, send, retry]);
 }

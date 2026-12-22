@@ -397,6 +397,8 @@ export interface FakeChatRemote extends ChatRemote {
   /** Fails the live inbox listeners of `uid`, as Firestore does (e.g. a missing index). */
   failInbox(uid: string): void;
   emitMessages(chatId: string, msgs: ChatMessage[]): void;
+  /** Fails the live message listeners of a chat. */
+  failMessages(chatId: string): void;
   /** Settles the oldest held call of a method; wrap it in act(). */
   release(method: string): void;
   /** Rejects a held call; the error code defaults to 'unavailable'. */
@@ -420,6 +422,7 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
     return r.held.splice(i, 1)[0];
   };
   const inboxErrors = new Map<string, (e: unknown) => void>();
+  const messageErrors = new Map<string, (e: unknown) => void>();
   const what = (m: OutgoingMessage) => (m.kind === 'text' ? m.text : `game:${m.game.appid}`);
   const r: FakeChatRemote = {
     calls: [], fail: new Set(), failAfterWrite: new Set(), hold: new Set(), held: [],
@@ -432,11 +435,12 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
       inboxErrors.set(key, onError);
       return () => { r.calls.push(`unwatchInbox:${uid}`); r.inboxListeners.delete(key); inboxErrors.delete(key); };
     },
-    watchMessages(chatId, _uid, cb) {
+    watchMessages(chatId, _uid, cb, onError) {
       r.calls.push(`watchMessages:${chatId}`);
       const key = `${chatId}#${(subs += 1)}`;
       r.messageListeners.set(key, cb);
-      return () => { r.calls.push(`unwatchMessages:${chatId}`); r.messageListeners.delete(key); };
+      messageErrors.set(key, onError);
+      return () => { r.calls.push(`unwatchMessages:${chatId}`); r.messageListeners.delete(key); messageErrors.delete(key); };
     },
     emitInbox(uid, chats) {
       for (const [k, cb] of r.inboxListeners) if (k.startsWith(`${uid}#`)) cb(chats);
@@ -446,6 +450,9 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
     },
     emitMessages(chatId, msgs) {
       for (const [k, cb] of r.messageListeners) if (k.startsWith(`${chatId}#`)) cb(msgs);
+    },
+    failMessages(chatId) {
+      for (const [k, onError] of messageErrors) if (k.startsWith(`${chatId}#`)) onError(failure('unavailable'));
     },
     olderMessages: (chatId, before) => run('olderMessages', `olderMessages:${chatId}:${before}`, () => []),
     send(chatId, uid, n, msg) {
@@ -488,6 +495,7 @@ export const fakeChat = {
   inbox: [] as ChatSummary[],
   inboxReady: true,
   inboxError: false,
+  retryInbox: () => {},
   unread: false,
   nameOf: () => null,
   requireAccount: () => false,

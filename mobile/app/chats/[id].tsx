@@ -7,6 +7,7 @@ import { useReadySession } from '../../src/auth/AuthProvider';
 import { ActionMenu, type MenuSpec } from '../../src/components/ActionMenu';
 import { Avatar } from '../../src/components/Avatar';
 import { ChatBubble } from '../../src/components/ChatBubble';
+import { ChatLoadError } from '../../src/components/ChatLoadError';
 import { useCopy } from '../../src/settings/SettingsProvider';
 import { isChatMember, MAX_MESSAGE, otherMember, validMessageText, type ChatMessage } from '../../src/social/chat';
 import { useChat, useConversation } from '../../src/social/ChatProvider';
@@ -107,7 +108,7 @@ export default function Conversation() {
         </Pressable>
       </View>
       {!conv.ready && !conv.error && <ActivityIndicator style={styles.state} color="#fff" />}
-      {conv.error && <Text style={[styles.stateText, styles.state]}>{copy.loadError}</Text>}
+      {conv.error && <ChatLoadError onRetry={conv.reload} />}
       {conv.ready && (
         <FlatList
           testID="chat-list"
