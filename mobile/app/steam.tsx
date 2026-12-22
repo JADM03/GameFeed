@@ -9,6 +9,8 @@ import { useCopy } from '../src/settings/SettingsProvider';
 import { currentUrl, nextStep, parseAppids, progressLabel, startHandoff } from '../src/store/handoff';
 import { decideNavigation, steamGuided } from '../src/store/storeCartProvider';
 
+export { ErrorBoundary } from '../src/components/ScreenError';
+
 /** Only Steam pages load as the main page; other web pages go to the system browser (see decideNavigation). */
 function guardNavigation(req: { url: string; isTopFrame?: boolean }): boolean {
   const d = decideNavigation(req, steamGuided);

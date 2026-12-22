@@ -9,6 +9,8 @@ import { useFolderMenu } from '../../src/saved/useFolderMenu';
 import { gamesIn, INTERESTED, liveFolders } from '../../src/saved/saved';
 import { useCopy } from '../../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../../src/components/ScreenError';
+
 export default function SavedIndex() {
   const router = useRouter();
   const insets = useSafeAreaInsets();

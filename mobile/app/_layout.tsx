@@ -25,6 +25,8 @@ import { CommentsProvider } from '../src/social/CommentsProvider';
 import { ShareSheetProvider } from '../src/social/ShareSheetProvider';
 import { LikesProvider } from '../src/social/LikesProvider';
 
+export { RootErrorBoundary as ErrorBoundary } from '../src/components/ScreenError';
+
 // The splash screen stays up until settings are loaded and the catalog has answered (or SPLASH_CAP_MS).
 SplashScreen.preventAutoHideAsync().catch(() => {});
 const SPLASH_CAP_MS = 5000;

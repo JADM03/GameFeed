@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameDetailsView } from '../../src/components/GameDetailsView';
 import { useCopy } from '../../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../../src/components/ScreenError';
+
 export default function GameDetails() {
   const { appid } = useLocalSearchParams<{ appid: string }>();
   const router = useRouter();

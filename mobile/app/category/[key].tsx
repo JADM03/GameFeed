@@ -12,6 +12,8 @@ import { parseFilterKey } from '../../src/feed/filters';
 import { useProfile } from '../../src/feed/ProfileProvider';
 import { useCopy } from '../../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../../src/components/ScreenError';
+
 export default function CategoryScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const router = useRouter();

@@ -12,6 +12,8 @@ import { useCopy } from '../../src/settings/SettingsProvider';
 import { isChatMember, MAX_MESSAGE, otherMember, validMessageText, type ChatMessage } from '../../src/social/chat';
 import { useChat, useConversation } from '../../src/social/ChatProvider';
 
+export { ErrorBoundary } from '../../src/components/ScreenError';
+
 const COUNTER_FROM = 900;
 const RED = '#ff3b5c';
 /** Messages closer than this share one time label. */

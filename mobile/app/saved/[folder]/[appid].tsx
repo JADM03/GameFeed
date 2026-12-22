@@ -9,6 +9,8 @@ import { useFolderGames } from '../../../src/saved/useFolderGames';
 import { useGameMenu } from '../../../src/saved/useGameMenu';
 import { useCopy } from '../../../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../../../src/components/ScreenError';
+
 /** Full-screen horizontal viewer over the games of a folder: swipe to move between them. */
 export default function FolderViewer() {
   const { folder = 'all', appid } = useLocalSearchParams<{ folder: string; appid: string }>();

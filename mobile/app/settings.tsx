@@ -17,6 +17,8 @@ import { useIdentity } from '../src/social/IdentityProvider';
 import { UsernameTakenError, type UsernameProblem } from '../src/social/username';
 import { useUsernameCheck } from '../src/social/useUsernameCheck';
 
+export { ErrorBoundary } from '../src/components/ScreenError';
+
 const LANGUAGES: Array<{ code: Language; label: string }> = [
   { code: 'en', label: 'English' },
   { code: 'es', label: 'Español' },

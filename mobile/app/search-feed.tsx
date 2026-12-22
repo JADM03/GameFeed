@@ -11,6 +11,8 @@ import { useProfile } from '../src/feed/ProfileProvider';
 import { useSearchFeed, type SearchFeedParams } from '../src/search/useSearchFeed';
 import { useCopy } from '../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../src/components/ScreenError';
+
 /** The route params, or null when they do not describe a search. */
 function parseParams(mode: string | undefined, appid: string | undefined, q: string | undefined): SearchFeedParams | null {
   if (mode === 'game') {

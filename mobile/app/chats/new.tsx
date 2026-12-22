@@ -12,6 +12,8 @@ import { useCopy } from '../../src/settings/SettingsProvider';
 import { chatIdFor, isSteamImage, type SharedGame } from '../../src/social/chat';
 import { useChat } from '../../src/social/ChatProvider';
 
+export { ErrorBoundary } from '../../src/components/ScreenError';
+
 const SEARCH_DELAY_MS = 350;
 
 type Found = { uid: string; username: string } | null;

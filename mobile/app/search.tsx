@@ -13,6 +13,8 @@ import { formatMoney } from '../src/format';
 import { useStoreSearch } from '../src/search/useStoreSearch';
 import { useCopy, useSettings } from '../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../src/components/ScreenError';
+
 /** Route for a category; the genre name is escaped because it can hold spaces and symbols. */
 function categoryHref(f: FeedFilter): string {
   return `/category/${f.kind === 'genre' ? `genre:${encodeURIComponent(f.genre)}` : filterKey(f)}`;

@@ -11,6 +11,8 @@ import { emptyMessage } from '../src/feed/emptyMessage';
 import type { FeedFilter } from '../src/feed/filters';
 import { useCopy } from '../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../src/components/ScreenError';
+
 export default function Index() {
   const catalog = useCatalog();
   if (catalog.status === 'loading') {

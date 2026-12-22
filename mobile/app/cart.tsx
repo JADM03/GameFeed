@@ -14,6 +14,8 @@ import { useCatalog } from '../src/data/CatalogDataProvider';
 import { formatMoney } from '../src/format';
 import { useCopy } from '../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../src/components/ScreenError';
+
 export default function CartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();

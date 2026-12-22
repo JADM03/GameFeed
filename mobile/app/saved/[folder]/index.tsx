@@ -14,6 +14,8 @@ import { useFolderMenu } from '../../../src/saved/useFolderMenu';
 import { useGameMenu } from '../../../src/saved/useGameMenu';
 import { useCopy } from '../../../src/settings/SettingsProvider';
 
+export { ErrorBoundary } from '../../../src/components/ScreenError';
+
 export default function SavedFolder() {
   const { folder = 'all' } = useLocalSearchParams<{ folder: string }>();
   const router = useRouter();

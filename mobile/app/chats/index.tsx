@@ -11,6 +11,8 @@ import { isUnread, type ChatSummary } from '../../src/social/chat';
 import { useChat } from '../../src/social/ChatProvider';
 import { relativeTime } from '../../src/social/comments';
 
+export { ErrorBoundary } from '../../src/components/ScreenError';
+
 export default function ChatInbox() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
