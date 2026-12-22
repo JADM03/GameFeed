@@ -80,6 +80,25 @@ describe('sync with the remote', () => {
   const storedSaved = (s: unknown) => memoryStore({ 'saved:v1': JSON.stringify(s) });
   const folder = (id: string, name: string, updatedAt = 1) => ({ id, name, system: false, createdAt: 1, updatedAt, deleted: false });
 
+  test('signing out right after saving a game keeps it in the account; with nothing new it reads nothing', async () => {
+    const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+    const remote = fakeSavedRemote();
+    const { result } = await renderHook(all, { wrapper: syncWrapper(auth, remote) });
+    await settle();
+    await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+    await settle();
+    await act(async () => { result.current.saved.save(game({ appid: 77 })); });
+    await act(async () => { await result.current.auth.signOut(); });
+    await settle();
+    expect(remote.data['user-2'].games['77']).toMatchObject({ appid: 77, deleted: false });
+
+    await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+    await settle();
+    const pulls = remote.pulls.length;
+    await act(async () => { await result.current.auth.signOut(); });
+    expect(remote.pulls.slice(pulls).filter((u) => u === 'user-2')).toEqual([]);
+  });
+
   test('syncs when a session is ready and merges remote folders', async () => {
     const remote = fakeSavedRemote({
       'anon-1': { games: { 3: savedGame(3, { updatedAt: 7, folders: ['fa'] }) }, folders: { fa: folder('fa', 'RPGs') } },

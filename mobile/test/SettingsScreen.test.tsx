@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import SettingsScreen from '../app/settings';
-import { AuthProvider } from '../src/auth/AuthProvider';
+import { AuthProvider, useBeforeSignOut } from '../src/auth/AuthProvider';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { en, es } from '../src/i18n/strings';
 import { useSettings } from '../src/settings/SettingsProvider';
@@ -18,12 +18,13 @@ function Probe() {
   return null;
 }
 
-function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true, remote: FakeIdentityRemote = fakeIdentityRemote()) {
+function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true, remote: FakeIdentityRemote = fakeIdentityRemote(), extra: React.ReactNode = null) {
   const fetchFn = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: [game()] }, '/prices/us.json': pricesUs });
   return renderWithSettings(
     <AuthProvider service={enabled ? svc : undefined} enabled={enabled}>
       <CatalogDataProvider region="us" deps={{ fetchFn, store: memoryStore() }}>
         <Probe />
+        {extra}
         <IdentityProvider remote={remote}>
           <SettingsScreen />
         </IdentityProvider>
@@ -168,6 +169,54 @@ test('signed-in user can sign out and request a password reset', async () => {
   await fireEvent.press(screen.getByText(en.signOut));
   // Signing out falls back to a fresh anonymous user: the form is back.
   expect(await screen.findByText(en.createAccount)).toBeTruthy();
+});
+
+describe('signing out with changes that cannot be saved', () => {
+  let save: jest.Mock;
+  function Unsaved() { useBeforeSignOut(save); return null; }
+  const open = async () => {
+    const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
+    await renderSettings(svc, true, fakeIdentityRemote(), <Unsaved />);
+    await fireEvent.changeText(await screen.findByPlaceholderText(en.email), 'me@x.com');
+    await fireEvent.changeText(screen.getByPlaceholderText(en.password), 'secret1');
+    await fireEvent.press(screen.getByText(en.signIn));
+    await fireEvent.press(await screen.findByText(en.signOut));
+  };
+
+  test('says so and Cancel keeps the session', async () => {
+    save = jest.fn().mockRejectedValue(new Error('offline'));
+    await open();
+    expect(await screen.findByText(en.unsavedChanges)).toBeTruthy();
+    await fireEvent.press(screen.getByText(en.cancel));
+    expect(screen.queryByText(en.unsavedChanges)).toBeNull();
+    expect(screen.getByText(en.signOut)).toBeTruthy();
+  });
+
+  test('Retry tries again and signs out once it works', async () => {
+    save = jest.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(undefined);
+    await open();
+    await fireEvent.press(await screen.findByText(en.retry));
+    expect(await screen.findByText(en.createAccount)).toBeTruthy();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  test('Sign out anyway signs out without saving', async () => {
+    save = jest.fn().mockRejectedValue(new Error('offline'));
+    await open();
+    await fireEvent.press(await screen.findByText(en.signOutAnyway));
+    expect(await screen.findByText(en.createAccount)).toBeTruthy();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  test('the button shows that it is saving and cannot be pressed twice', async () => {
+    let finish!: () => void;
+    save = jest.fn(() => new Promise<void>((r) => { finish = r; }));
+    await open();
+    await fireEvent.press(await screen.findByText(en.savingChanges));
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(); });
+    expect(await screen.findByText(en.createAccount)).toBeTruthy();
+  });
 });
 
 test('offline shows a notice and retry', async () => {

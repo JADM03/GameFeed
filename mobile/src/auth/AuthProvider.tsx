@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAppActive } from '../feed/useAppActive';
 import { isFirebaseConfigured } from '../firebase/config';
+import { withTimeout } from '../sync/lww';
 import { AuthError, firebaseAuthService, type AuthService, type AuthUser } from './authService';
 
 export type AuthState = { status: 'starting' } | { status: 'offline' } | { status: 'ready'; user: AuthUser };
@@ -8,13 +9,33 @@ export type AuthState = { status: 'starting' } | { status: 'offline' } | { statu
 export type AuthApi = AuthState & {
   register(email: string, password: string): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
-  signOut(): Promise<void>;
+  /** Saves what is still pending first; rejects with PendingChangesError, still signed in, when it cannot. `force` skips that. */
+  signOut(opts?: { force?: boolean }): Promise<void>;
   refreshToken(): Promise<void>;
   resetPassword(email: string): Promise<void>;
   sendVerification(): Promise<void>;
   reloadUser(): Promise<void>;
   retry(): void;
 };
+
+/** Some changes could not be saved in the account, so signing out now would lose them. */
+export class PendingChangesError extends Error {}
+
+/** Longest wait for the pending changes when signing out. */
+export const SIGN_OUT_SYNC_MS = 5000;
+
+type Task = () => Promise<void>;
+const BeforeSignOutContext = createContext<Set<Task> | null>(null);
+
+/** Runs `task` before the session closes; signing out stops when it rejects. Does nothing without an AuthProvider. */
+export function useBeforeSignOut(task: Task): void {
+  const tasks = useContext(BeforeSignOutContext);
+  useEffect(() => {
+    if (!tasks) return;
+    tasks.add(task);
+    return () => { tasks.delete(task); };
+  }, [tasks, task]);
+}
 
 const AuthContext = createContext<AuthApi | null>(null);
 
@@ -33,6 +54,7 @@ export function AuthProvider({ service, enabled = isFirebaseConfigured, children
   if (usable && svcRef.current === null) svcRef.current = service ?? firebaseAuthService();
   const svc = usable ? svcRef.current : null;
   const userRef = useRef<AuthUser | null>(null);
+  const [beforeSignOut] = useState(() => new Set<Task>());
   const active = useAppActive();
   const wasActive = useRef(active);
 
@@ -87,16 +109,30 @@ export function AuthProvider({ service, enabled = isFirebaseConfigured, children
       ...state,
       register: async (email, password) => need().linkEmail(email, password),
       signIn: async (email, password) => need().signInEmail(email, password),
-      signOut: async () => need().signOut(),
+      signOut: async (opts) => {
+        const service = need();
+        if (!opts?.force) {
+          try {
+            await withTimeout(Promise.all([...beforeSignOut].map((task) => task())), SIGN_OUT_SYNC_MS);
+          } catch {
+            throw new PendingChangesError();
+          }
+        }
+        await service.signOut();
+      },
       refreshToken: async () => need().refreshToken(),
       resetPassword: async (email) => need().sendPasswordReset(email),
       sendVerification: async () => need().sendVerification(),
       reloadUser: async () => need().reloadUser(),
       retry,
     };
-  }, [state, svc, retry]);
+  }, [state, svc, retry, beforeSignOut]);
 
-  return <AuthContext.Provider value={api}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={api}>
+      <BeforeSignOutContext.Provider value={beforeSignOut}>{children}</BeforeSignOutContext.Provider>
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth(): AuthApi {

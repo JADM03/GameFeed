@@ -253,6 +253,68 @@ describe('sync with the remote cart', () => {
     expect(Object.keys(remote.data['user-2']).sort()).toEqual(['1', '9']);
   });
 
+  const signedIn = async (remote: Remote) => {
+    const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+    const hook = await renderHook(all, { wrapper: syncWrapper(auth, remote) });
+    await settle();
+    await act(async () => { await hook.result.current.auth.signIn('a@b.co', 'secret1'); });
+    await settle();
+    return hook.result;
+  };
+  const uidOf = (r: { current: ReturnType<typeof all> }) => (r.current.auth.status === 'ready' ? r.current.auth.user.uid : null);
+
+  test('signing out right after a change saves it in the account first', async () => {
+    const remote = fakeCartRemote();
+    const result = await signedIn(remote);
+    await act(async () => { result.current.cart.add(game({ appid: 77 }), undefined, 'EUR'); });
+    await act(async () => { await result.current.auth.signOut(); });
+    await settle();
+    expect(remote.data['user-2']['77']).toMatchObject({ appid: 77, deleted: false });
+    expect(uidOf(result)).toBe('anon-3');
+    expect(result.current.cart.items).toEqual([]);
+  });
+
+  test('a change made while the cart is being saved is saved too', async () => {
+    const remote = fakeCartRemote();
+    const result = await signedIn(remote);
+    await act(async () => { result.current.cart.add(game({ appid: 77 }), undefined, 'EUR'); });
+    const release = remote.pause();
+    let out!: Promise<void>;
+    await act(async () => { out = result.current.auth.signOut(); });
+    await act(async () => { result.current.cart.add(game({ appid: 78 }), undefined, 'EUR'); });
+    await act(async () => { release(); await out; });
+    expect(Object.keys(remote.data['user-2']).sort()).toEqual(['77', '78']);
+  });
+
+  test('when the change cannot be saved the session stays open, and can still be closed on purpose', async () => {
+    const { PendingChangesError } = require('../src/auth/AuthProvider') as typeof import('../src/auth/AuthProvider');
+    const remote = fakeCartRemote();
+    const result = await signedIn(remote);
+    await act(async () => { result.current.cart.add(game({ appid: 77 }), undefined, 'EUR'); });
+    remote.fail = true;
+    await act(async () => { await expect(result.current.auth.signOut()).rejects.toBeInstanceOf(PendingChangesError); });
+    expect(uidOf(result)).toBe('user-2');
+    expect(result.current.cart.has(77)).toBe(true);
+    await act(async () => { await result.current.auth.signOut({ force: true }); });
+    await settle();
+    expect(uidOf(result)).toBe('anon-3');
+  });
+
+  test('signing out never waits more than 5 seconds', async () => {
+    const remote = fakeCartRemote();
+    const result = await signedIn(remote);
+    await act(async () => { result.current.cart.add(game({ appid: 77 }), undefined, 'EUR'); });
+    remote.hang = true;
+    const failed = jest.fn();
+    await act(async () => { result.current.auth.signOut().catch(failed); });
+    await act(async () => { jest.advanceTimersByTime(4900); });
+    expect(failed).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(200); });
+    await settle();
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(uidOf(result)).toBe('user-2');
+  });
+
   test('signing out of a registered account before the stored cart loads also empties it', async () => {
     const auth = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
     const remote = fakeCartRemote();

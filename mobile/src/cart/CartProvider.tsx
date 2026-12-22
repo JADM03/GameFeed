@@ -4,16 +4,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { useNetwork } from '../net/NetworkProvider';
 import type { KeyValueStore } from '../data/catalogClient';
-import { useReadySession } from '../auth/AuthProvider';
+import { useBeforeSignOut, useReadySession } from '../auth/AuthProvider';
 import { useProfile } from '../feed/ProfileProvider';
 import { isFirebaseConfigured } from '../firebase/config';
+import { useRemoteSync } from '../sync/useRemoteSync';
 import { cartCount, cartReducer, mergeCarts, sameCart, visibleItems, type CartItem, type CartState } from './cart';
 import { firestoreCartRemote, type CartRemote } from './cartRemote';
 import { syncCart } from './cartSync';
 import { loadCart, saveCart } from './cartStore';
 
 const SAVE_DEBOUNCE_MS = 500;
-const SYNC_DEBOUNCE_MS = 2000;
 
 interface CartContextValue {
   items: CartItem[];
@@ -99,42 +99,18 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
   }, []);
 
   // --- Sync with the remote cart (only with a ready session and a remote) ---
-  const uidRef = useRef(uid);
-  uidRef.current = uid;
   const remoteRef = useRef<CartRemote | null>(remote ?? null);
   if (remoteRef.current === null && uid !== null && isFirebaseConfigured) remoteRef.current = firestoreCartRemote();
-  const syncing = useRef(false);
-  const again = useRef(false);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; };
-  }, []);
-
-  const syncNow = useCallback(function syncNow() {
-    const u = uidRef.current;
-    const r = remoteRef.current;
-    if (u === null || r === null || pending.current !== null || !alive.current) return;
-    // Never two at once: a trigger during a sync repeats it when it finishes.
-    if (syncing.current) { again.current = true; return; }
-    syncing.current = true;
-    again.current = false;
-    syncCart(u, stateRef.current, { remote: r, isCurrent: () => uidRef.current === u })
-      .then((merged) => {
-        // A result for a uid that is no longer current is discarded.
-        if (!alive.current || uidRef.current !== u) return;
-        // Merged against the latest state, so local changes made during the sync are kept.
-        const next = mergeCarts(stateRef.current, merged).merged;
-        if (sameCart(next, stateRef.current)) return;
-        stateRef.current = next;
-        setState(next);
-      })
-      .catch(() => {})
-      .finally(() => {
-        syncing.current = false;
-        if (again.current) syncNow();
-      });
-  }, []);
+  const { syncNow, schedule: scheduleSync, cancel: cancelSync, flush: flushSync } = useRemoteSync<CartState>({
+    uid,
+    ready: () => pending.current === null,
+    read: () => stateRef.current,
+    write: (next) => { stateRef.current = next; setState(next); },
+    sync: (u, local, isCurrent) => (remoteRef.current === null ? null : syncCart(u, local, { remote: remoteRef.current, isCurrent })),
+    merge: (local, merged) => mergeCarts(local, merged).merged,
+    same: sameCart,
+  });
+  useBeforeSignOut(flushSync);
 
   // Leaving a registered account (signing out or switching) empties the cart on this device, so its items never
   // reach the next session. Leaving an anonymous session keeps the cart, which then merges into the account.
@@ -150,23 +126,16 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
       pending.current = [{ kind: 'replace', state: {} }];
       return;
     }
-    if (syncTimer.current !== null) { clearTimeout(syncTimer.current); syncTimer.current = null; }
+    cancelSync();
     if (timer.current !== null) { clearTimeout(timer.current); timer.current = null; }
     stateRef.current = {};
     setState({});
     saveCart(storeRef.current, {}).catch(() => {});
-  }, [session]);
+  }, [session, cancelSync]);
 
   useEffect(() => {
     if (loaded && uid !== null) syncNow();
   }, [loaded, uid, syncNow]);
-
-  const syncTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const scheduleSync = useCallback(() => {
-    if (syncTimer.current !== null) clearTimeout(syncTimer.current);
-    syncTimer.current = setTimeout(() => { syncTimer.current = null; syncNow(); }, SYNC_DEBOUNCE_MS);
-  }, [syncNow]);
-  useEffect(() => () => { if (syncTimer.current !== null) clearTimeout(syncTimer.current); }, []);
 
   const run = useCallback((op: Op) => {
     // Before the stored cart loads, the operation is queued (and shown optimistically) and its signal is decided at load.

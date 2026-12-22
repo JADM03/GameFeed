@@ -12,7 +12,7 @@ let mockSession: { uid: string; anonymous: boolean; verified: boolean } | null;
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('../src/components/Toast', () => ({ useToast: () => ({ show: mockShow }) }));
-jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession }));
+jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession, useBeforeSignOut: () => {} }));
 jest.mock('../src/social/IdentityProvider', () => ({
   useIdentity: () => ({ status: 'ready', username: 'juan', requireUsername: jest.fn().mockResolvedValue('juan') }),
 }));

@@ -4,9 +4,10 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '../src/auth/AuthProvider';
+import { PendingChangesError, useAuth } from '../src/auth/AuthProvider';
 import { AuthError, type AuthErrorCode } from '../src/auth/authService';
 import type { Language } from '../src/i18n/strings';
+import { ActionMenu } from '../src/components/ActionMenu';
 import { Avatar } from '../src/components/Avatar';
 import { SettingsSelect } from '../src/components/SettingsSelect';
 import { UsernamePrompt } from '../src/components/UsernamePrompt';
@@ -36,6 +37,9 @@ function AccountSection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [verifyNote, setVerifyNote] = useState<{ text: string; ok: boolean } | null>(null);
 
+  const [signingOut, setSigningOut] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
@@ -50,6 +54,18 @@ function AccountSection() {
       setBusy(false);
     }
   };
+
+  const signOut = (force = false) => run(async () => {
+    setSigningOut(true);
+    try {
+      await auth.signOut({ force });
+    } catch (e) {
+      if (!(e instanceof PendingChangesError)) throw e;
+      setUnsaved(true);
+    } finally {
+      setSigningOut(false);
+    }
+  });
 
   if (auth.status === 'starting') {
     return <ActivityIndicator color="#fff" accessibilityLabel={copy.accountStarting} />;
@@ -138,9 +154,20 @@ function AccountSection() {
         >
           <Text style={styles.secondaryText}>{copy.resetPassword}</Text>
         </Pressable>
-        <Pressable style={styles.secondary} disabled={busy} onPress={() => run(() => auth.signOut())} accessibilityRole="button">
-          <Text style={styles.secondaryText}>{copy.signOut}</Text>
+        <Pressable style={styles.secondary} disabled={busy} onPress={() => { void signOut(); }} accessibilityRole="button">
+          <Text style={styles.secondaryText}>{signingOut ? copy.savingChanges : copy.signOut}</Text>
         </Pressable>
+        <ActionMenu
+          menu={unsaved ? {
+            title: copy.unsavedChanges,
+            message: copy.unsavedChangesHint,
+            actions: [
+              { label: copy.retry, onPress: () => { void signOut(); } },
+              { label: copy.signOutAnyway, destructive: true, onPress: () => { void signOut(true); } },
+            ],
+          } : null}
+          onClose={() => setUnsaved(false)}
+        />
       </View>
     );
   }
