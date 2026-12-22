@@ -44,7 +44,6 @@ export function useStoreSearch(
         .then((hits) => { if (ctrl.signal.aborted) return; rememberHits(hits); setState({ term, hits }); });
     }, STORE_SEARCH_DELAY_MS);
     return () => { clearTimeout(timer); ctrl.abort(); };
-     
   }, [term, active, region, language, search]);
 
   if (!active) return { hits: [], loading: false };
