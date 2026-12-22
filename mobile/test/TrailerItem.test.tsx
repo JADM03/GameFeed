@@ -256,7 +256,6 @@ describe('loading indicator', () => {
 });
 
 describe('timeline and full screen', () => {
-  const { videoViews } = expoVideo as unknown as typeof import('../__mocks__/expo-video');
   const touch = (x: number) => ({ nativeEvent: { locationX: x } });
 
   test('the rail has no full screen button', async () => {

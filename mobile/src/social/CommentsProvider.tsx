@@ -273,7 +273,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
       // Unknown likes show as not liked; a like the server already has is then refused and rolled back.
       () => commit(epoch, (s) => ({ ...s, known: addAll(s.known, keys) })),
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [commit]);
 
   // A new target or session starts over: the count and the first page in parallel, then the likes among them.
@@ -299,7 +299,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
       );
     }
     return () => { if (epochRef.current === epoch) epochRef.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [appid, uid, sessionKey, reload, commit, readLikes]);
 
   /** Account gate shared by writing and liking; `then` runs with the username once there is one. */
@@ -329,7 +329,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
       },
       () => { epoch.loading.delete('top'); },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [commit, readLikes]);
 
   const loadReplies = useCallback((epoch: Epoch, cid: string) => {
@@ -352,7 +352,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
       },
       () => { epoch.loading.delete(cid); },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [commit, readLikes]);
 
   const toggleReplies = useCallback((cid: string) => {
@@ -453,7 +453,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
         live.current.show(live.current.copy.commentDeleteFailed);
       },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [commit]);
 
   /** Sends the desired like state of one comment when it differs from the server's; one write at a time per comment. */
@@ -479,7 +479,7 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
         live.current.show(live.current.copy.commentLikeFailed);
       },
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [commit]);
 
   const toggleLike = useCallback((id: string, parent: string | null) => {

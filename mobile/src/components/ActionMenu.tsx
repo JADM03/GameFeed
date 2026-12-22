@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
 
 export interface MenuAction { label: string; onPress(): void; destructive?: boolean; checked?: boolean;

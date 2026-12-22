@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { ActionMenu, type MenuSpec } from '../src/components/ActionMenu';
 import { modalDismisser, renderWithSettings as render } from './helpers';

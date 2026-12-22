@@ -87,6 +87,8 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   const detector = useMemo(() => createTapDetector({
     onSingle: () => handlers.current.onTogglePause(),
     onDouble: () => { handlers.current.addHeart(); setBurst((n) => n + 1); },
+    // A new game starts with a clean detector.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [game.appid]);
   // A pending single tap must not pause or resume after unmount or once the item is no longer active.
   useEffect(() => { if (!active) detector.cancel(); }, [active, detector]);

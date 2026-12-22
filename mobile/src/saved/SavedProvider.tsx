@@ -119,6 +119,8 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
         setLoaded(true);
       });
     return () => { cancelled = true; };
+    // Runs once, on mount; `record` only reports.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // --- Sync with the remote (only with a ready session and a remote) ---

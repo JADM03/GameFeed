@@ -6,7 +6,6 @@ import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { StoreStub } from '../feed/entry';
 import type { Platform } from '../feed/eligibility';
-import type { ViewTracker } from '../feed/viewTracker';
 import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
