@@ -1,8 +1,17 @@
 import { formatCount, formatMoney } from '../src/format';
 
-test('formatMoney', () => {
-  expect(formatMoney(1999, 'USD', 'en-US')).toBe('$19.99');
-  expect(formatMoney(500, 'EUR', 'es-ES')).toMatch(/5,00\s?€/);
+test('formatMoney writes each currency as in its own country, whatever the language of the phone', () => {
+  expect(formatMoney(1999, 'USD')).toBe('$19.99');
+  expect(formatMoney(1999, 'GBP')).toBe('£19.99');
+  expect(formatMoney(1999, 'EUR')).toMatch(/^19,99\s€$/);
+  expect(formatMoney(1999, 'PLN')).toMatch(/^19,99\szł$/);
+  expect(formatMoney(1999, 'BRL')).toMatch(/^R\$\s19,99$/);
+  expect(formatMoney(120000, 'JPY')).toMatch(/^[¥￥]1,200$/);
+});
+
+test('formatMoney does not fail with an unknown or missing currency', () => {
+  expect(formatMoney(1999, '')).toBe('19.99');
+  expect(formatMoney(1999, 'EURO')).toBe('EURO 19.99');
 });
 
 test('formatCount shortens counts per language', () => {

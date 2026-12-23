@@ -1,10 +1,21 @@
-import { getLocales } from 'expo-localization';
 import type { Language } from './i18n/strings';
 
-/** Formats an amount in cents (as Steam reports prices); the locale defaults to the device's. */
-export function formatMoney(cents: number, currency: string, locale?: string): string {
-  const tag = locale ?? getLocales()[0]?.languageTag ?? 'en-US';
-  return new Intl.NumberFormat(tag, { style: 'currency', currency }).format(cents / 100);
+/** How each currency is written where it is used, so 19,99 € keeps its symbol on the right on a phone in English. */
+const CURRENCY_LOCALE: Record<string, string> = {
+  USD: 'en-US', GBP: 'en-GB', EUR: 'es-ES', MXN: 'es-MX', BRL: 'pt-BR', CLP: 'es-CL', COP: 'es-CO',
+  PEN: 'es-PE', CAD: 'en-CA', AUD: 'en-AU', JPY: 'ja-JP', PLN: 'pl-PL',
+};
+
+/**
+ * Formats an amount in cents (as Steam reports prices). Every price on screen goes through here: Steam's own text
+ * places the symbol differently, and the two would not match side by side.
+ */
+export function formatMoney(cents: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat(CURRENCY_LOCALE[currency] ?? 'en-US', { style: 'currency', currency }).format(cents / 100);
+  } catch {
+    return `${currency} ${(cents / 100).toFixed(2)}`.trim();
+  }
 }
 
 /** Playback speed label in the app language: 0.5 -> '0.5x' (en) or '0,5x' (es). */

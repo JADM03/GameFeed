@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as React from 'react';
 import { Platform, Pressable, Text } from 'react-native';
+import { formatMoney } from '../src/format';
 import { useSettings } from '../src/settings/SettingsProvider';
 import { useCart } from '../src/cart/CartProvider';
 import { useSaved } from '../src/saved/SavedProvider';
@@ -199,7 +200,7 @@ test('overlay shows the region price and the info button opens the game, without
   const onSale = catalog.find((g) => g.groups.includes('sale'))!;
   await render(<TrailerItem {...props} game={onSale} />);
   expect(screen.getByText(onSale.name)).toBeTruthy();
-  expect(screen.getByText(prices.prices[String(onSale.appid)].formatted)).toBeTruthy();
+  expect(screen.getByText(formatMoney(prices.prices[String(onSale.appid)].final, prices.currency))).toBeTruthy();
   expect(screen.getByText('-50%')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText(copy.gameDetails));
   expect(props.onInfo).toHaveBeenCalledWith(onSale.appid);

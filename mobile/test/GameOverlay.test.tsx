@@ -13,6 +13,12 @@ test('discounted game shows final price, struck initial and badge', async () => 
   expect(screen.getByText('-50%')).toBeTruthy();
   expect(screen.getByText('3 Mar, 2026')).toBeTruthy();
 });
+test('the original and the discounted price are written the same way', async () => {
+  // Steam's own text ('9,99€') differs from the one the app writes for the original price.
+  await render(<GameOverlay game={g} price={{ initial: 1999, final: 999, discountPercent: 50, formatted: '9,99€' }} currency="EUR" onInfo={jest.fn()} />);
+  expect(screen.getByText(/^19,99\s€$/)).toBeTruthy();
+  expect(screen.getByText(/^9,99\s€$/)).toBeTruthy();
+});
 test('full price shows no struck price and no badge', async () => {
   await render(<GameOverlay game={g} price={{ initial: 2000, final: 2000, discountPercent: 0, formatted: '$20.00' }} currency="USD" onInfo={jest.fn()} />);
   expect(screen.getAllByText('$20.00')).toHaveLength(1);
@@ -44,11 +50,11 @@ test('has no volume button', async () => {
 const railLabels = () => screen.getAllByRole('button').map((n) => n.props.accessibilityLabel ?? n.props['aria-label']);
 test('for you rail order', async () => {
   await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} />);
-  expect(railLabels()).toEqual(['Like', 'Comments', 'Save', 'Share', 'Add to cart', 'Game details']);
+  expect(railLabels()).toEqual(['Like', 'Comments', 'Save', 'Add to cart', 'Share', 'Game details']);
 });
 test('discover rail order', async () => {
   await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} answers={{ onNotInterested: jest.fn() }} />);
-  expect(railLabels()).toEqual(['Not interested', 'Like', 'Comments', 'Save', 'Share', 'Add to cart', 'Game details']);
+  expect(railLabels()).toEqual(['Not interested', 'Like', 'Comments', 'Save', 'Add to cart', 'Share', 'Game details']);
 });
 test('no interested button', async () => {
   await render(<GameOverlay game={g} currency="USD" onInfo={jest.fn()} answers={{ onNotInterested: jest.fn() }} />);

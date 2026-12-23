@@ -149,15 +149,11 @@ const namesOf = (info: ItemInfo, names: Map<number, string>): string[] =>
 const isAdultItem = (i: ItemInfo): boolean =>
   i.descriptors.some((id) => (ADULT_DESCRIPTOR_IDS as readonly number[]).includes(id)) || hasAdultTags(i.tagids, ADULT_TAG_IDS);
 
-function safeMoney(cents: number, currency: string): string {
-  try { return formatMoney(cents, currency); } catch { return `${currency} ${(cents / 100).toFixed(2)}`; }
-}
-
 function priceFromOverview(p: SteamAppData['price_overview']): PriceEntry | null {
   if (!p) return null;
   return {
     initial: p.initial, final: p.final, discountPercent: p.discount_percent,
-    formatted: safeMoney(p.final, p.currency),
+    formatted: formatMoney(p.final, p.currency),
   };
 }
 
@@ -173,7 +169,7 @@ function priceFromSearch(p: SearchItem['price']): PriceEntry | null {
     initial,
     final: p.final,
     discountPercent: initial > p.final ? Math.round((1 - p.final / initial) * 100) : 0,
-    formatted: safeMoney(p.final, p.currency),
+    formatted: formatMoney(p.final, p.currency),
   };
 }
 

@@ -40,7 +40,7 @@ export function PriceLine({ game, price, currency, size = 'md', pending = false 
     <View style={styles.priceRow}>
       {discounted && <Text style={styles.badge}>{`-${price.discountPercent}%`}</Text>}
       {discounted && <Text style={styles.initial}>{formatMoney(price.initial, currency)}</Text>}
-      <Text style={[styles.price, big]}>{price.formatted}</Text>
+      <Text style={[styles.price, big]}>{formatMoney(price.final, currency)}</Text>
     </View>
   );
 }
@@ -70,8 +70,8 @@ export function GameOverlay({ game, price, currency, onInfo, answers, heart }: P
         <LikeButton game={game} filled={heart?.filled} onPress={heart?.toggle} />
         <CommentButton game={game} />
         <SaveButton game={game} />
-        <ShareButton game={game} />
         <CartButton game={game} price={price} currency={currency} />
+        <ShareButton game={game} />
         <Pressable style={styles.action} onPress={onInfo} accessibilityRole="button" accessibilityLabel={copy.gameDetails} hitSlop={8}>
           <Ionicons name="information-circle-outline" size={28} color="#fff" />
         </Pressable>

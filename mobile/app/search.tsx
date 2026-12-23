@@ -79,7 +79,7 @@ export default function SearchScreen() {
             <Image source={{ uri: h.image }} style={styles.thumb} contentFit="cover" />
             <View style={styles.gameInfo}>
               <Text style={styles.gameName} numberOfLines={2}>{h.name}</Text>
-              {h.price ? <Text style={styles.hitPrice}>{h.price.formatted || formatMoney(h.price.final, h.currency ?? 'USD')}</Text>
+              {h.price ? <Text style={styles.hitPrice}>{formatMoney(h.price.final, h.currency ?? 'USD')}</Text>
                 : h.free ? <Text style={styles.hitPrice}>{copy.free}</Text> : null}
             </View>
           </Pressable>

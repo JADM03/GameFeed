@@ -102,7 +102,7 @@ function CartRow({ item, game, prices, onRemove }: { item: CartItem; game?: Cata
       <View style={styles.rowBody}>
         <Text style={styles.name} numberOfLines={2}>{game?.name ?? item.name}</Text>
         {game && prices && <PriceLine game={game} price={price} currency={prices.currency} />}
-        {cheaperNow && <Text style={styles.was}>{copy.addedAt(was.formatted)}</Text>}
+        {cheaperNow && <Text style={styles.was}>{copy.addedAt(formatMoney(was.final, was.currency))}</Text>}
         {item.carriedAt !== null && (
           <View style={styles.carried}>
             <Ionicons name="checkmark-circle" size={14} color="#a4d007" />

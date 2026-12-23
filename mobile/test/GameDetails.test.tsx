@@ -461,7 +461,7 @@ describe('steam content', () => {
   test("uses steam's price when the catalog has none", async () => {
     storeMock.mockResolvedValue(store({ price: { initial: 1999, final: 1999, discountPercent: 0, formatted: '€19.99' }, currency: 'EUR' }));
     await renderView(13);
-    expect(await screen.findByText('€19.99')).toBeTruthy();
+    expect(await screen.findByText(/^19,99\s€$/)).toBeTruthy();
     expect(screen.queryByText('Not available in your region')).toBeNull();
   });
 
@@ -476,9 +476,9 @@ describe('steam content', () => {
     await renderView(13);
     await screen.findByText('Unpriced');
     expect(screen.queryByText('Not available in your region')).toBeNull();
-    expect(screen.queryByText('€19.99')).toBeNull();
+    expect(screen.queryByText(/^19,99\s€$/)).toBeNull();
     await act(async () => { resolve(store({ price: { initial: 1999, final: 1999, discountPercent: 0, formatted: '€19.99' }, currency: 'EUR' })); });
-    expect(await screen.findByText('€19.99')).toBeTruthy();
+    expect(await screen.findByText(/^19,99\s€$/)).toBeTruthy();
   });
 
   test('the note shows once steam has failed', async () => {

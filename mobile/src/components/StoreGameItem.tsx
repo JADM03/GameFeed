@@ -129,8 +129,8 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
           {eligible && <LikeButton game={game} />}
           {eligible && <CommentButton game={{ appid: game.appid, name: game.name, genres: game.genres, offCatalog: true }} />}
           {eligible && <SaveButton game={game} />}
-          <ShareButton game={game} />
           {eligible && <CartButton game={game} price={price} currency={result?.currency ?? prices.currency} />}
+          <ShareButton game={game} />
         </View>
       )}
     </View>
