@@ -8,10 +8,10 @@ import type {
 import type { IngestConfig } from './config.js';
 import type { HttpClient } from './http.js';
 import { discoverAppIds } from './steam/search.js';
-import { fetchAppDetails, normalizeGame, parseSteamDate, type SteamAppData } from './steam/details.js';
+import { fetchAppDetails, normalizeGame, parseSteamDate, type GameDetails, type SteamAppData } from './steam/details.js';
 import { fetchRegionPrices, fetchSaleEndDates } from './steam/prices.js';
 import { ADULT_TAG_NAMES, classifyQuality, hasAdultTags, isAdult } from './filters.js';
-import { fetchItemTags, fetchTagNames, TAG_BATCH } from './steam/tags.js';
+import { fetchItemTags, fetchTagNames, TAG_BATCH, type ItemReviews } from './steam/tags.js';
 import { mergeHistory, type PriceHistory } from './history.js';
 
 const DAY_MS = 86_400_000;
@@ -31,6 +31,9 @@ export interface CachedDetails {
 export interface CachedTags {
   fetchedAt: string;
   tags: string[];
+  /** null: Steam gave none. Absent: cached before reviews were kept, so it is asked again. */
+  reviews?: ItemReviews | null;
+  deck?: 1 | 2 | 3;
 }
 
 export interface IngestState {
@@ -103,33 +106,36 @@ function interleave(lists: Record<GameGroup, number[]>, max: number): Map<number
   return result;
 }
 
-// Fills game.tags from the cache, fetching what is missing or expired. Any
-// failure leaves the affected games with their stale cache entry, or [].
-async function applyTags(
+// Refreshes the cached tags, reviews and Deck rating that are missing or expired.
+// Any failure leaves the affected games with their stale cache entry, or none.
+async function refreshTags(
   http: HttpClient,
-  games: CatalogGame[],
+  appids: number[],
   cache: Record<string, CachedTags>,
   cfg: IngestConfig,
   now: Date,
 ): Promise<void> {
   const key = process.env.STEAM_API_KEY || undefined;
-  const stale = games.filter((g) => {
-    const c = cache[String(g.appid)];
-    return !c || ageDays(c.fetchedAt, now) >= cfg.detailsTtlDays;
+  const stale = appids.filter((id) => {
+    const c = cache[String(id)];
+    return !c || c.reviews === undefined || ageDays(c.fetchedAt, now) >= cfg.detailsTtlDays;
   });
   if (stale.length > 0) {
     try {
       const names = await fetchTagNames(http, cfg.lang, key);
       if (Object.keys(names).length === 0) throw new Error('empty tag list');
       for (let i = 0; i < stale.length; i += TAG_BATCH) {
-        const chunk = stale.slice(i, i + TAG_BATCH).map((g) => g.appid);
+        const chunk = stale.slice(i, i + TAG_BATCH);
         try {
           const items = await fetchItemTags(http, chunk, key);
           for (const appid of chunk) {
             const item = items[appid];
             if (!item) continue; // not confirmed: keep any stale entry
             const tags = item.tagids.flatMap((id) => (names[id] ? [names[id]] : []));
-            cache[String(appid)] = { fetchedAt: now.toISOString(), tags };
+            cache[String(appid)] = {
+              fetchedAt: now.toISOString(), tags, reviews: item.reviews,
+              ...(item.deck !== undefined ? { deck: item.deck } : {}),
+            };
           }
         } catch (err) {
           console.warn(`tags batch of ${chunk.length} failed; keeping cached tags: ${errMsg(err)}`);
@@ -139,7 +145,18 @@ async function applyTags(
       console.warn(`tags phase failed; using cached tags where available: ${errMsg(err)}`);
     }
   }
-  for (const g of games) g.tags = cache[String(g.appid)]?.tags ?? [];
+}
+
+// The game with what the tags request says about it. Steam leaves the review count out of the details of many
+// games, so the one that comes with the tags wins when there is one.
+function withItemData(details: GameDetails, cached: CachedTags | undefined): GameDetails {
+  const { reviews, deck } = cached ?? {};
+  return {
+    ...details,
+    tags: cached?.tags ?? [],
+    ...(reviews ? { reviewCount: reviews.count, positive: reviews.positive } : {}),
+    ...(deck !== undefined ? { deck } : {}),
+  };
 }
 
 // Phase timing uses its own timer so the injectable details clock is untouched.
@@ -243,7 +260,7 @@ export async function runIngest(
 
   // 2-3. details, filters, normalization
   const detailsCache: Record<string, CachedDetails> = { ...state.detailsCache };
-  let games: CatalogGame[] = [];
+  const candidates: { details: GameDetails; groups: GameGroup[] }[] = [];
   const start = runStart; // the details deadline counts from the start of the run
   const deadlineMs = cfg.detailsDeadlineMinutes * 60_000;
   let consecutiveFailures = 0;
@@ -289,9 +306,7 @@ export async function runIngest(
       if (!data || isAdult(data, cfg.adultDescriptorIds)) continue;
       const details = normalizeGame(data);
       if (!details) continue;
-      const quality = classifyQuality(details, groups, now, cfg);
-      if (!quality) continue;
-      games.push({ ...details, groups, quality, likes: 0, comments: 0 });
+      candidates.push({ details, groups });
     } catch (err) {
       console.warn(`skipping app ${appid}: ${errMsg(err)}`);
     }
@@ -301,13 +316,18 @@ export async function runIngest(
 
   logPhase('details', phaseStart);
 
-  // 4. safeguard
-  if (games.length < cfg.minCatalog) throw new CatalogTooSmallError(games.length);
-
-  // 4b. community tags, only for games that made it into the catalog
+  // 4. community tags, reviews and Deck rating; the reviews decide which games get in
   const tagsCache: Record<string, CachedTags> = { ...state.tagsCache };
   phaseStart = performance.now();
-  await applyTags(http, games, tagsCache, cfg, now);
+  await refreshTags(http, candidates.map((c) => c.details.appid), tagsCache, cfg, now);
+  let games: CatalogGame[] = [];
+  for (const { details: raw, groups } of candidates) {
+    const details = withItemData(raw, tagsCache[String(raw.appid)]);
+    const quality = classifyQuality(details, groups, now, cfg);
+    if (quality) games.push({ ...details, groups, quality, likes: 0, comments: 0 });
+  }
+  // 4b. safeguard
+  if (games.length < cfg.minCatalog) throw new CatalogTooSmallError(games.length);
   const listed = games.length;
   games = games.filter((g) => !hasAdultTags(g.tags, ADULT_TAG_NAMES));
   console.log(`left out by their tags: ${listed - games.length}`);

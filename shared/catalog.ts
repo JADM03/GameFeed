@@ -11,6 +11,10 @@ export interface CatalogGame {
   // game means "not purchasable yet", not "not sold in this region".
   comingSoon: boolean;
   reviewCount: number; isFree: boolean;
+  /** Share of positive reviews (0-100); absent when Steam gives none. */
+  positive?: number;
+  /** Steam Deck: 1 unsupported, 2 playable, 3 verified; absent when Steam has not rated the game. */
+  deck?: 1 | 2 | 3;
   likes: number;                // trailer likes from Firestore likeCounts; 0 when unknown
   comments: number;             // comment count from Firestore commentCounts; 0 when unknown
   groups: GameGroup[]; quality: Quality; trailer: Trailer;
