@@ -47,6 +47,27 @@ describe('tags', () => {
     expect(Object.keys(out)).toHaveLength(120);
   });
 
+  it('reads the reviews and the Steam Deck rating in the same request', async () => {
+    const { http, urls } = fake(() => ({
+      response: {
+        store_items: [
+          { appid: 1, tagids: [], reviews: { summary_filtered: { review_count: 1200, percent_positive: 96 } }, platforms: { steam_deck_compat_category: 3 } },
+          { appid: 2, tagids: [], platforms: { steam_deck_compat_category: 0 } },
+          { appid: 3, tagids: [], reviews: { summary_filtered: { review_count: 'x', percent_positive: 96 } }, platforms: { steam_deck_compat_category: 9 } },
+          { appid: 4, tagids: [], reviews: { summary_filtered: { review_count: 0 } } },
+        ],
+      },
+    }));
+    const out = await fetchItemTags(http, [1, 2, 3, 4]);
+    expect(urls).toHaveLength(1);
+    expect(inputOf(urls[0]).data_request).toEqual({ include_tag_count: 20, include_reviews: true, include_platforms: true });
+    expect(out[1]).toMatchObject({ reviews: { count: 1200, positive: 96 }, deck: 3 });
+    for (const id of [2, 3, 4]) {
+      expect(out[id].reviews).toBeNull();
+      expect(out[id].deck).toBeUndefined();
+    }
+  });
+
   it('maps tag ids to names and drops unknown ids', async () => {
     const { http } = fake(() => ({
       response: { tags: [{ tagid: 1, name: 'Action' }, { tagid: 2, name: 'RPG' }, { tagid: 3 }, {}] },

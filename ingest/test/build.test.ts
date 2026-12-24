@@ -465,14 +465,91 @@ describe('runIngest', () => {
     t[tagListUrl('english')] = tagList;
     t[itemsUrl([5])] = { response: { store_items: [item(5, [1, 2, 99])] } };
     const state = emptyState();
-    state.tagsCache['1'] = { fetchedAt: '2026-11-30T00:00:00Z', tags: ['Indie'] };
+    state.tagsCache['1'] = { fetchedAt: '2026-11-30T00:00:00Z', tags: ['Indie'], reviews: null };
     const { http, urls } = fakeHttp(t);
     const res = await runIngest(http, state, cfg, NOW);
     const tagsOf = (id: number) => res.catalog.games.find((g) => g.appid === id)!.tags;
     expect(tagsOf(1)).toEqual(['Indie']);
     expect(tagsOf(5)).toEqual(['RPG', 'Action']);
     expect(urls).not.toContain(itemsUrl([1, 5]));
-    expect(res.state.tagsCache['5']).toEqual({ fetchedAt: NOW.toISOString(), tags: ['RPG', 'Action'] });
+    expect(res.state.tagsCache['5']).toEqual({ fetchedAt: NOW.toISOString(), tags: ['RPG', 'Action'], reviews: null });
+  });
+
+  describe('reviews and Steam Deck', () => {
+    const rated = (appid: number, count: number, positive: number, deck?: number) => ({
+      ...item(appid, [1]),
+      reviews: { summary_filtered: { review_count: count, percent_positive: positive } },
+      platforms: deck === undefined ? {} : { steam_deck_compat_category: deck },
+    });
+    // Game 5 as Steam sends many small games: no recommendations at all.
+    const uncounted = () => {
+      const t = baseTable();
+      t[detailsUrl(5)] = { '5': { success: true, data: game(5, { recommendations: undefined }) } };
+      t[tagListUrl('english')] = tagList;
+      for (const cc of ['us', 'gb']) t[pricesUrl([1], cc)] = { '1': priceOf(1000) };
+      return t;
+    };
+    const run = (t: Table, state = emptyState()) => {
+      const { http, urls } = fakeHttp(t);
+      return runIngest(http, state, cfg, NOW).then((res) => ({ res, urls, game: (id: number) => res.catalog.games.find((g) => g.appid === id) }));
+    };
+
+    it('publishes the real review count, the positive share and the Deck rating', async () => {
+      const t = baseTable();
+      t[tagListUrl('english')] = tagList;
+      t[itemsUrl([1, 5])] = { response: { store_items: [rated(1, 1200, 96, 3), item(5, [1])] } };
+      const { game: g } = await run(t);
+      expect(g(1)).toMatchObject({ reviewCount: 1200, positive: 96, deck: 3 });
+      expect(g(5)!.reviewCount).toBe(100);
+      expect(g(5)).not.toHaveProperty('positive');
+      expect(g(5)).not.toHaveProperty('deck');
+    });
+
+    it('keeps a game whose details carry no review count when it has enough reviews', async () => {
+      const t = uncounted();
+      t[itemsUrl([1, 5])] = { response: { store_items: [rated(1, 100, 80), rated(5, 521, 96)] } };
+      for (const cc of ['us', 'gb']) t[pricesUrl([1, 5], cc)] = { '1': priceOf(1000), '5': priceOf(500) };
+      const { game: g } = await run(t);
+      expect(g(5)).toMatchObject({ reviewCount: 521, positive: 96, quality: 'ok' });
+    });
+
+    it('still leaves out a game with too few reviews, and remembers it so it is not asked again', async () => {
+      const t = uncounted();
+      t[itemsUrl([1, 5])] = { response: { store_items: [rated(1, 100, 80), rated(5, 4, 100)] } };
+      const first = await run(t);
+      expect(first.game(5)).toBeUndefined();
+      const again = await run(t, first.res.state);
+      expect(again.urls.some((u) => u.includes('GetItems'))).toBe(false);
+      expect(again.game(1)).toMatchObject({ reviewCount: 100, positive: 80 });
+    });
+
+    it('without an answer it decides with the count of the details, as before', async () => {
+      const t = uncounted();
+      t[itemsUrl([1, 5])] = new HttpError(503, 'x');
+      const { game: g } = await run(t);
+      expect(g(1)!.reviewCount).toBe(100);
+      expect(g(5)).toBeUndefined();
+    });
+
+    it('asks again for the entries cached before reviews were kept, and keeps their tags if that fails', async () => {
+      const t = baseTable();
+      t[tagListUrl('english')] = tagList;
+      t[itemsUrl([1, 5])] = new HttpError(503, 'x');
+      const state = emptyState();
+      for (const id of ['1', '5']) state.tagsCache[id] = { fetchedAt: '2026-11-30T00:00:00Z', tags: ['Indie'] };
+      const { urls, game: g } = await run(t, state);
+      expect(urls).toContain(itemsUrl([1, 5]));
+      expect(g(1)!.tags).toEqual(['Indie']);
+    });
+
+    it('a game let in by its real reviews still goes through the adult tags', async () => {
+      const t = uncounted();
+      const state = emptyState();
+      state.tagsCache['1'] = { fetchedAt: '2026-11-30T00:00:00Z', tags: [], reviews: null };
+      state.tagsCache['5'] = { fetchedAt: '2026-11-30T00:00:00Z', tags: ['Hentai'], reviews: { count: 500, positive: 95 } };
+      const { game: g } = await run(t, state);
+      expect(g(5)).toBeUndefined();
+    });
   });
 
   it('leaves out the games whose tags say they are adult, and publishes no price for them', async () => {
