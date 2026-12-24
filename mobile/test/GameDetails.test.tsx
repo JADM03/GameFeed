@@ -521,3 +521,11 @@ test('a released game keeps the cart and has no wishlist button', async () => {
   expect(await screen.findByRole('button', { name: copy.addToCart })).toBeTruthy();
   expect(screen.queryByText(copy.wishlist)).toBeNull();
 });
+
+test('a label Steam repeats shows once, and an untranslated code does not show', async () => {
+  liveMock.mockResolvedValue({ kind: 'ok', game: { ...game({ appid: 61, name: 'Live Labels', categories: ['Pad', 'Pad', '#category_code', 'Co-op'] }), tags: [] }, price: null, currency: 'USD' } as LiveOutcome);
+  await renderView(61);
+  await screen.findByText('Co-op');
+  expect(screen.getAllByText('Pad')).toHaveLength(1);
+  expect(screen.queryByText('#category_code')).toBeNull();
+});

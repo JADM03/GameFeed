@@ -310,10 +310,12 @@ function Marks({ game }: { game: CatalogGame }) {
 }
 
 function Tags({ items, muted = false }: { items: string[]; muted?: boolean }) {
-  if (items.length === 0) return null;
+  // Steam repeats some labels, and sends the ones it has not translated as a code like «#category_…».
+  const labels = [...new Set(items)].filter((t) => !t.startsWith('#'));
+  if (labels.length === 0) return null;
   return (
     <View style={styles.tags}>
-      {items.map((t) => <Text key={t} style={[styles.tag, muted && styles.tagMuted]}>{t}</Text>)}
+      {labels.map((t) => <Text key={t} style={[styles.tag, muted && styles.tagMuted]}>{t}</Text>)}
     </View>
   );
 }
