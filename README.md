@@ -21,7 +21,9 @@ Built with React Native, Expo, TypeScript and Firebase.
 ## What it does
 
 - **Full-screen trailer feed.** Tap to pause, double tap to like, hold one side to play at 2x, hold the centre for a menu with speed, full screen and "Not interested". There is a progress bar, pinch to zoom, and turning the phone sideways opens the trailer full screen.
-- **"For you" and "Discover".** "For you" is ordered by what you watch; "Discover" deliberately goes for genres you don't usually see.
+- **"For you" and "Discover".** The first time, you choose your genres and "For you" starts with them; after that it is ordered by what you watch. "Discover" deliberately goes for genres you don't usually see.
+- **Hidden gems.** Very well reviewed games that few people have played. They have their own category and a reserved place in "For you", so it is not only best sellers.
+- **Wishlist and Steam Deck.** Games that are not out yet take you to their Steam page to wishlist them, and the game page says whether a game works on Steam Deck.
 - **Game page.** Description, screenshots, developer, publisher and the price in your region, asked to Steam on the spot.
 - **Search.** Looks in the catalog and in the Steam store at the same time. Tapping a result opens a feed with that game and similar ones.
 - **Saved games and folders.** To put games aside without buying them.

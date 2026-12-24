@@ -50,7 +50,7 @@ let random: jest.SpyInstance;
 beforeEach(() => { scrollTo.mockClear(); random = jest.spyOn(Math, 'random').mockImplementation(seeded(5)); });
 afterEach(() => random.mockRestore());
 
-async function openDiscover(n = 25, profileStore: KeyValueStore = memoryStore()) {
+async function openDiscover(n = 25, profileStore: KeyValueStore = memoryStore({ 'genres:v1': '1' }), onRendered?: () => Promise<void>) {
   const games = makeGames(n);
   const routes = { '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesFor(games) };
   await render(
@@ -63,6 +63,7 @@ async function openDiscover(n = 25, profileStore: KeyValueStore = memoryStore())
       </ProfileProvider>
     </CatalogDataProvider>,
   );
+  await onRendered?.();
   await fireEvent(await screen.findByTestId('feed-list'), 'layout', layout);
   await fireEvent.press(screen.getByRole('button', { name: copy.tabs.discover }));
   await act(async () => {});
@@ -197,18 +198,21 @@ test('switching tabs keeps the position in both feeds and plays only the shown o
 });
 
 test('an old discover:v1 entry is removed at startup', async () => {
-  const store = memoryStore({ 'discover:v1': JSON.stringify({ appids: [1], index: 0, interested: 0 }) });
+  const store = memoryStore({ 'genres:v1': '1', 'discover:v1': JSON.stringify({ appids: [1], index: 0, interested: 0 }) });
   await openDiscover(5, store);
   expect(await store.getItem('discover:v1')).toBeNull();
 });
 
-test('a profile that loads after the catalog leaves no hidden or liked game in Discover', async () => {
+test('the feed waits for a profile that loads after the catalog, so Discover shows no hidden or liked game', async () => {
   const stored = { ...emptyProfile(), weights: { Action: 5 }, hidden: [2, 4], signalCount: 1 };
   let release!: () => void;
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const base = memoryStore({ 'profile:v1': JSON.stringify(stored) });
-  await openDiscover(10, { ...base, getItem: async (k) => { await gate; return base.getItem(k); } });
-  await act(async () => { release(); });
+  await openDiscover(10, { ...base, getItem: async (k) => { await gate; return base.getItem(k); } }, async () => {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(screen.queryByTestId('feed-list')).toBeNull();
+    await act(async () => { release(); });
+  });
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
   // Odd games are Action (liked, score 5); 2 and 4 are hidden: only 6, 8 and 10 may show.
   expect(names().sort()).toEqual(['Game 10', 'Game 6', 'Game 8']);
@@ -225,7 +229,7 @@ test('Discover is not mounted until its tab is first shown, and stays mounted af
   const routes = { '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesFor(games) };
   await render(
     <CatalogDataProvider region="us" deps={{ fetchFn: fakeFetch(routes), store: memoryStore() }}>
-      <ProfileProvider store={memoryStore()}><MuteProvider><Index /></MuteProvider></ProfileProvider>
+      <ProfileProvider store={memoryStore({ 'genres:v1': '1' })}><MuteProvider><Index /></MuteProvider></ProfileProvider>
     </CatalogDataProvider>,
   );
   const lists = () => screen.queryAllByTestId('feed-list', { includeHiddenElements: true }).length;

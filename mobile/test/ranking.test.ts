@@ -231,3 +231,37 @@ describe('like boost', () => {
     expect(forYouScore(profile, a)).toBeGreaterThan(forYouScore(profile, b));
   });
 });
+
+describe('hidden gems in For you', () => {
+  const gems = Array.from({ length: 10 }, (_, i) => game({ appid: 9000 + i, name: `Gem ${i}`, isFree: true, groups: ['popular'], genres: [i < 4 ? 'RPG' : 'Racing'], reviewCount: 300, positive: 95 }));
+  const isOne = (g: CatalogGame) => g.appid >= 9000;
+  const run = (seed: number, over: object = {}) => buildBatch({ ...base, rng: seeded(seed), games: [...catalog, ...gems], ...over });
+
+  test('three of every twenty are gems, with and without a learned taste', () => {
+    for (const k of SEEDS) {
+      for (const profile of [emptyProfile(), warmProfile]) {
+        const b = run(k, { profile });
+        expect(b).toHaveLength(20);
+        expect(new Set(b.map((g) => g.appid)).size).toBe(20);
+        expect(b.filter(isOne).length).toBeGreaterThanOrEqual(3);
+        expect(b.filter((g) => g.quality === 'new-unreviewed').length).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+  test('the ones closest to your taste go first', () => {
+    for (const k of SEEDS) expect(run(k, { profile: warmProfile }).filter((g) => isOne(g) && g.genres.includes('RPG')).length).toBeGreaterThanOrEqual(3);
+  });
+  test('a gem already seen does not take a reserved place', () => {
+    const profile = { ...warmProfile, seen: gems.map((g) => g.appid) };
+    for (const k of SEEDS) expect(run(k, { profile }).filter(isOne)).toHaveLength(0);
+  });
+  test('few gems: the rest of the batch is filled as before', () => {
+    const b = run(1, { games: [...catalog, gems[0]], profile: warmProfile });
+    expect(b).toHaveLength(20);
+    expect(b.filter(isOne)).toHaveLength(1);
+    expect(buildBatch({ ...base, rng: seeded(1), games: [gems[0]], profile: emptyProfile() })).toEqual([gems[0]]);
+  });
+  test('a category reserves nothing', () => {
+    for (const k of SEEDS) expect(run(k, { filter: { kind: 'new' } }).some(isOne)).toBe(false);
+  });
+});

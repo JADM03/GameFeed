@@ -114,3 +114,36 @@ export function normalizeSteamApp(data: SteamAppData): LiveGame | null {
     trailer: pickTrailer(data.movies),
   };
 }
+
+/** What IStoreBrowseService/GetItems says about a game besides its tags. */
+export interface ItemExtras {
+  reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number } };
+  platforms?: { steam_deck_compat_category?: number };
+}
+/** The part of GetItems' data_request that asks for ItemExtras. */
+export const ITEM_EXTRAS_REQUEST = { include_reviews: true, include_platforms: true } as const;
+export interface ItemReviews { count: number; positive: number }
+export type DeckRating = NonNullable<CatalogGame['deck']>;
+
+/** null when Steam gives no usable reviews. */
+export function itemReviews(item: ItemExtras): ItemReviews | null {
+  const s = item.reviews?.summary_filtered;
+  if (typeof s?.review_count !== 'number' || typeof s.percent_positive !== 'number' || s.review_count <= 0) return null;
+  return { count: s.review_count, positive: s.percent_positive };
+}
+
+export function itemDeck(item: ItemExtras): DeckRating | undefined {
+  const c = item.platforms?.steam_deck_compat_category;
+  return c === 1 || c === 2 || c === 3 ? c : undefined;
+}
+
+/**
+ * The game fields those extras fill. Steam leaves the review count out of the details of many games, so this one
+ * replaces it when there is one.
+ */
+export function extrasOf(reviews: ItemReviews | null | undefined, deck: DeckRating | undefined): Pick<Partial<CatalogGame>, 'reviewCount' | 'positive' | 'deck'> {
+  return {
+    ...(reviews ? { reviewCount: reviews.count, positive: reviews.positive } : {}),
+    ...(deck !== undefined ? { deck } : {}),
+  };
+}

@@ -1,8 +1,8 @@
 import { formatMoney } from '../format';
 import type { PriceEntry } from '@shared/catalog';
 import type { RegionCode } from '@shared/regions';
-import { ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, hasAdultTags, isAdult, normalizeSteamApp } from '@shared/steam';
-import type { LiveGame, SteamAppData } from '@shared/steam';
+import { ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, extrasOf, hasAdultTags, isAdult, ITEM_EXTRAS_REQUEST, itemDeck, itemReviews, normalizeSteamApp } from '@shared/steam';
+import type { ItemExtras, LiveGame, SteamAppData } from '@shared/steam';
 
 export interface StoreHit { appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[]; free: boolean }
 export type StoreLang = 'english' | 'spanish';
@@ -43,17 +43,17 @@ async function getJson<T>(url: string, opts: StoreOpts | undefined): Promise<T> 
   }
 }
 
-interface ItemInfo { tagids: number[]; descriptors: number[]; isGame: boolean; isFree: boolean }
+interface ItemInfo { tagids: number[]; descriptors: number[]; isGame: boolean; isFree: boolean; extras: ReturnType<typeof extrasOf> }
 interface GetItemsResponse {
   response?: {
-    store_items?: {
+    store_items?: (ItemExtras & {
       appid?: number;
       type?: number | string;
       tagids?: number[];
       is_free?: boolean;
       tags?: { tagid?: number; weight?: number }[];
       content_descriptorids?: number[];
-    }[];
+    })[];
   };
 }
 
@@ -61,7 +61,7 @@ function getItemsUrl(appids: number[], region: RegionCode): string {
   const input = {
     ids: appids.map((appid) => ({ appid })),
     context: { language: DATA_LANG, country_code: region.toUpperCase() },
-    data_request: { include_tag_count: MAX_TAGS },
+    data_request: { include_tag_count: MAX_TAGS, ...ITEM_EXTRAS_REQUEST },
   };
   return `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`;
 }
@@ -91,6 +91,7 @@ async function getItems(
         // GetItems store_items carry a numeric `type` (0 = game); the shape is unverified live, so
         // an absent type counts as a game and the appdetails check stays the authority elsewhere
         isFree: item.is_free === true,
+        extras: extrasOf(itemReviews(item), itemDeck(item)),
         isGame: item.type === undefined || item.type === 0 || item.type === 'game',
       });
     }
@@ -194,7 +195,7 @@ async function loadLive(
       const named = names ? namesOf(info, names) : [];
       if (named.length > 0) tags = named;
     }
-    return { kind: 'ok', game: { ...game, tags }, price: priceFromOverview(data.price_overview), currency: data.price_overview?.currency ?? null };
+    return { kind: 'ok', game: { ...game, ...info?.extras, tags }, price: priceFromOverview(data.price_overview), currency: data.price_overview?.currency ?? null };
   } catch {
     return { kind: 'failed' };
   }

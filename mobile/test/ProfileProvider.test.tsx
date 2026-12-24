@@ -79,3 +79,32 @@ test('hide and record update the profile, also when called before it loaded', as
   expect(result.current.profile.weights).toEqual({ RPG: 1 });
   expect(result.current.profile.signalCount).toBe(2);
 });
+
+describe('asking for genres', () => {
+  const mount = async (store: KeyValueStore) => {
+    const { result } = await renderHook(() => useProfile(), { wrapper: wrapperFor(store) });
+    await act(async () => { await Promise.resolve(); });
+    return result;
+  };
+  test('only someone with nothing learned, seen or hidden is asked', async () => {
+    expect((await mount(memoryStore())).current).toMatchObject({ loaded: true, askGenres: true });
+    for (const over of [{ signalCount: 1 }, { seen: [4] }, { hidden: [4] }]) {
+      const store = memoryStore({ 'profile:v1': JSON.stringify({ ...emptyProfile(), ...over }) });
+      expect((await mount(store)).current).toMatchObject({ loaded: true, askGenres: false });
+    }
+  });
+  test('the answer reaches the profile and is asked once', async () => {
+    const store = memoryStore();
+    const result = await mount(store);
+    await act(async () => { result.current.chooseGenres(['RPG']); });
+    expect(result.current.askGenres).toBe(false);
+    expect(result.current.profile).toMatchObject({ weights: { RPG: 3 }, signalCount: 8 });
+  });
+  test('skipping changes nothing and is remembered', async () => {
+    const store = memoryStore();
+    const result = await mount(store);
+    await act(async () => { result.current.chooseGenres([]); });
+    expect(result.current.profile).toEqual(emptyProfile());
+    expect((await mount(store)).current.askGenres).toBe(false);
+  });
+});

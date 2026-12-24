@@ -1,4 +1,4 @@
-import { applySignal, emptyProfile, hide, markSeen, scoreGame } from '../src/feed/profile';
+import { applySignal, emptyProfile, hide, markSeen, pickGenres, scoreGame } from '../src/feed/profile';
 import { loadProfile, saveProfile } from '../src/feed/profileStore';
 import { game, memoryStore } from './helpers';
 
@@ -71,4 +71,13 @@ test('hide keeps the newest 2000 and dedupes', () => {
   expect(p.hidden).toHaveLength(2000);
   expect(p.hidden[1999]).toBe(10);
   expect(p.hidden.filter((x) => x === 10)).toHaveLength(1);
+});
+
+test('pickGenres counts each genre as a like and ends the cold start', () => {
+  const p = pickGenres(emptyProfile(), ['RPG', 'Racing']);
+  expect(p).toMatchObject({ weights: { RPG: 3, Racing: 3 }, signalCount: 8 });
+});
+test('pickGenres never lowers what was already learned', () => {
+  const before = { ...emptyProfile(), weights: { RPG: 7, Action: -2, Sports: 1 }, signalCount: 40 };
+  expect(pickGenres(before, ['RPG', 'Action'])).toMatchObject({ weights: { RPG: 7, Action: 3, Sports: 1 }, signalCount: 40 });
 });

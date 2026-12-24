@@ -28,7 +28,7 @@ jest.mock('expo-router', () => ({
 }));
 
 const games = [
-  game({ appid: 10, name: 'Released', genres: ['RPG'], categories: ['Single-player'], releaseDateRaw: '3 Mar, 2026', reviewCount: 1234 }),
+  game({ appid: 10, name: 'Released', genres: ['RPG'], categories: ['Single-player'], releaseDateRaw: '3 Mar, 2026', reviewCount: 1234, positive: 96, deck: 3 }),
   game({ appid: 13, name: 'Unpriced', reviewCount: 5 }),
   game({ appid: 11, name: 'Upcoming', comingSoon: true, releaseDateRaw: 'Q2 2027', reviewCount: 0 }),
 ];
@@ -88,7 +88,7 @@ test('shows the game with price, genres, categories, date and reviews', async ()
   expect(screen.getByText('RPG')).toBeTruthy();
   expect(screen.getByText('Single-player')).toBeTruthy();
   expect(screen.getByText(/3 Mar, 2026/)).toBeTruthy();
-  expect(screen.getByText(copy.reviews(1234))).toBeTruthy();
+  expect(screen.getByText(copy.reviews(1234, 96))).toBeTruthy();
 });
 
 test('upcoming games hide the review count', async () => {
@@ -490,4 +490,34 @@ describe('steam content', () => {
     await act(async () => { resolve(null); });
     expect(await screen.findByText('Not available in your region')).toBeTruthy();
   });
+});
+
+describe('Steam Deck and hidden gems', () => {
+  test('a rated game shows its Deck rating, and a gem says so', async () => {
+    await renderView(10);
+    expect(await screen.findByText('Steam Deck: Verified')).toBeTruthy();
+    expect(screen.getByText('Hidden gem')).toBeTruthy();
+  });
+  test('a game Steam has not rated shows neither', async () => {
+    await renderView(13);
+    await screen.findByText('Unpriced');
+    expect(screen.queryByText(/Steam Deck/)).toBeNull();
+    expect(screen.queryByText('Hidden gem')).toBeNull();
+  });
+  test.each([[1, 'Steam Deck: Unsupported'], [2, 'Steam Deck: Playable']] as const)('rating %s of a game outside the catalog', async (deck, text) => {
+    liveMock.mockResolvedValue({ kind: 'ok', game: { ...game({ appid: 60, name: 'Live Deck' }), deck, tags: [] }, price: null, currency: 'USD' } as LiveOutcome);
+    await renderView(60);
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+});
+
+test('an upcoming game offers the Steam wishlist, with its text, instead of the cart', async () => {
+  await renderView(11);
+  expect(await screen.findByText(copy.wishlist)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: copy.addToCart })).toBeNull();
+});
+test('a released game keeps the cart and has no wishlist button', async () => {
+  await renderView(10);
+  expect(await screen.findByRole('button', { name: copy.addToCart })).toBeTruthy();
+  expect(screen.queryByText(copy.wishlist)).toBeNull();
 });

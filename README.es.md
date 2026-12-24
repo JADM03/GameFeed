@@ -22,7 +22,9 @@ Hecha con React Native, Expo, TypeScript y Firebase.
 
 - **Feed de tráilers a pantalla completa.** Un toque pausa, doble toque da like, mantener pulsado un lado lo pone a 2x y el centro abre un menú con la velocidad, «Pantalla completa» y «No me interesa». Hay barra de tiempo, zoom con dos dedos (al ampliar desaparece la interfaz) y, si giro el móvil a horizontal mientras el tráiler suena, se abre la pantalla completa (en Android respeta el bloqueo de rotación; en iPhone lo detecta el acelerómetro y se puede desactivar en Ajustes con «Girar para pantalla completa»). El carrito tiene su propio botón.
 - **Ficha del juego.** Al abrirla pido a Steam la descripción, hasta 6 capturas, el desarrollador y el editor, y el precio de mi región. Mientras carga salen rectángulos grises y, si Steam no responde, la ficha se queda como estaba. Si un juego de pago no tiene precio, pone «No disponible en tu región».
-- **«Para ti» y «Descubrir».** «Para ti» se ordena según lo que ves; «Descubrir» va a propósito por géneros que no sueles ver.
+- **«Para ti» y «Descubrir».** La primera vez eliges tus géneros y «Para ti» empieza por ahí; luego se ordena según lo que ves. «Descubrir» va a propósito por géneros que no sueles ver.
+- **Joyas ocultas.** Juegos muy bien valorados que ha jugado poca gente. Tienen su propia categoría y un sitio reservado en «Para ti», para que no salgan solo los superventas.
+- **Lista de deseados y Steam Deck.** Los juegos que aún no han salido te llevan a su página de Steam para añadirlos a deseados, y la ficha dice si el juego funciona en Steam Deck.
 - **Búsqueda.** Busca en el catálogo y, a la vez, en la tienda de Steam. Al tocar un resultado se abre un feed con ese juego y otros parecidos (por etiquetas de la comunidad).
 - **Guardados y carpetas.** Para apartar juegos sin comprarlos, organizados en carpetas.
 - **Carrito y «Añadir todo».** Steam no tiene una API pública para rellenar su carrito, así que «Añadir todo» te avisa de que vas a la tienda oficial y, si continúas, te lleva juego por juego dentro de un navegador integrado. La app nunca toca tu sesión de Steam. Cada juego también tiene su botón «Abrir en Steam».

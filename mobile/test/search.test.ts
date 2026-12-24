@@ -2,7 +2,7 @@ import { buildCategories, filterKey, parseFilterKey, type FeedFilter } from '../
 import { normalize, search } from '../src/feed/search';
 import { game, prices } from './helpers';
 
-const label = (f: FeedFilter) => (f.kind === 'genre' ? f.genre : { all: 'For you', sale: 'Ofertas', new: 'Nuevos', upcoming: 'Próximamente', popular: 'Populares' }[f.kind]);
+const label = (f: FeedFilter) => (f.kind === 'genre' ? f.genre : { all: 'For you', sale: 'Ofertas', new: 'Nuevos', upcoming: 'Próximamente', popular: 'Populares', gems: 'Joyas ocultas' }[f.kind]);
 const free = (appid: number, name: string, extra: object = {}) => game({ appid, name, isFree: true, ...extra });
 
 function run(q: string, games = [free(1, 'Alpha')], extra: Partial<Parameters<typeof search>[1]> = {}) {

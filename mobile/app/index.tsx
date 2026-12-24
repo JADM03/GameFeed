@@ -1,24 +1,32 @@
 import { useIsFocused } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Platform as RNPlatform, StyleSheet, View } from 'react-native';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedView } from '../src/components/FeedView';
+import { GenrePicker } from '../src/components/GenrePicker';
 import { TopBar, type Tab } from '../src/components/TopBar';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import type { Platform } from '../src/feed/eligibility';
 import { emptyMessage } from '../src/feed/emptyMessage';
-import type { FeedFilter } from '../src/feed/filters';
+import { menuGenres, type FeedFilter } from '../src/feed/filters';
+import { useProfile } from '../src/feed/ProfileProvider';
 import { useCopy } from '../src/settings/SettingsProvider';
 
 export { ErrorBoundary } from '../src/components/ScreenError';
 
 export default function Index() {
   const catalog = useCatalog();
-  if (catalog.status === 'loading') {
+  const copy = useCopy();
+  const { loaded, askGenres, chooseGenres } = useProfile();
+  const games = catalog.status === 'ready' ? catalog.data.catalog.games : null;
+  const genres = useMemo(() => (askGenres && games ? menuGenres(games) : []), [askGenres, games]);
+  if (catalog.status === 'error') return <ErrorState onRetry={catalog.retry} />;
+  // The feed waits for the profile, so someone new is asked before its first batch is made.
+  if (catalog.status === 'loading' || !loaded) {
     return <View style={styles.center}><ActivityIndicator color="#fff" size="large" /></View>;
   }
-  if (catalog.status === 'error') return <ErrorState onRetry={catalog.retry} />;
+  if (genres.length > 0) return <GenrePicker genres={genres} doneLabel={copy.genresStart} onDone={chooseGenres} onSkip={() => chooseGenres([])} />;
   return <Home data={catalog.data} />;
 }
 

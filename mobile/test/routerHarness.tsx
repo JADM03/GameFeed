@@ -4,6 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import CategoryScreen from '../app/category/[key]';
 import Index from '../app/index';
+import GenresScreen from '../app/genres';
 import SearchScreen from '../app/search';
 import SearchFeedScreen from '../app/search-feed';
 import GameDetails from '../app/game/[appid]';
@@ -32,7 +33,7 @@ function SavedProbe() { savedApi = useSaved(); return null; }
 const pricesUs: RegionPrices = { ...prices, region: 'us', currency: 'USD' };
 
 /** Renders the real router (index, search, category, game, saved folder and viewer) inside the app providers, English and in memory. */
-export function renderApp(initialUrl: string, { games = catalog, profileStore = memoryStore(), failFetch = false }: { games?: CatalogGame[]; profileStore?: KeyValueStore; failFetch?: boolean } = {}) {
+export function renderApp(initialUrl: string, { games = catalog, profileStore = memoryStore({ 'genres:v1': '1' }), failFetch = false }: { games?: CatalogGame[]; profileStore?: KeyValueStore; failFetch?: boolean } = {}) {
   const routes = { '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs };
   const fetchFn = failFetch ? fakeFetch({}) : fakeFetch(routes);
   const catalogStore = memoryStore();
@@ -72,7 +73,7 @@ export function renderApp(initialUrl: string, { games = catalog, profileStore = 
     );
   }
   return renderRouter(
-    { _layout: Layout, index: Index, search: SearchScreen, 'category/[key]': CategoryScreen, 'search-feed': SearchFeedScreen, 'game/[appid]': GameDetails, 'saved/[folder]/index': FolderGrid, 'saved/[folder]/[appid]': FolderViewer },
+    { _layout: Layout, index: Index, genres: GenresScreen, search: SearchScreen, 'category/[key]': CategoryScreen, 'search-feed': SearchFeedScreen, 'game/[appid]': GameDetails, 'saved/[folder]/index': FolderGrid, 'saved/[folder]/[appid]': FolderViewer },
     { initialUrl },
   );
 }

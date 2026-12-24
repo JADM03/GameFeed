@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Linking, Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
+import { openStorePage } from '../steam/storePage';
 
 /** Opens the game's official Steam store page. `icon` is the square button of the details row; `row` is the labelled button. */
 export function SteamButton({ appid, variant = 'icon' }: { appid: number; variant?: 'icon' | 'row' }) {
@@ -8,7 +9,7 @@ export function SteamButton({ appid, variant = 'icon' }: { appid: number; varian
   return (
     <Pressable
       style={variant === 'icon' ? styles.icon : styles.row}
-      onPress={() => { Linking.openURL(`https://store.steampowered.com/app/${appid}`).catch(() => {}); }}
+      onPress={() => openStorePage(appid)}
       accessibilityRole="button"
       accessibilityLabel={copy.openInSteam}
       hitSlop={8}

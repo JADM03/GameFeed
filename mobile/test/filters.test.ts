@@ -1,4 +1,4 @@
-import { matchesFilter, filterKey, buildChips, buildCategories, parseFilterKey, isNewRelease } from '../src/feed/filters';
+import { isGem, matchesFilter, filterKey, buildChips, buildCategories, parseFilterKey, isNewRelease } from '../src/feed/filters';
 import { game, prices } from './helpers';
 
 const p = prices({});
@@ -35,4 +35,25 @@ test('popular filter matches the popular group and round-trips its key', () => {
   expect(filterKey({ kind: 'popular' })).toBe('popular');
   expect(parseFilterKey('popular')).toEqual({ kind: 'popular' });
   expect(buildCategories([]).map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'popular']);
+});
+
+describe('hidden gems', () => {
+  const gem = (over = {}) => game({ appid: 1, reviewCount: 1200, positive: 96, ...over });
+  test('a gem is out, has between 50 and 2,000 reviews and at least 90 % positive', () => {
+    expect(isGem(gem())).toBe(true);
+    expect(isGem(gem({ reviewCount: 50, positive: 90 }))).toBe(true);
+    expect(isGem(gem({ reviewCount: 2000 }))).toBe(true);
+    expect(isGem(gem({ reviewCount: 49 }))).toBe(false);
+    expect(isGem(gem({ reviewCount: 2001 }))).toBe(false);
+    expect(isGem(gem({ positive: 89 }))).toBe(false);
+    expect(isGem(gem({ positive: undefined }))).toBe(false);
+    expect(isGem(gem({ comingSoon: true }))).toBe(false);
+  });
+  test('they are the first category, only when the catalog has some', () => {
+    expect(buildCategories([gem()]).map(filterKey)).toEqual(['gems', 'sale', 'new', 'upcoming', 'popular']);
+    expect(buildCategories([game()]).map(filterKey)).not.toContain('gems');
+    expect(parseFilterKey('gems')).toEqual({ kind: 'gems' });
+    expect(matchesFilter(gem(), { kind: 'gems' }, p)).toBe(true);
+    expect(matchesFilter(game(), { kind: 'gems' }, p)).toBe(false);
+  });
 });

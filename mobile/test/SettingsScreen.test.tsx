@@ -8,8 +8,9 @@ import { IdentityProvider } from '../src/social/IdentityProvider';
 import { fakeAppState, fakeAuthService, fakeFetch, fakeIdentityRemote, game, memoryStore, pricesUs, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
 
 const mockBack = jest.fn();
+const mockPush = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: jest.fn(), back: mockBack, replace: jest.fn(), canGoBack: () => true }),
+  useRouter: () => ({ push: mockPush, back: mockBack, replace: jest.fn(), canGoBack: () => true }),
 }));
 
 let seenRegion = '';
@@ -65,6 +66,12 @@ test('the legal notice closes the screen, in both languages', async () => {
   await chooseLanguage('Español');
   await waitFor(() => expect(last()).toEqual([es.about, es.legalNotice]));
   expect(es.legalNotice).toContain('sin afiliación');
+});
+
+test('favourite genres open their own screen', async () => {
+  await renderSettings();
+  await fireEvent.press(await screen.findByRole('button', { name: en.genresSetting }));
+  expect(mockPush).toHaveBeenCalledWith('/genres');
 });
 
 test('the rotate switch reflects and changes the setting', async () => {

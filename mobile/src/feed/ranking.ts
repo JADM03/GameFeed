@@ -1,7 +1,7 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { FEED_CONFIG, type FeedConfig } from './config';
 import { isEligible, isOnSale, type Platform } from './eligibility';
-import { isNewRelease, matchesFilter, type FeedFilter } from './filters';
+import { isGem, isNewRelease, matchesFilter, type FeedFilter } from './filters';
 import { scoreGame, type Profile } from './profile';
 
 export interface BatchInput {
@@ -96,6 +96,16 @@ export function forYouScore(profile: Profile, game: CatalogGame, cfg: FeedConfig
   return scoreGame(profile, game) + likeBoost(game.likes, cfg);
 }
 
+/** The gems a For you batch reserves a place for: never shown nor seen, the closest to the user's taste first. */
+function pickGems(eligible: CatalogGame[], profile: Profile, shown: number[], cfg: FeedConfig, rng: () => number): CatalogGame[] {
+  const old = new Set([...shown, ...profile.seen]);
+  return shuffle(eligible.filter((g) => isGem(g, cfg) && !old.has(g.appid)), rng)
+    .map((g) => ({ g, score: forYouScore(profile, g, cfg) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, Math.round(cfg.batchSize * cfg.gemShare))
+    .map((x) => x.g);
+}
+
 export function buildBatch(input: BatchInput): CatalogGame[] {
   const { games, prices, profile, filter, platform, shown, rng } = input;
   const cfg = input.cfg ?? FEED_CONFIG;
@@ -103,13 +113,17 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
 
   const hidden = new Set(profile.hidden);
   const eligible = games.filter((g) => !hidden.has(g.appid) && isEligible(g, prices, platform) && matchesFilter(g, filter, prices));
-  const candidates = filter.kind === 'all' ? capPopularOnly(eligible, shown, profile.seen, cfg, rng) : eligible;
-  if (candidates.length === 0) return [];
-  const target = Math.min(n, candidates.length);
+  // The gems are set apart first: most are only in the 'popular' group, whose cap would leave them out.
+  const gems = filter.kind === 'all' ? pickGems(eligible, profile, shown, cfg, rng) : [];
+  const gemIds = new Set(gems.map((g) => g.appid));
+  const others = eligible.filter((g) => !gemIds.has(g.appid));
+  const candidates = filter.kind === 'all' ? capPopularOnly(others, shown, profile.seen, cfg, rng) : others;
+  if (candidates.length === 0) return gems;
+  const target = Math.min(n - gems.length, candidates.length);
 
   const unreviewedSlots = Math.round(n * cfg.unreviewedShare);
   const exploreSlots = Math.round(n * cfg.exploreShare) - unreviewedSlots;
-  const mainSlots = n - unreviewedSlots - exploreSlots;
+  const mainSlots = n - gems.length - unreviewedSlots - exploreSlots;
 
   const taken = new Set<number>();
   const untaken = (from: CatalogGame[]) => from.filter((g) => !taken.has(g.appid));
@@ -161,7 +175,7 @@ export function buildBatch(input: BatchInput): CatalogGame[] {
   main.push(...take(ok, target - main.length - special.length));
   main.push(...takeInOrder(lastResort, target - main.length - special.length));
 
-  const batch = interleave(shuffle(main, rng), shuffle(special, rng));
+  const batch = interleave(shuffle(main, rng), shuffle([...special, ...gems], rng));
   const last = shown[shown.length - 1];
   if (batch.length > 1 && batch[0].appid === last) [batch[0], batch[1]] = [batch[1], batch[0]];
   return batch;

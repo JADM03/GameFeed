@@ -191,3 +191,10 @@ test('shows no not-in-region note while the live result loads', async () => {
   await render(<StoreGameItem {...makeProps()} />);
   expect(screen.queryByText('Not available in your region')).toBeNull();
 });
+
+test('an upcoming store game offers the wishlist instead of the cart', async () => {
+  fetchLive.mockResolvedValue(live({ trailer: null, comingSoon: true }, null));
+  await render(<StoreGameItem {...makeProps()} />);
+  expect(await screen.findByRole('button', { name: copy.wishlist })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: copy.addToCart })).toBeNull();
+});

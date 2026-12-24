@@ -3,6 +3,7 @@ import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { isGem } from '../feed/filters';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
 import { CartButton } from './CartButton';
@@ -10,6 +11,7 @@ import { CommentButton } from './CommentButton';
 import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
+import { WishlistButton } from './WishlistButton';
 
 interface Props {
   game: CatalogGame;
@@ -45,18 +47,26 @@ export function PriceLine({ game, price, currency, size = 'md', pending = false 
   );
 }
 
+/** «Hidden gem», shared by the feed overlay and the details screen. */
+export function GemTag() {
+  const copy = useCopy();
+  return <Text style={[styles.genre, styles.gem]}>{copy.hiddenGem}</Text>;
+}
+
 export function GameOverlay({ game, price, currency, onInfo, answers, heart }: Props) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
+  const gem = isGem(game);
   return (
     <View style={[StyleSheet.absoluteFill, styles.passThrough]}>
       <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.gradient} />
       <View style={[styles.info, { paddingBottom: insets.bottom + INFO_LIFT }]}>
         <Text style={styles.name} numberOfLines={2}>{game.name}</Text>
         <PriceLine game={game} price={price} currency={currency} />
-        {game.genres.length > 0 && (
+        {(gem || game.genres.length > 0) && (
           <View style={styles.genres}>
-            {game.genres.slice(0, MAX_GENRES).map((g) => <Text key={g} style={styles.genre}>{g}</Text>)}
+            {gem && <GemTag />}
+            {game.genres.slice(0, MAX_GENRES).map((g) => <Text key={g} style={styles.genre}>{copy.genre(g)}</Text>)}
           </View>
         )}
         {game.releaseDateRaw !== '' && <Text style={styles.date}>{game.releaseDateRaw}</Text>}
@@ -70,7 +80,7 @@ export function GameOverlay({ game, price, currency, onInfo, answers, heart }: P
         <LikeButton game={game} filled={heart?.filled} onPress={heart?.toggle} />
         <CommentButton game={game} />
         <SaveButton game={game} />
-        <CartButton game={game} price={price} currency={currency} />
+        {game.comingSoon ? <WishlistButton game={game} /> : <CartButton game={game} price={price} currency={currency} />}
         <ShareButton game={game} />
         <Pressable style={styles.action} onPress={onInfo} accessibilityRole="button" accessibilityLabel={copy.gameDetails} hitSlop={8}>
           <Ionicons name="information-circle-outline" size={28} color="#fff" />
@@ -95,6 +105,7 @@ const styles = StyleSheet.create({
   badge: { color: '#000', backgroundColor: '#a4d007', fontSize: 13, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   genre: { color: '#fff', fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
+  gem: { color: '#000', backgroundColor: '#a4d007', fontWeight: '700' },
   date: { color: 'rgba(255,255,255,0.8)', fontSize: 13, ...shadow },
   actions: { pointerEvents: 'box-none', position: 'absolute', right: 12, alignItems: 'center', gap: 18 },
   action: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },

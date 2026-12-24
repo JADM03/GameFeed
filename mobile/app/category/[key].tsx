@@ -34,7 +34,7 @@ export default function CategoryScreen() {
   }, [genre, record]);
 
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  const title = filter === null ? '' : filter.kind === 'genre' ? filter.genre : filter.kind === 'all' ? copy.chips.all : copy.chips[filter.kind];
+  const title = filter === null ? '' : filter.kind === 'genre' ? copy.genre(filter.genre) : filter.kind === 'all' ? copy.chips.all : copy.chips[filter.kind];
   const header = (
     <View style={[styles.header, { top: insets.top }]}>
       <Pressable style={styles.back} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>

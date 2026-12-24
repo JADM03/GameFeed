@@ -4,8 +4,16 @@ export const FEED_CONFIG = {
   /** Share of a For you batch that games whose only group is 'popular' may take. */
   popularShare: 0.2,
   exploreShare: 0.2,
+  /** Hidden gems: good games few people know. Every For you batch keeps this share for them. */
+  gemShare: 0.15,
+  gemMinReviews: 50,
+  gemMaxReviews: 2000,
+  gemMinPositive: 90,
   unreviewedShare: 0.1,
   coldStartSignals: 8,
+  /** Genres picked by hand: how many, and what each one is worth (the same as a like). */
+  maxPickedGenres: 3,
+  pickedGenreWeight: 3,
   exploitTopK: 40,
   skipMs: 2000,
   completeRatio: 0.9,

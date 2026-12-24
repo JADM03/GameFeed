@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { PriceEntry, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { StoreStub } from '../feed/entry';
 import type { Platform } from '../feed/eligibility';
@@ -10,6 +10,7 @@ import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { toCatalogGame } from '../steam/liveGame';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
+import { openStorePage } from '../steam/storePage';
 import { CartButton } from './CartButton';
 import { PriceLine } from './GameOverlay';
 import { CommentButton } from './CommentButton';
@@ -17,6 +18,7 @@ import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
 import { TrailerItem, type TrailerItemProps } from './TrailerItem';
+import { WishlistButton } from './WishlistButton';
 
 export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted'> {
   stub: StoreStub;
@@ -32,8 +34,6 @@ export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mou
 }
 
 type Loaded = { appid: number; result: LiveOutcome };
-
-const openSteam = (appid: number) => { void Linking.openURL(`https://store.steampowered.com/app/${appid}`); };
 
 function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, onNotInterested, prices, height, active, tracker, platform, ...rest }: StoreGameItemProps) {
   const copy = useCopy();
@@ -84,7 +84,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
   }, [prices, result, stub.appid]);
 
   if (playable && game) {
-    return <TrailerItem {...rest} game={game} onInfo={openSteam} onNotInterested={onNotInterested} prices={merged} height={height} mounted={near || active} active={active} tracker={tracker} platform={platform as Platform} />;
+    return <TrailerItem {...rest} game={game} onInfo={openStorePage} onNotInterested={onNotInterested} prices={merged} height={height} mounted={near || active} active={active} tracker={tracker} platform={platform as Platform} />;
   }
 
   const price: PriceEntry | undefined = result?.price ?? undefined;
@@ -111,7 +111,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
         {status !== null && <Text style={styles.status}>{status}</Text>}
         <Pressable
           style={styles.steam}
-          onPress={() => openSteam(stub.appid)}
+          onPress={() => openStorePage(stub.appid)}
           accessibilityRole="button"
           accessibilityLabel={copy.viewOnSteam}
         >
@@ -129,7 +129,9 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
           {eligible && <LikeButton game={game} />}
           {eligible && <CommentButton game={{ appid: game.appid, name: game.name, genres: game.genres, offCatalog: true }} />}
           {eligible && <SaveButton game={game} />}
-          {eligible && <CartButton game={game} price={price} currency={result?.currency ?? prices.currency} />}
+          {eligible && (game.comingSoon
+            ? <WishlistButton game={game} />
+            : <CartButton game={game} price={price} currency={result?.currency ?? prices.currency} />)}
           <ShareButton game={game} />
         </View>
       )}

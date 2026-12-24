@@ -44,6 +44,10 @@ Uso el SDK de JavaScript de Firebase y no `@react-native-firebase` porque la app
 - Un juego de pago sin precio muestra «No disponible en tu región» en todos los sitios donde sale el precio (feed, ficha, carrito, búsqueda, carpetas de guardados y página de la tienda), nunca mientras aún se espera un precio en vivo.
 - Un juego que no está en el catálogo (enviado por chat o guardado desde la búsqueda) abre la misma ficha con lo que dice Steam en ese momento. Si Steam no responde, se puede reintentar o abrir su página; si es para adultos, solo pone «No disponible».
 
+- Bajo el precio sale la compatibilidad con Steam Deck (verificado, jugable o no compatible) y, junto al número de reseñas, el porcentaje de positivas. Si Steam no ha valorado el juego, no sale nada.
+- **Lista de deseados.** Un juego que aún no ha salido no se puede comprar, así que en lugar del carrito lleva una estrella que abre su página de Steam. Steam no ofrece forma de añadirlo desde fuera ni de saber si lo hiciste, y por eso el botón no cambia nunca.
+- Los géneros se guardan siempre en inglés, como los da Steam, y solo se traducen al enseñarlos. El buscador acepta los dos nombres.
+
 ## Personalización
 
 Todo pasa en el móvil; no hay recomendación en servidor.
@@ -53,6 +57,8 @@ Todo pasa en el móvil; no hay recomendación en servidor.
 - **Exploración:** un 20 % de cada tanda se reserva para juegos fuera de tus gustos, con preferencia por los nuevos, y hay una cuota para indies recién salidos que aún no tienen reseñas.
 - **Populares:** los juegos que solo son populares ocupan como mucho el 20 % de cada tanda de «Para ti». Si no hubiera suficientes de lo demás para llenar la tanda, se permiten más; prefiero eso a un feed que se queda corto.
 - **«Descubrir»** es el mismo feed pero ordenado al revés: primero géneros que nunca has tocado, luego los que te gustan poco y al final los que rechazaste. «No me interesa» oculta el juego para siempre y baja el peso de sus géneros.
+- **Joyas ocultas:** juegos ya publicados, con entre 50 y 2.000 reseñas y al menos un 90 % positivas. Son lo que más me interesa enseñar, porque un superventas ya se descubre solo. Tienen su categoría y 3 de cada 20 sitios en «Para ti», empezando por las más cercanas a tus gustos. Sin esa reserva casi desaparecían en cuanto la app aprendía algo: en mis pruebas bajaban del 15 % al 1-6 %.
+- **Elegir géneros la primera vez.** De 1 a 3, o «Ahora no». Cada uno cuenta como un «me gusta» y se salta el arranque en frío, que ignora los gustos; dar solo los pesos no cambiaba nada. Con Carreras, Deportes y Casual, los juegos de esos géneros pasan del 37 % al 85 % de «Para ti». Quien ya usaba la app no ve la pregunta; está en Ajustes. El feed espera a leer el perfil para que la primera tanda ya siga la respuesta. Todo se queda en el móvil.
 - **Ocultar un juego no mueve el feed.** Lo que ocultas en una pestaña solo desaparece de la otra si aún no habías llegado a él. Quitar uno que ya habías pasado cambiaba el juego que estabas viendo, así que esos se quedan hasta que se vuelve a crear la lista.
 
 ## Búsqueda

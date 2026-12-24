@@ -29,6 +29,18 @@ export function applySignal(
   return { ...p, weights, signalCount: p.signalCount + 1 };
 }
 
+/** Genres picked by hand: each is worth at least a like, and they are enough to skip the cold start mix. */
+export function pickGenres(p: Profile, genres: string[], cfg: FeedConfig = FEED_CONFIG): Profile {
+  const weights = { ...p.weights };
+  for (const g of genres) weights[g] = Math.max(weights[g] ?? 0, cfg.pickedGenreWeight);
+  return { ...p, weights, signalCount: Math.max(p.signalCount, cfg.coldStartSignals) };
+}
+
+/** Nothing learned, seen or hidden: someone who has just installed the app. */
+export function isBlank(p: Profile): boolean {
+  return p.signalCount === 0 && p.seen.length === 0 && p.hidden.length === 0;
+}
+
 export function markSeen(p: Profile, appid: number, cfg: FeedConfig = FEED_CONFIG): Profile {
   const seen = [...p.seen.filter((x) => x !== appid), appid];
   return { ...p, seen: seen.slice(-cfg.seenLimit) };

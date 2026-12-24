@@ -181,7 +181,7 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
       const toasts = React.createElement(ToastProvider, { children: actions });
       const saved = React.createElement(SavedProvider, { store: memoryStore(), children: toasts });
       const cart = React.createElement(CartProvider, { store: cartStore ?? memoryStore(), children: saved });
-      const profile = React.createElement(ProfileProvider, { store: memoryStore(), children: cart });
+      const profile = React.createElement(ProfileProvider, { store: memoryStore({ 'genres:v1': '1' }), children: cart });
       const { GestureHandlerRootView } = require('react-native-gesture-handler') as typeof import('react-native-gesture-handler');
       const root = React.createElement(GestureHandlerRootView, { style: { flex: 1 }, children: profile });
       return React.createElement(SettingsProvider, { initial: enSettings, store: memoryStore(), children: root });

@@ -35,7 +35,21 @@ export const en = {
   share: 'Share',
   soundOn: 'Sound on',
   soundOff: 'Sound off',
-  reviews: (n: number) => `${n} reviews`,
+  /** `positive`: share of positive reviews, when Steam gives it. */
+  reviews: (n: number, positive?: number) => `${positive === undefined ? '' : `${positive}% positive · `}${n.toLocaleString('en')} reviews`,
+  hiddenGem: 'Hidden gem',
+  wishlist: 'Add to your Steam wishlist',
+  genresTitle: 'What do you like to play?',
+  genresHint: (n: number) => `Choose up to ${n} genres and "For you" will start with them.`,
+  genresStart: 'Start',
+  genresSkip: 'Not now',
+  genresSave: 'Save',
+  genresSaved: 'You will see more games of those genres',
+  genresSetting: 'Favourite genres',
+  genresSettingHint: 'Gives "For you" a push towards the genres you choose.',
+  deck: { 1: 'Steam Deck: Unsupported', 2: 'Steam Deck: Playable', 3: 'Steam Deck: Verified' },
+  /** Genres are English in the data; this is only how they are shown. */
+  genre: (name: string) => name,
   cartEmpty: 'Your cart is empty',
   cartEmptyHint: 'Tap 🛒 on a trailer or on a game page to add it.',
   save: 'Save',
@@ -126,7 +140,7 @@ export const en = {
     'too-many-requests': 'Too many attempts. Wait a moment and try again.',
     unknown: 'Something went wrong. Try again.',
   },
-  chips: { all: 'For you', sale: 'On sale', new: 'New', upcoming: 'Coming soon', popular: 'Popular' },
+  chips: { all: 'For you', sale: 'On sale', new: 'New', upcoming: 'Coming soon', popular: 'Popular', gems: 'Hidden gems' },
   searchPlaceholder: 'Search games…',
   onSteam: 'On Steam',
   notAvailableRegion: 'Not available in your region',
@@ -197,6 +211,14 @@ export const en = {
 
 export type Strings = typeof en;
 
+/** Steam's own names in Spanish; Casual, Indie and Free To Play are the same in both. */
+const GENRES_ES: Record<string, string> = {
+  Action: 'Acción', Adventure: 'Aventura', RPG: 'Rol', Simulation: 'Simulación', Strategy: 'Estrategia',
+  Sports: 'Deportes', Racing: 'Carreras', 'Massively Multiplayer': 'Multijugador masivo', 'Early Access': 'Acceso anticipado',
+  'Animation & Modeling': 'Animación y modelado', 'Audio Production': 'Producción de audio', 'Video Production': 'Producción de vídeo',
+  'Design & Illustration': 'Diseño e ilustración', Education: 'Educación', Utilities: 'Utilidades',
+};
+
 export const es: Strings = {
   free: 'Gratis',
   notInRegion: 'No disponible en tu región',
@@ -232,7 +254,19 @@ export const es: Strings = {
   share: 'Compartir',
   soundOn: 'Sonido activado',
   soundOff: 'Sonido desactivado',
-  reviews: (n: number) => `${n} reseñas`,
+  reviews: (n: number, positive?: number) => `${positive === undefined ? '' : `${positive}\u00a0% positivas · `}${n.toLocaleString('es')} reseñas`,
+  hiddenGem: 'Joya oculta',
+  wishlist: 'Añadir a deseados en Steam',
+  genresTitle: '¿A qué te gusta jugar?',
+  genresHint: (n: number) => `Elige hasta ${n} géneros y «Para ti» empezará por ahí.`,
+  genresStart: 'Empezar',
+  genresSkip: 'Ahora no',
+  genresSave: 'Guardar',
+  genresSaved: 'Verás más juegos de esos géneros',
+  genresSetting: 'Géneros favoritos',
+  genresSettingHint: 'Da un empujón en «Para ti» a los géneros que elijas.',
+  deck: { 1: 'Steam Deck: No compatible', 2: 'Steam Deck: Jugable', 3: 'Steam Deck: Verificado' },
+  genre: (name: string) => GENRES_ES[name] ?? name,
   cartEmpty: 'Tu carrito está vacío',
   cartEmptyHint: 'Toca 🛒 en un tráiler o en la ficha de un juego para añadirlo.',
   save: 'Guardar',
@@ -323,7 +357,7 @@ export const es: Strings = {
     'too-many-requests': 'Demasiados intentos. Espera un momento e inténtalo de nuevo.',
     unknown: 'Algo ha salido mal. Inténtalo de nuevo.',
   },
-  chips: { all: 'Para ti', sale: 'Ofertas', new: 'Nuevos', upcoming: 'Próximamente', popular: 'Populares' },
+  chips: { all: 'Para ti', sale: 'Ofertas', new: 'Nuevos', upcoming: 'Próximamente', popular: 'Populares', gems: 'Joyas ocultas' },
   searchPlaceholder: 'Buscar juegos…',
   onSteam: 'En Steam',
   notAvailableRegion: 'No disponible en tu región',

@@ -2,6 +2,8 @@ import type { KeyValueStore } from '../data/catalogClient';
 import { emptyProfile, type Profile } from './profile';
 
 const PROFILE_KEY = 'profile:v1';
+/** Present once the genre question was answered or skipped. */
+const GENRES_KEY = 'genres:v1';
 
 const isNumberArray = (x: unknown): x is number[] => Array.isArray(x) && x.every((n) => typeof n === 'number');
 
@@ -26,6 +28,14 @@ export async function loadProfile(store: KeyValueStore): Promise<Profile> {
   } catch {
     return emptyProfile();
   }
+}
+
+export async function wasAskedGenres(store: KeyValueStore): Promise<boolean> {
+  return (await store.getItem(GENRES_KEY)) !== null;
+}
+
+export async function saveAskedGenres(store: KeyValueStore): Promise<void> {
+  await store.setItem(GENRES_KEY, '1');
 }
 
 export async function saveProfile(store: KeyValueStore, p: Profile): Promise<void> {

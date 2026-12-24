@@ -292,6 +292,12 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.regionHint}>{copy.rotateSettingHint}</Text>
 
+        <Pressable style={styles.switchRow} onPress={() => router.push('/genres')} accessibilityRole="button" accessibilityLabel={copy.genresSetting} hitSlop={8}>
+          <Text style={styles.switchLabel}>{copy.genresSetting}</Text>
+          <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
+        </Pressable>
+        <Text style={styles.regionHint}>{copy.genresSettingHint}</Text>
+
         <Text style={styles.section}>{copy.about}</Text>
         <Text style={styles.hint}>{copy.legalNotice}</Text>
       </ScrollView>

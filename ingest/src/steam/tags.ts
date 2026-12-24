@@ -1,16 +1,15 @@
+import { ITEM_EXTRAS_REQUEST, itemDeck, itemReviews, type DeckRating, type ItemExtras, type ItemReviews } from '../../../shared/steam.js';
 import type { HttpClient } from '../http.js';
 
 export const TAG_BATCH = 50;
 export const TAGS_PER_GAME = 20;
-
-export interface ItemReviews { count: number; positive: number }
 
 export interface ItemTags {
   tagids: number[];
   descriptors: number[];
   /** null: Steam answered and gave no usable reviews. */
   reviews: ItemReviews | null;
-  deck?: 1 | 2 | 3;
+  deck?: DeckRating;
 }
 
 interface TagListResponse {
@@ -19,14 +18,12 @@ interface TagListResponse {
 
 interface GetItemsResponse {
   response?: {
-    store_items?: {
+    store_items?: (ItemExtras & {
       appid?: number;
       tagids?: number[];
       tags?: { tagid?: number; weight?: number }[];
       content_descriptorids?: number[];
-      reviews?: { summary_filtered?: { review_count?: number; percent_positive?: number } };
-      platforms?: { steam_deck_compat_category?: number };
-    }[];
+    })[];
   };
 }
 
@@ -44,7 +41,7 @@ export function itemsUrl(appids: number[], key?: string): string {
   const input = {
     ids: appids.map((appid) => ({ appid })),
     context: { language: 'english', country_code: 'US' },
-    data_request: { include_tag_count: TAGS_PER_GAME, include_reviews: true, include_platforms: true },
+    data_request: { include_tag_count: TAGS_PER_GAME, ...ITEM_EXTRAS_REQUEST },
   };
   return withKey(
     `https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`,
@@ -76,17 +73,6 @@ function orderedTagIds(item: StoreItem): number[] {
 
 type StoreItem = NonNullable<NonNullable<GetItemsResponse['response']>['store_items']>[number];
 
-function reviewsOf(item: StoreItem): ItemReviews | null {
-  const s = item.reviews?.summary_filtered;
-  if (typeof s?.review_count !== 'number' || typeof s.percent_positive !== 'number' || s.review_count <= 0) return null;
-  return { count: s.review_count, positive: s.percent_positive };
-}
-
-function deckOf(item: StoreItem): 1 | 2 | 3 | undefined {
-  const c = item.platforms?.steam_deck_compat_category;
-  return c === 1 || c === 2 || c === 3 ? c : undefined;
-}
-
 export async function fetchItemTags(
   http: HttpClient,
   appids: number[],
@@ -100,11 +86,11 @@ export async function fetchItemTags(
       if (typeof item?.appid !== 'number') continue;
       // neither field present: Steam gave no tag data, so leave it unconfirmed
       if (item.tags === undefined && item.tagids === undefined) continue;
-      const deck = deckOf(item);
+      const deck = itemDeck(item);
       out[item.appid] = {
         tagids: orderedTagIds(item).slice(0, TAGS_PER_GAME),
         descriptors: Array.isArray(item.content_descriptorids) ? item.content_descriptorids : [],
-        reviews: reviewsOf(item),
+        reviews: itemReviews(item),
         ...(deck !== undefined ? { deck } : {}),
       };
     }

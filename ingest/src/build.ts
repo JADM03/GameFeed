@@ -11,7 +11,8 @@ import { discoverAppIds } from './steam/search.js';
 import { fetchAppDetails, normalizeGame, parseSteamDate, type GameDetails, type SteamAppData } from './steam/details.js';
 import { fetchRegionPrices, fetchSaleEndDates } from './steam/prices.js';
 import { ADULT_TAG_NAMES, classifyQuality, hasAdultTags, isAdult } from './filters.js';
-import { fetchItemTags, fetchTagNames, TAG_BATCH, type ItemReviews } from './steam/tags.js';
+import { fetchItemTags, fetchTagNames, TAG_BATCH } from './steam/tags.js';
+import { extrasOf, type DeckRating, type ItemReviews } from '../../shared/steam.js';
 import { mergeHistory, type PriceHistory } from './history.js';
 
 const DAY_MS = 86_400_000;
@@ -33,7 +34,7 @@ export interface CachedTags {
   tags: string[];
   /** null: Steam gave none. Absent: cached before reviews were kept, so it is asked again. */
   reviews?: ItemReviews | null;
-  deck?: 1 | 2 | 3;
+  deck?: DeckRating;
 }
 
 export interface IngestState {
@@ -147,16 +148,9 @@ async function refreshTags(
   }
 }
 
-// The game with what the tags request says about it. Steam leaves the review count out of the details of many
-// games, so the one that comes with the tags wins when there is one.
+// The game with what the tags request says about it.
 function withItemData(details: GameDetails, cached: CachedTags | undefined): GameDetails {
-  const { reviews, deck } = cached ?? {};
-  return {
-    ...details,
-    tags: cached?.tags ?? [],
-    ...(reviews ? { reviewCount: reviews.count, positive: reviews.positive } : {}),
-    ...(deck !== undefined ? { deck } : {}),
-  };
+  return { ...details, tags: cached?.tags ?? [], ...extrasOf(cached?.reviews, cached?.deck) };
 }
 
 // Phase timing uses its own timer so the injectable details clock is untouched.

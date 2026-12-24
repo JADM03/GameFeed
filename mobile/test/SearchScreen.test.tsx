@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import type { CatalogGame } from '@shared/catalog';
-import { en as copy } from '../src/i18n/strings';
+import { en as copy, es } from '../src/i18n/strings';
 import { game } from './helpers';
 import { searchStore } from '../src/steam/storeApi';
 import { renderApp } from './routerHarness';
@@ -30,6 +30,13 @@ test('autofocuses the input and lists every category when blank', async () => {
   expect(screen.queryByText('Zelda Quest')).toBeNull();
 });
 
+test('hidden gems open the list and their category', async () => {
+  await renderApp('/search', { games: [...games, game({ appid: 12, name: 'Little One', isFree: true, reviewCount: 300, positive: 95 })] });
+  await fireEvent.press(await screen.findByRole('button', { name: copy.chips.gems }));
+  expect(screen).toHavePathname('/category/gems');
+  expect(await screen.findByText(copy.chips.gems)).toBeTruthy();
+});
+
 test('tapping a category opens /category/<key>', async () => {
   await openSearch();
   await fireEvent.press(screen.getByRole('button', { name: copy.chips.new }));
@@ -50,6 +57,13 @@ test('typing finds games and categories, and tapping a game opens the search fee
   expect(screen.queryByText(copy.categoriesTitle)).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Quest Zero' }));
   expect(screen).toHavePathname('/search-feed');
+});
+
+test('in Spanish a genre is found by either name', async () => {
+  const { search } = jest.requireActual('../src/feed/search') as typeof import('../src/feed/search');
+  const label = () => `${es.genre('Racing')} Racing`;
+  const args = { games: [], prices: { version: 1 as const, region: 'us', currency: 'USD', generatedAt: '', prices: {} }, platform: 'native' as const, categories: [{ kind: 'genre' as const, genre: 'Racing' }], label };
+  for (const q of ['carre', 'racing']) expect(search(q, args).categories).toHaveLength(1);
 });
 
 test('shows "No results for …"', async () => {

@@ -402,3 +402,21 @@ describe('plainText', () => {
     expect(plainText('&quot;a&quot; &#39;b&#39; &lt;c&gt;&nbsp;d')).toBe('"a" \'b\' <c> d');
   });
 });
+
+describe('reviews and Steam Deck of a live game', () => {
+  const live = (item: Json) => {
+    const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id, { recommendations: { total: 7 } }) } }), items: () => res(itemsBody([item])) });
+    return fetchLiveGame(5, 'us', 'english', { fetchFn: f.fn }).then((out) => ({ out, f }));
+  };
+  it('come with the tags, without another request', async () => {
+    const { out, f } = await live({ appid: 5, tagids: [1], reviews: { summary_filtered: { review_count: 1200, percent_positive: 96 } }, platforms: { steam_deck_compat_category: 2 } });
+    expect(out).toMatchObject({ kind: 'ok', game: { reviewCount: 1200, positive: 96, deck: 2 } });
+    expect(f.calls.filter((u) => u.includes('GetItems'))).toHaveLength(1);
+  });
+  it('without them the count of the details stays', async () => {
+    const { out } = await live({ appid: 5, tagids: [1] });
+    expect(out).toMatchObject({ kind: 'ok', game: { reviewCount: 7 } });
+    expect((out as { game: object }).game).not.toHaveProperty('positive');
+    expect((out as { game: object }).game).not.toHaveProperty('deck');
+  });
+});

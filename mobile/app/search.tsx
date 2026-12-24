@@ -33,7 +33,8 @@ export default function SearchScreen() {
   const result = useMemo(() => {
     if (!data) return { categories: [], games: [] };
     const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
-    const label = (f: FeedFilter) => (f.kind === 'genre' ? f.genre : copy.chips[f.kind]);
+    // A genre is found by the name on screen and by its English one.
+    const label = (f: FeedFilter) => (f.kind === 'genre' ? `${copy.genre(f.genre)} ${f.genre}` : copy.chips[f.kind]);
     return search(query, { games: data.catalog.games, prices: data.prices, platform, categories: buildCategories(data.catalog.games), label });
   }, [data, query, copy]);
 
@@ -57,7 +58,7 @@ export default function SearchScreen() {
         {blank && <Text style={styles.section}>{copy.categoriesTitle}</Text>}
         {empty && <Text style={styles.empty}>{copy.noResults(query.trim())}</Text>}
         {result.categories.map((f) => {
-          const label = f.kind === 'genre' ? f.genre : copy.chips[f.kind];
+          const label = f.kind === 'genre' ? copy.genre(f.genre) : copy.chips[f.kind];
           return (
             <Pressable key={filterKey(f)} style={styles.row} onPress={() => router.push(categoryHref(f))} accessibilityRole="button" accessibilityLabel={label}>
               <Text style={styles.rowText}>{label}</Text>

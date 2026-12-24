@@ -83,3 +83,12 @@ test('a pending price line shows nothing instead of the note', async () => {
   await render(<PriceLine game={g} currency="USD" pending />);
   expect(screen.queryByText('Not available in your region')).toBeNull();
 });
+
+test('a hidden gem says so before its genres', async () => {
+  await render(<GameOverlay game={{ ...g, reviewCount: 300, positive: 95 }} currency="USD" onInfo={jest.fn()} />);
+  expect(screen.getByText('Hidden gem')).toBeTruthy();
+});
+test('any other game does not', async () => {
+  await render(<GameOverlay game={{ ...g, reviewCount: 90000, positive: 95 }} currency="USD" onInfo={jest.fn()} />);
+  expect(screen.queryByText('Hidden gem')).toBeNull();
+});

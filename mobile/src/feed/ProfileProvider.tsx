@@ -2,8 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { KeyValueStore } from '../data/catalogClient';
-import { applySignal, emptyProfile, hide as hideIn, markSeen as markSeenIn, type Profile, type SignalKind } from './profile';
-import { loadProfile, saveProfile } from './profileStore';
+import { applySignal, emptyProfile, hide as hideIn, isBlank, markSeen as markSeenIn, pickGenres, type Profile, type SignalKind } from './profile';
+import { loadProfile, saveAskedGenres, saveProfile, wasAskedGenres } from './profileStore';
 
 const SAVE_DEBOUNCE_MS = 1000;
 const LEGACY_DISCOVER_KEY = 'discover:v1';
@@ -15,6 +15,10 @@ interface ProfileContextValue {
   record(kind: SignalKind, genres: string[]): void;
   markSeen(appid: number): void;
   hide(appid: number): void;
+  /** True for someone new who has not been asked which genres they like yet. */
+  askGenres: boolean;
+  /** Takes the genres picked by hand (none: the question was skipped) and does not ask again. */
+  chooseGenres(genres: string[]): void;
 }
 
 const ProfileContext = createContext<ProfileContextValue | null>(null);
@@ -25,6 +29,7 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
   const storeRef = useRef<KeyValueStore>(store ?? AsyncStorage);
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [loaded, setLoaded] = useState(false);
+  const [askGenres, setAskGenres] = useState(false);
   // Updates made before the stored profile has loaded are replayed on top of it.
   const pending = useRef<Update[] | null>([]);
 
@@ -34,8 +39,11 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
     storeRef.current.removeItem(LEGACY_DISCOVER_KEY).catch(() => {});
     loadProfile(storeRef.current)
       .catch(() => emptyProfile())
-      .then((loaded) => {
+      // If it cannot be known whether they were asked, they are not bothered.
+      .then(async (loaded) => ({ loaded, ask: isBlank(loaded) && !(await wasAskedGenres(storeRef.current).catch(() => true)) }))
+      .then(({ loaded, ask }) => {
         if (cancelled) return;
+        setAskGenres(ask);
         const updates = pending.current ?? [];
         pending.current = null;
         setProfile(updates.reduce((p, u) => u(p), loaded));
@@ -74,9 +82,14 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
   const record = useCallback((kind: SignalKind, genres: string[]) => update((p) => applySignal(p, kind, genres)), [update]);
   const markSeen = useCallback((appid: number) => update((p) => markSeenIn(p, appid)), [update]);
   const hide = useCallback((appid: number) => update((p) => hideIn(p, appid)), [update]);
+  const chooseGenres = useCallback((genres: string[]) => {
+    if (genres.length > 0) update((p) => pickGenres(p, genres));
+    setAskGenres(false);
+    saveAskedGenres(storeRef.current).catch(() => {});
+  }, [update]);
   const value = useMemo(
-    () => ({ profile, loaded, record, markSeen, hide }),
-    [profile, loaded, record, markSeen, hide],
+    () => ({ profile, loaded, record, markSeen, hide, askGenres, chooseGenres }),
+    [profile, loaded, record, markSeen, hide, askGenres, chooseGenres],
   );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;

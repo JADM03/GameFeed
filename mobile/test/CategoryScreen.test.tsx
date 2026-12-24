@@ -69,7 +69,7 @@ test('a failed load shows the error state with a back button', async () => {
 });
 
 test('watching here changes the profile while the For you list and its position stay the same', async () => {
-  const profileStore = memoryStore();
+  const profileStore = memoryStore({ 'genres:v1': '1' });
   const { unmount } = await renderApp('/', { profileStore });
   const forYou = await screen.findByTestId('feed-list');
   await fireEvent(forYou, 'layout', layout);

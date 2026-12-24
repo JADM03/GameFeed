@@ -23,7 +23,7 @@ jest.mock('expo-router', () => ({
 const catalogWithoutUpcoming = catalog.filter((g) => !g.comingSoon);
 const pricesUs: RegionPrices = { ...prices, region: 'us', currency: 'USD' };
 
-function renderFeedScreen({ catalog: games, fetchFn, profileStore = memoryStore() }: { catalog: CatalogGame[]; fetchFn?: typeof fetch; profileStore?: KeyValueStore }) {
+function renderFeedScreen({ catalog: games, fetchFn, profileStore = memoryStore({ 'genres:v1': '1' }) }: { catalog: CatalogGame[]; fetchFn?: typeof fetch; profileStore?: KeyValueStore }) {
   const routes = { '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games }, '/prices/us.json': pricesUs };
   return render(
     <CatalogDataProvider region="us" deps={{ fetchFn: fetchFn ?? fakeFetch(routes), store: memoryStore() }}>

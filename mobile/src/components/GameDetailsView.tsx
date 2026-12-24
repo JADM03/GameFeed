@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform as RNPlatform, Pressable, ScrollView, Style
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { pickSource, type Platform } from '../feed/eligibility';
+import { isGem } from '../feed/filters';
 import { useMute } from '../feed/MuteProvider';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { usePlaybackPaused } from '../feed/useAppActive';
@@ -26,12 +27,13 @@ import { SaveButton } from './SaveButton';
 import { SteamButton } from './SteamButton';
 import { ShareButton } from './ShareButton';
 import { useToast } from './Toast';
-import { PriceLine } from './GameOverlay';
+import { GemTag, PriceLine } from './GameOverlay';
 import { PausedControls } from './PausedControls';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
 import { TrailerAccess } from './TrailerAccess';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
+import { WishlistButton } from './WishlistButton';
 
 const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
 
@@ -183,17 +185,19 @@ function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, 
       <View style={styles.body}>
         <Text style={styles.name}>{game.name}</Text>
         <PriceLine game={game} price={price} currency={currency} size="lg" pending={store.status === 'loading'} />
+        <Marks game={game} />
         <View testID="details-actions" style={styles.actionRow}>
-          {sellable && <CartButton game={game} price={price} currency={currency} variant="icon" />}
+          {sellable && !game.comingSoon && <CartButton game={game} price={price} currency={currency} variant="icon" />}
           <SaveButton game={game} variant="tile" />
           <LikeButton game={game} variant="tile" />
           <CommentButton game={game} variant="tile" />
           <ShareButton game={game} variant="tile" />
           <SteamButton appid={game.appid} />
         </View>
+        {game.comingSoon && <WishlistButton game={game} variant="row" />}
         {game.releaseDateRaw !== '' && <Text style={styles.meta}>{game.releaseDateRaw}</Text>}
-        {!game.comingSoon && <Text style={styles.meta}>{copy.reviews(game.reviewCount)}</Text>}
-        <Tags items={game.genres} />
+        {!game.comingSoon && <Text style={styles.meta}>{copy.reviews(game.reviewCount, game.positive)}</Text>}
+        <Tags items={game.genres.map(copy.genre)} />
         <Tags items={game.categories} muted />
         <StoreSections store={store} />
       </View>
@@ -285,6 +289,26 @@ function StoreSections({ store }: { store: ReturnType<typeof useStoreDetails> })
   );
 }
 
+const DECK_COLORS = { 1: 'rgba(255,255,255,0.5)', 2: '#facc15', 3: '#4ade80' } as const;
+
+/** «Hidden gem» and Steam's Deck rating, for the games that have them. */
+function Marks({ game }: { game: CatalogGame }) {
+  const copy = useCopy();
+  const gem = isGem(game);
+  if (!gem && game.deck === undefined) return null;
+  return (
+    <View style={styles.marks}>
+      {gem && <GemTag />}
+      {game.deck !== undefined && (
+        <View style={styles.deck}>
+          <Ionicons name="game-controller-outline" size={18} color={DECK_COLORS[game.deck]} />
+          <Text style={[styles.deckText, { color: DECK_COLORS[game.deck] }]}>{copy.deck[game.deck]}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 function Tags({ items, muted = false }: { items: string[]; muted?: boolean }) {
   if (items.length === 0) return null;
   return (
@@ -305,6 +329,9 @@ const styles = StyleSheet.create({
   timeline: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   body: { padding: 16, gap: 10 },
   name: { color: '#fff', fontSize: 24, fontWeight: '700' },
+  marks: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  deck: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  deckText: { fontSize: 14, fontWeight: '600' },
   actionRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 },
   tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   tileOn: { borderWidth: 1, borderColor: '#a4d007' },
