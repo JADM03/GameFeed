@@ -29,6 +29,7 @@ Built with React Native, Expo, TypeScript and Firebase.
 - **Saved games and folders.** To put games aside without buying them.
 - **Cart and "Add all".** Steam has no public API to fill its cart, so the app takes you to the official store, game by game, in a built-in browser. It never touches your Steam session.
 - **Profile, likes, comments and chat.** Accounts with a verified email choose a unique username, like and comment on games, and talk one to one, with blocking.
+- **Reports and moderation.** Comments and messages can be reported; three reports fold a comment until a moderator reviews it from the app. Hate speech is covered by default.
 - **Region and language.** Prices in 13 regions, and the app in English and Spanish.
 
 ## How it works

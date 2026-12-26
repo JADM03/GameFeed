@@ -31,6 +31,7 @@ Hecha con React Native, Expo, TypeScript y Firebase.
 - **Perfil, likes y Compartir.** Las cuentas con el correo verificado eligen un nombre de usuario único. Cada tráiler tiene un corazón con el número de likes de todos, y un botón para compartir el juego con su enlace de Steam. Los likes empujan un poco «Para ti», sin pasar por encima de tus gustos.
 - **Comentarios.** Cada juego tiene su hilo, con respuestas y likes en cada comentario. Se leen sin cuenta; para escribir hace falta una con el correo verificado.
 - **Chat.** Conversaciones uno a uno entre cuentas con el correo verificado, buscando a la otra persona por su `@nombre`, con punto de no leídos y opción de bloquear. Desde «Compartir» se manda un juego a alguien de tus conversaciones.
+- **Denuncias y moderación.** Los comentarios y mensajes se pueden denunciar. Con tres denuncias un comentario queda plegado hasta que alguien lo revisa desde la propia app. Los insultos de odio salen tapados, y se puede cambiar en Ajustes.
 - **Verificar el correo.** Al registrarme me llega un correo de verificación. Hasta que lo confirmo, la cuenta funciona como una anónima: no puedo dar like, comentar ni chatear, y la app me lo dice con un botón a Ajustes.
 - **Región e idioma.** Precios en 13 regiones y la app en inglés y español.
 

@@ -60,6 +60,17 @@ Las reglas solo dejan reservar un nombre, dar like, comentar o chatear a las cue
 1. Vuelvo a publicar `firebase/firestore.rules`: Firestore → Reglas → pegar el archivo entero → Publicar.
 2. En **Authentication → Templates → Email address verification** elijo el idioma de la plantilla (**Template language**), para que el correo de verificación llegue en el idioma de la app.
 
+## Nombrar a quien modera
+
+Las denuncias solo las lee una cuenta que esté en la colección `moderators`. Nadie puede añadirse desde la app: se hace a mano en la consola.
+
+1. En Authentication → Usuarios busco mi correo y copio el «UID de usuario».
+2. En Firestore → Datos pulso «Iniciar colección» y pongo `moderators` como ID de la colección.
+3. En «ID del documento» pego el UID. Firebase pide un campo: pongo `activo`, tipo `boolean`, valor `true` (la app solo mira que el documento exista).
+4. Guardo, cierro la app del todo y la abro otra vez. En Ajustes aparece «Denuncias».
+
+Para inhabilitar a alguien: Authentication → Usuarios → busco el identificador que sale en la denuncia → menú de los tres puntos → «Inhabilitar cuenta». Puede tardar hasta una hora en notarse, lo que dura su sesión ya abierta.
+
 ## Crear el índice de comentarios
 
 Los comentarios se ordenan por likes y por fecha, y Firestore necesita un índice compuesto para esa consulta. Sin él, la hoja de comentarios da error al abrirse.
