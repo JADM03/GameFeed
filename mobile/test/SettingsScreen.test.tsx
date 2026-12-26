@@ -5,7 +5,8 @@ import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { en, es } from '../src/i18n/strings';
 import { useSettings } from '../src/settings/SettingsProvider';
 import { IdentityProvider } from '../src/social/IdentityProvider';
-import { fakeAppState, fakeAuthService, fakeFetch, fakeIdentityRemote, game, memoryStore, pricesUs, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
+import { ReportsContext, type ReportsApi } from '../src/social/ReportsProvider';
+import { fakeAppState, fakeAuthService, fakeFetch, fakeIdentityRemote, fakeReports, game, memoryStore, pricesUs, renderWithSettings, type FakeAuthService, type FakeIdentityRemote } from './helpers';
 
 const mockBack = jest.fn();
 const mockPush = jest.fn();
@@ -19,7 +20,7 @@ function Probe() {
   return null;
 }
 
-function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true, remote: FakeIdentityRemote = fakeIdentityRemote(), extra: React.ReactNode = null) {
+function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true, remote: FakeIdentityRemote = fakeIdentityRemote(), extra: React.ReactNode = null, reports: ReportsApi = fakeReports) {
   const fetchFn = fakeFetch({ '/catalog.json': { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: [game()] }, '/prices/us.json': pricesUs });
   return renderWithSettings(
     <AuthProvider service={enabled ? svc : undefined} enabled={enabled}>
@@ -27,7 +28,7 @@ function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true
         <Probe />
         {extra}
         <IdentityProvider remote={remote}>
-          <SettingsScreen />
+          <ReportsContext.Provider value={reports}><SettingsScreen /></ReportsContext.Provider>
         </IdentityProvider>
       </CatalogDataProvider>
     </AuthProvider>,
@@ -72,6 +73,25 @@ test('favourite genres open their own screen', async () => {
   await renderSettings();
   await fireEvent.press(await screen.findByRole('button', { name: en.genresSetting }));
   expect(mockPush).toHaveBeenCalledWith('/genres');
+});
+
+test('covering offensive words is on and can be turned off', async () => {
+  await renderSettings();
+  const toggle = await screen.findByTestId('settings-offensive');
+  expect(toggle.props.value).toBe(true);
+  await fireEvent(toggle, 'valueChange', false);
+  expect(screen.getByTestId('settings-offensive').props.value).toBe(false);
+});
+test('Reports only shows to a moderator', async () => {
+  await renderSettings();
+  await screen.findByTestId('settings-offensive');
+  expect(screen.queryByRole('button', { name: en.reportsTitle })).toBeNull();
+  const check = jest.fn();
+  await screen.unmount();
+  await renderSettings(undefined, true, undefined, null, { ...fakeReports, moderator: true, checkModerator: check });
+  await fireEvent.press(await screen.findByRole('button', { name: en.reportsTitle }));
+  expect(check).toHaveBeenCalled();
+  expect(mockPush).toHaveBeenLastCalledWith('/reports');
 });
 
 test('the rotate switch reflects and changes the setting', async () => {

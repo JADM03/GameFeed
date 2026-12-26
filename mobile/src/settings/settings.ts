@@ -13,6 +13,8 @@ export interface Settings {
   languageChosen: boolean;
   /** Local only (never sent to the account): open the trailer full screen when the phone is turned sideways. */
   rotateToFullscreen: boolean;
+  /** Local only: cover offensive words in names, comments and messages. */
+  hideOffensive: boolean;
 }
 
 /** The settings fields stored in users/{uid}; any may be missing. */
@@ -49,6 +51,7 @@ export function defaultSettings(env: { timeZone?: string | null; regionCode?: st
     regionChosen: false,
     languageChosen: false,
     rotateToFullscreen: true,
+    hideOffensive: true,
   };
 }
 
@@ -71,6 +74,7 @@ export async function loadSettings(store: KeyValueStore, fallback: Settings): Pr
       regionChosen: s.regionChosen,
       languageChosen,
       rotateToFullscreen: s.rotateToFullscreen !== false,
+      hideOffensive: s.hideOffensive !== false,
     };
   } catch {
     return fallback;
@@ -89,7 +93,7 @@ export async function saveSettings(store: KeyValueStore, s: Settings): Promise<v
 export function reconcileSettings(local: Settings, remote: RemoteSettings | null): { next: Settings; push: RemoteSettings | null } {
   const region = pick(local.region, local.regionChosen, remote?.region, remote?.regionChosen === true);
   const language = pick(local.language, local.languageChosen, remote?.language, remote?.languageChosen === true);
-  const next: Settings = { version: 1, region: region.value, regionChosen: region.chosen, language: language.value, languageChosen: language.chosen, rotateToFullscreen: local.rotateToFullscreen };
+  const next: Settings = { version: 1, region: region.value, regionChosen: region.chosen, language: language.value, languageChosen: language.chosen, rotateToFullscreen: local.rotateToFullscreen, hideOffensive: local.hideOffensive };
   const push = region.write || language.write
     ? { region: next.region, language: next.language, regionChosen: next.regionChosen, languageChosen: next.languageChosen }
     : null;

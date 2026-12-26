@@ -9,7 +9,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { KeyValueStore } from '../data/catalogClient';
 import { useCopy } from '../settings/SettingsProvider';
 import { firestoreIdentityRemote, type IdentityRemote } from './identityRemote';
-import { normalizeUsername, UsernameFormatError, UsernameTakenError, usernameProblem } from './username';
+import { newUsernameProblem, normalizeUsername, UsernameFormatError, UsernameTakenError } from './username';
 
 export interface Identity {
   /** 'none' for anonymous (or no) sessions, 'loading' while the profile is read, 'ready' once the name is known. */
@@ -125,7 +125,7 @@ export function IdentityProvider({ remote, store, children }: { remote?: Identit
 
   const rename = useCallback(async (raw: string) => {
     const name = normalizeUsername(raw);
-    const problem = usernameProblem(name);
+    const problem = newUsernameProblem(name);
     if (problem) throw new UsernameFormatError(problem);
     const who = uidRef.current;
     if (!who) throw new AuthError('unknown');
@@ -160,7 +160,7 @@ export function IdentityProvider({ remote, store, children }: { remote?: Identit
 
   const register = useCallback(async (email: string, password: string, raw: string) => {
     const name = normalizeUsername(raw);
-    const problem = usernameProblem(name);
+    const problem = newUsernameProblem(name);
     if (problem) throw new UsernameFormatError(problem);
     if (!(await getRemote().isAvailable(name))) throw new UsernameTakenError();
     const who = sessionUid.current;

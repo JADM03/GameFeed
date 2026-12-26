@@ -25,3 +25,12 @@ describe('commentsFromDocs', () => {
     expect(commentsFromDocs(docs, null).map((c) => c.id)).toEqual(['A_6']);
   });
 });
+
+describe('reports of a comment', () => {
+  it('are read when there are some and no moderator said it is fine', () => {
+    const of = (over: object) => commentsFromDocs([{ id: 'A_1', data: { ...base, ...over } }], null)[0].reports;
+    expect(of({ reports: 3 })).toBe(3);
+    expect(of({ reports: 3, reviewed: true })).toBeUndefined();
+    expect(of({})).toBeUndefined();
+  });
+});

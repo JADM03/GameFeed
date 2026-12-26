@@ -1,4 +1,6 @@
-export type UsernameProblem = 'length' | 'chars';
+import { isOffensiveName } from './offensive';
+
+export type UsernameProblem = 'length' | 'chars' | 'offensive';
 
 const FORMAT = /^[a-z0-9_]+$/;
 export const MIN_USERNAME = 3;
@@ -16,6 +18,11 @@ export function usernameProblem(name: string): UsernameProblem | null {
   return null;
 }
 
+/** The same for a name somebody is about to take: it cannot be offensive either. */
+export function newUsernameProblem(name: string): UsernameProblem | null {
+  return usernameProblem(name) ?? (isOffensiveName(name) ? 'offensive' : null);
+}
+
 /** The name is already reserved by someone else. */
 export class UsernameTakenError extends Error {
   constructor() {
@@ -24,7 +31,7 @@ export class UsernameTakenError extends Error {
   }
 }
 
-/** The name does not pass usernameProblem. */
+/** The name does not pass newUsernameProblem. */
 export class UsernameFormatError extends Error {
   constructor(public problem: UsernameProblem) {
     super(`username-${problem}`);

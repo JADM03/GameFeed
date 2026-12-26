@@ -5,7 +5,7 @@ import { useToast } from '../src/components/Toast';
 import { en as copy } from '../src/i18n/strings';
 import { relativeTime, type CommentItem } from '../src/social/comments';
 import type { ThreadApi } from '../src/social/CommentsProvider';
-import { renderWithSettings as render } from './helpers';
+import { fakeChat, fakeReports, renderWithSettings as render } from './helpers';
 import { unreachableButtons } from './a11y';
 import { OverlayProbe, overlayOpen } from './OverlayProbe';
 
@@ -19,6 +19,10 @@ jest.mock('../src/social/CommentsProvider', () => ({
   useComments: () => ({ open: jest.fn(), close: mockClose, target: mockTarget, countFor: () => mockCatalogCount }),
   useCommentThread: () => mockThread,
 }));
+let mockReports: Record<string, any>;
+jest.mock('../src/social/ReportsProvider', () => ({ ...jest.requireActual('../src/social/ReportsProvider'), useReports: () => mockReports }));
+let mockChat: Record<string, any>;
+jest.mock('../src/social/ChatProvider', () => ({ ...jest.requireActual('../src/social/ChatProvider'), useChat: () => mockChat }));
 jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => mockSession }));
 
 const NOW = Date.now();
@@ -36,7 +40,8 @@ function thread(over: Partial<ThreadApi> = {}): ThreadApi {
 const open = async (over: Partial<ThreadApi> = {}) => {
   mockTarget = { appid: 7, name: 'Hades' };
   mockThread = thread(over);
-  await render(<CommentsSheet />);
+  // Inside a View as in the app: right next to the notices, a modal view would hide them from screen readers.
+  await render(<View><CommentsSheet /></View>);
   return mockThread;
 };
 const send = () => screen.getByLabelText(copy.send);
@@ -45,7 +50,7 @@ const disabled = (n: { props: Record<string, any> }) => !!(n.props.accessibility
 
 const skipped = () => jest.fn((..._a: unknown[]) => Promise.resolve('skipped' as const));
 
-beforeEach(() => { mockClose.mockReset(); mockCatalogCount = 0; mockSession = { uid: 'me', anonymous: false, verified: true }; });
+beforeEach(() => { mockReports = { ...fakeReports, canReport: jest.fn(() => true), report: jest.fn(async () => true) }; mockChat = { ...fakeChat, requireAccount: () => true, setBlocked: jest.fn(async () => {}) }; mockClose.mockReset(); mockCatalogCount = 0; mockSession = { uid: 'me', anonymous: false, verified: true }; });
 
 test('shows the title with the count and closes with the X and with a tap on the backdrop', async () => {
   await open({ count: 2, items: [item('a')] });
@@ -305,7 +310,7 @@ test('while the sheet is open a screen reader does not reach what is behind', as
   expect(screen.getByTestId('comments-overlay').props.accessibilityViewIsModal).toBe(true);
 });
 
-test('long press on someone else comment does nothing', async () => {
+test('long press on someone else comment does not offer to delete it', async () => {
   await open({ items: [item('a')] });
   await act(async () => { fireEvent(screen.getByText('text a'), 'longPress'); });
   expect(screen.queryByText(copy.deleteCommentConfirm)).toBeNull();
@@ -394,4 +399,79 @@ test('an open sheet counts as an open overlay, and closing it releases it', asyn
   mockTarget = null;
   await screen.rerender(<><OverlayProbe /><View><CommentsSheet /></View></>);
   expect(overlayOpen()).toBe(false);
+});
+
+describe('reporting', () => {
+  const report = async (reason: string) => {
+    await fireEvent.press(screen.getByLabelText(copy.commentOptions));
+    await fireEvent.press(screen.getByLabelText(copy.report));
+    await fireEvent.press(screen.getByLabelText(reason));
+    await act(async () => {});
+  };
+
+  test('the options of a comment report it with a reason and then offer to block its author', async () => {
+    await open({ items: [item('A_1', { uid: 'A' })] });
+    await report(copy.reportReasons.abuse);
+    expect(mockReports.report).toHaveBeenCalledWith({ kind: 'comment', appid: 7, cid: 'A_1', rid: '', author: 'A', username: 'ana', text: 'text A_1' }, 'abuse');
+    expect(screen.getByText(copy.reportThanks)).toBeTruthy();
+    await fireEvent.press(screen.getByText(copy.chatBlock));
+    expect(mockChat.setBlocked).toHaveBeenCalledWith('A_me', true);
+    await act(async () => {});
+    expect(screen.getByText(copy.userBlocked('ana'))).toBeTruthy();
+  });
+
+  test('a reply is reported under its comment', async () => {
+    await open({ items: [item('me_1', { uid: 'me', replies: 1 })], repliesShown: () => true, repliesOf: () => [item('B_2', { uid: 'B', parent: 'me_1' })] });
+    await fireEvent.press(screen.getAllByLabelText(copy.commentOptions)[1]);
+    await fireEvent.press(screen.getByLabelText(copy.report));
+    await fireEvent.press(screen.getByLabelText(copy.reportReasons.spam));
+    expect(mockReports.report).toHaveBeenCalledWith(expect.objectContaining({ cid: 'me_1', rid: 'B_2', author: 'B' }), 'spam');
+  });
+
+  test('a failed report says so', async () => {
+    mockReports.report = jest.fn(async () => false);
+    await open({ items: [item('A_1', { uid: 'A' })] });
+    await report(copy.reportReasons.other);
+    expect(screen.getByText(copy.reportFailed)).toBeTruthy();
+  });
+
+  test('without an account the reasons never open, and Settings closes the sheet first', async () => {
+    mockReports.canReport = jest.fn((leave: () => void) => { leave(); return false; });
+    await open({ items: [item('A_1', { uid: 'A' })] });
+    await fireEvent.press(screen.getByLabelText(copy.commentOptions));
+    await fireEvent.press(screen.getByLabelText(copy.report));
+    expect(screen.queryByLabelText(copy.reportReasons.spam)).toBeNull();
+    expect(mockClose).toHaveBeenCalled();
+  });
+
+  test('your own comment only offers to delete it', async () => {
+    await open({ items: [item('me_1', { uid: 'me' })] });
+    await fireEvent.press(screen.getByLabelText(copy.commentOptions));
+    expect(screen.queryByLabelText(copy.report)).toBeNull();
+    expect(screen.getByText(copy.deleteCommentConfirm)).toBeTruthy();
+  });
+
+  test('what you reported and what blocked people wrote does not show, replies included', async () => {
+    mockReports.hidden = (key: string) => key === 'c_7_A_1' || key === 'c_7_C_1_A_5';
+    mockChat.hides = (uid: string) => uid === 'B';
+    await open({
+      items: [item('A_1', { uid: 'A' }), item('B_1', { uid: 'B' }), item('C_1', { uid: 'C', replies: 3 })],
+      repliesShown: (id) => id === 'C_1', repliesOf: (id) => (id === 'C_1' ? [item('A_5', { uid: 'A', parent: 'C_1' }), item('B_2', { uid: 'B', parent: 'C_1' }), item('D_1', { uid: 'D', parent: 'C_1' })] : []),
+    });
+    expect(['A_1', 'B_1', 'C_1', 'A_5', 'B_2', 'D_1'].filter((id) => screen.queryByText(`text ${id}`) !== null)).toEqual(['C_1', 'D_1']);
+  });
+
+  test('three reports fold a comment for everyone until it is opened', async () => {
+    await open({ items: [item('A_1', { uid: 'A', reports: 3 }), item('B_1', { uid: 'B', reports: 2 })] });
+    expect(screen.queryByText('text A_1')).toBeNull();
+    expect(screen.getByText('text B_1')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText(copy.commentReported));
+    expect(screen.getByText('text A_1')).toBeTruthy();
+  });
+});
+
+test('offensive words are covered in comments and names', async () => {
+  await open({ items: [item('A_1', { uid: 'A', username: 'el_subnormal', text: 'vaya subnormal' })] });
+  expect(screen.getByText('vaya ••••')).toBeTruthy();
+  expect(screen.getByText('@el_••••')).toBeTruthy();
 });

@@ -7,7 +7,7 @@ import { useToast } from '../components/Toast';
 import { useProfile } from '../feed/ProfileProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import {
-  CHAT_PAGE, MESSAGE_GAP_MS, READ_THROTTLE_MS, isUnread, otherMember, validMessageText,
+  CHAT_PAGE, MESSAGE_GAP_MS, READ_THROTTLE_MS, chatIdFor, isUnread, otherMember, validMessageText,
   type ChatMessage, type ChatSummary, type SharedGame,
 } from './chat';
 import { firestoreChatRemote, type ChatRemote, type OutgoingMessage } from './chatRemote';
@@ -42,6 +42,8 @@ export interface ChatApi {
   blocked(chatId: string): boolean;
   /** Rejects when the write fails. */
   setBlocked(chatId: string, on: boolean): Promise<void>;
+  /** Whether you blocked this person; false until known (everyone you blocked is read once per session, the first time). */
+  hides(uid: string): boolean;
 }
 
 export interface ConversationApi {
@@ -78,6 +80,7 @@ interface Scope {
   blocks: Map<string, boolean>;
   askedBlocks: Set<string>;
   blockBusy: Set<string>;
+  askedAllBlocks: boolean;
 }
 
 interface Internal {
@@ -105,7 +108,7 @@ const sessionKeyOf = (s: { uid: string; anonymous: boolean; verified: boolean } 
   (s ? `${s.anonymous ? 'a' : s.verified ? 'r' : 'u'}:${s.uid}` : '');
 const newScope = (key: string): Scope => ({
   key, names: new Map(), askedNames: new Set(), seq: new Map(), seqReads: new Map(), lastSent: new Map(),
-  lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(), blockBusy: new Set(),
+  lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(), blockBusy: new Set(), askedAllBlocks: false,
 });
 const isMember = (chatId: string, uid: string) => chatId.split('_').includes(uid);
 // currentState can be 'unknown' (or unset) right at startup. Only 'background' pauses: 'inactive' is the app switcher or
@@ -330,6 +333,23 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
       return false;
     },
     setBlocked,
+    hides: (who) => {
+      if (uid === null) return false;
+      const scope = getScope();
+      if (!scope.askedAllBlocks) {
+        scope.askedAllBlocks = true;
+        getRemote().blockedUsers(uid).then(
+          (all) => {
+            if (getScope() !== scope) return;
+            // What was blocked or unblocked meanwhile is newer than this answer.
+            for (const other of all) if (!scope.blocks.has(chatIdFor(uid, other))) scope.blocks.set(chatIdFor(uid, other), true);
+            bump();
+          },
+          () => { scope.askedAllBlocks = false; },
+        );
+      }
+      return scope.blocks.get(chatIdFor(uid, who)) === true;
+    },
     // A new version gives a new value, so consumers read the names and blocks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [canChat, list, inboxReady, inboxError, retryInbox, uid, requireAccount, findUser, sendGame, setBlocked, getScope, getRemote, bump, version]);

@@ -22,6 +22,7 @@ import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider'
 import { IdentityProvider } from '../src/social/IdentityProvider';
 import { ChatProvider } from '../src/social/ChatProvider';
 import { CommentsProvider } from '../src/social/CommentsProvider';
+import { ReportsProvider } from '../src/social/ReportsProvider';
 import { ShareSheetProvider } from '../src/social/ShareSheetProvider';
 import { LikesProvider } from '../src/social/LikesProvider';
 
@@ -58,6 +59,7 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                 <ToastProvider>
                   <SaveActionProvider>
                     <IdentityProvider>
+                     <ReportsProvider>
                       <LikesProvider>
                         <CommentsProvider>
                           <ChatProvider>
@@ -75,6 +77,7 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                           </ChatProvider>
                         </CommentsProvider>
                       </LikesProvider>
+                     </ReportsProvider>
                     </IdentityProvider>
                   </SaveActionProvider>
                 </ToastProvider>

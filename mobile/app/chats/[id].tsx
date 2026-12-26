@@ -8,9 +8,14 @@ import { ActionMenu, type MenuSpec } from '../../src/components/ActionMenu';
 import { Avatar } from '../../src/components/Avatar';
 import { ChatBubble } from '../../src/components/ChatBubble';
 import { ChatLoadError } from '../../src/components/ChatLoadError';
+import { useToast } from '../../src/components/Toast';
+import { useReporting } from '../../src/components/useReporting';
 import { useCopy } from '../../src/settings/SettingsProvider';
 import { isChatMember, MAX_MESSAGE, otherMember, validMessageText, type ChatMessage } from '../../src/social/chat';
 import { useChat, useConversation } from '../../src/social/ChatProvider';
+import { messageKey } from '../../src/social/reports';
+import { useReports } from '../../src/social/ReportsProvider';
+import { useMask } from '../../src/social/useMask';
 
 export { ErrorBoundary } from '../../src/components/ScreenError';
 
@@ -30,10 +35,16 @@ export default function Conversation() {
   const me = session?.uid ?? '';
   const valid = chat.canChat && isChatMember(chatId, me);
   const conv = useConversation(valid ? chatId : null);
-  const name = valid ? chat.nameOf(otherMember(chatId, me)) : null;
+  const mask = useMask();
+  const username = valid ? chat.nameOf(otherMember(chatId, me)) : null;
+  const name = username === null ? null : mask(username);
   const blocked = chat.blocked(chatId);
   const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState<MenuSpec | null>(null);
+  const toast = useToast();
+  const { report } = useReporting(setMenu);
+  const reports = useReports();
+  const reportMessage = (m: ChatMessage) => report({ kind: 'message', chatId, mid: m.id, author: m.from, username: username ?? '', text: m.text });
   const inFlight = useRef(false);
   // Shown as a disabled Send while a message is on its way (the ref guards a double tap before the next render).
   const [sending, setSending] = useState(false);
@@ -70,15 +81,16 @@ export default function Conversation() {
     title: name ? `@${name}` : '…',
     actions: [blocked
       ? { label: copy.chatUnblock, onPress: () => { chat.setBlocked(chatId, false).catch(() => {}); } }
-      : { label: copy.chatBlock, destructive: true, onPress: () => { chat.setBlocked(chatId, true).catch(() => {}); } }],
+      : { label: copy.chatBlock, destructive: true, onPress: () => { chat.setBlocked(chatId, true).catch(() => {}); } },
+    { label: copy.report, destructive: true, onPress: () => toast.show(copy.chatReportHint) }],
   });
 
   // Newest first, because the list is inverted (the newest sits at the bottom).
-  const data = [...conv.messages].reverse();
+  const data = conv.messages.filter((m) => !reports.hidden(messageKey(chatId, m.id))).reverse();
   const renderItem = ({ item, index }: { item: ChatMessage; index: number }) => {
     const newer = data[index - 1];
     const showTime = !newer || newer.from !== item.from || newer.createdAt - item.createdAt > CLUSTER_MS;
-    return <ChatBubble message={item} mine={item.from === me} showTime={showTime} onRetry={conv.retry} />;
+    return <ChatBubble message={item} mine={item.from === me} showTime={showTime} onRetry={conv.retry} onReport={reportMessage} />;
   };
 
   if (!valid) {

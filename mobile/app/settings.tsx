@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { SUPPORTED_REGIONS } from '@shared/regions';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PendingChangesError, useAuth } from '../src/auth/AuthProvider';
@@ -14,6 +14,7 @@ import { UsernamePrompt } from '../src/components/UsernamePrompt';
 import { REGION_INFO } from '../src/settings/settings';
 import { useCopy, useSettings } from '../src/settings/SettingsProvider';
 import { useIdentity } from '../src/social/IdentityProvider';
+import { useReports } from '../src/social/ReportsProvider';
 import { UsernameTakenError, type UsernameProblem } from '../src/social/username';
 import { useUsernameCheck } from '../src/social/useUsernameCheck';
 
@@ -248,7 +249,9 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
-  const { settings, setRegion, setLanguage, setRotateToFullscreen } = useSettings();
+  const { settings, setRegion, setLanguage, setRotateToFullscreen, setHideOffensive } = useSettings();
+  const { moderator, checkModerator } = useReports();
+  useEffect(checkModerator, [checkModerator]);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
@@ -297,6 +300,25 @@ export default function SettingsScreen() {
           <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
         </Pressable>
         <Text style={styles.regionHint}>{copy.genresSettingHint}</Text>
+
+        <View style={styles.switchRow}>
+          <Text style={styles.switchLabel}>{copy.offensiveSetting}</Text>
+          <Switch
+            value={settings.hideOffensive}
+            onValueChange={setHideOffensive}
+            accessibilityRole="switch"
+            accessibilityLabel={copy.offensiveSetting}
+            testID="settings-offensive"
+          />
+        </View>
+        <Text style={styles.regionHint}>{copy.offensiveSettingHint}</Text>
+
+        {moderator && (
+          <Pressable style={styles.switchRow} onPress={() => router.push('/reports')} accessibilityRole="button" accessibilityLabel={copy.reportsTitle} hitSlop={8}>
+            <Text style={styles.switchLabel}>{copy.reportsTitle}</Text>
+            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
+          </Pressable>
+        )}
 
         <Text style={styles.section}>{copy.about}</Text>
         <Text style={styles.hint}>{copy.legalNotice}</Text>

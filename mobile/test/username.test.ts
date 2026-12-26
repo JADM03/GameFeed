@@ -1,5 +1,5 @@
 import { guardTaken } from '../src/social/identityRemote';
-import { normalizeUsername, UsernameTakenError, usernameProblem } from '../src/social/username';
+import { newUsernameProblem, normalizeUsername, UsernameTakenError, usernameProblem } from '../src/social/username';
 
 test('normalizeUsername trims and lowercases', () => {
   expect(normalizeUsername(' Juan_99 ')).toBe('juan_99');
@@ -38,4 +38,10 @@ describe('guardTaken', () => {
     await expect(guardTaken(async () => { throw boom; }, ownerOf, 'juan', 'u1')).rejects.toBe(boom);
     expect(ownerOf).not.toHaveBeenCalled();
   });
+});
+
+test('a new name cannot be offensive, but the format comes first', () => {
+  expect(newUsernameProblem('juan_99')).toBeNull();
+  expect(newUsernameProblem('el_subnormal')).toBe('offensive');
+  expect(newUsernameProblem('subnormal!')).toBe('chars');
 });

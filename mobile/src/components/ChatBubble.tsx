@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import type { ChatMessage } from '../social/chat';
 import { relativeTime } from '../social/comments';
+import { useMask } from '../social/useMask';
 import { GameCard } from './GameCard';
 
 interface Props {
@@ -10,19 +11,29 @@ interface Props {
   /** Show the time under the bubble (the last of a run of close messages). */
   showTime: boolean;
   onRetry(id: string): void;
+  /** Holding the message reports it; only for text from the other person. */
+  onReport?(message: ChatMessage): void;
 }
 
 /** One message: mine on the right in green, theirs on the left in grey; a game goes as a card. */
-export function ChatBubble({ message, mine, showTime, onRetry }: Props) {
+export function ChatBubble({ message, mine, showTime, onRetry, onReport }: Props) {
   const copy = useCopy();
+  const mask = useMask();
+  const report = onReport && !mine && message.kind === 'text' ? () => onReport(message) : undefined;
   const { settings } = useSettings();
   const failed = message.status === 'failed';
   return (
-    <View style={[styles.row, mine ? styles.rowMine : styles.rowTheirs]}>
-      <View testID={mine ? 'bubble-mine' : 'bubble-theirs'} style={[styles.bubble, mine ? styles.mine : styles.theirs, message.kind === 'game' && styles.gameBubble]}>
+    <Pressable style={[styles.row, mine ? styles.rowMine : styles.rowTheirs]} onLongPress={report} delayLongPress={350} accessible={false}>
+      <View
+        testID={mine ? 'bubble-mine' : 'bubble-theirs'}
+        accessible={report ? true : undefined}
+        accessibilityActions={report ? [{ name: 'report', label: copy.report }] : undefined}
+        onAccessibilityAction={report}
+        style={[styles.bubble, mine ? styles.mine : styles.theirs, message.kind === 'game' && styles.gameBubble]}
+      >
         {message.kind === 'game' && message.game
           ? <GameCard game={message.game} />
-          : <Text style={[styles.text, mine && styles.textMine]}>{message.text}</Text>}
+          : <Text style={[styles.text, mine && styles.textMine]}>{mask(message.text)}</Text>}
       </View>
       {message.status === 'sending' && <Text style={styles.meta}>{copy.chatSending}</Text>}
       {failed && (
@@ -31,7 +42,7 @@ export function ChatBubble({ message, mine, showTime, onRetry }: Props) {
         </Pressable>
       )}
       {showTime && !message.status && <Text style={styles.meta}>{relativeTime(message.createdAt, Date.now(), settings.language)}</Text>}
-    </View>
+    </Pressable>
   );
 }
 

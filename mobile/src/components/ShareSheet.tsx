@@ -10,6 +10,7 @@ import { chatIdFor, isSteamImage } from '../social/chat';
 import { useChat } from '../social/ChatProvider';
 import { useShareSheet, type ShareTarget } from '../social/ShareSheetProvider';
 import { shareGame } from '../social/share';
+import { useMask } from '../social/useMask';
 import { accountGate } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { shouldCloseSheet } from './CommentsSheet';
@@ -25,6 +26,7 @@ const SLIDE_MS = 250;
  */
 export function ShareSheet() {
   const copy = useCopy();
+  const mask = useMask();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -85,7 +87,7 @@ export function ShareSheet() {
 
   const send = async (other: string) => {
     if (sending !== null || image === null) return;
-    const name = chat.nameOf(other) ?? '…';
+    const name = mask(chat.nameOf(other) ?? '…');
     setSending(other);
     const ok = await chat.sendGame(chatIdFor(me, other), { appid: game.appid, name: game.name, image }, game.genres).catch(() => false);
     setSending(null);
@@ -116,10 +118,10 @@ export function ShareSheet() {
           <>
             <Text style={styles.section}>{copy.shareSendTo}</Text>
             {recent.map((c) => {
-              const name = chat.nameOf(c.other);
+              const name = mask(chat.nameOf(c.other) ?? '');
               return (
                 <Pressable key={c.id} style={[styles.row, sending === c.other && styles.rowBusy]} onPress={() => { void send(c.other); }} disabled={sending !== null} accessibilityRole="button" accessibilityState={{ disabled: sending !== null }}>
-                  <Avatar name={name ?? '?'} size={36} />
+                  <Avatar name={name || '?'} size={36} />
                   <Text style={styles.rowText} numberOfLines={1}>{name ? `@${name}` : '…'}</Text>
                 </Pressable>
               );

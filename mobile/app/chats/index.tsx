@@ -10,6 +10,7 @@ import { useCopy, useSettings } from '../../src/settings/SettingsProvider';
 import { isUnread, type ChatSummary } from '../../src/social/chat';
 import { useChat } from '../../src/social/ChatProvider';
 import { relativeTime } from '../../src/social/comments';
+import { useMask } from '../../src/social/useMask';
 
 export { ErrorBoundary } from '../../src/components/ScreenError';
 
@@ -18,6 +19,7 @@ export default function ChatInbox() {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const { settings } = useSettings();
+  const mask = useMask();
   const session = useReadySession();
   const chat = useChat();
   const me = session?.uid ?? '';
@@ -26,13 +28,13 @@ export default function ChatInbox() {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const renderItem = ({ item }: { item: ChatSummary }) => {
-    const name = chat.nameOf(item.other);
+    const name = mask(chat.nameOf(item.other) ?? '');
     const label = name ? `@${name}` : '…';
     const unread = isUnread(item, me);
-    const preview = item.lastKind === 'game' ? copy.chatGamePreview(item.lastText) : item.lastText;
+    const preview = item.lastKind === 'game' ? copy.chatGamePreview(item.lastText) : mask(item.lastText);
     return (
       <Pressable style={styles.row} onPress={() => router.push(`/chats/${item.id}`)} accessibilityRole="button" accessibilityLabel={unread ? `${label}, ${copy.chatUnreadLabel}` : label}>
-        <Avatar name={name ?? '?'} size={44} />
+        <Avatar name={name || '?'} size={44} />
         <View style={styles.body}>
           <View style={styles.meta}>
             <Text style={styles.name} numberOfLines={1}>{label}</Text>

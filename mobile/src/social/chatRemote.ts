@@ -18,6 +18,8 @@ export interface ChatRemote {
   block(me: string, other: string): Promise<void>;
   unblock(me: string, other: string): Promise<void>;
   isBlocked(me: string, other: string): Promise<boolean>;
+  /** Everyone `me` has blocked. */
+  blockedUsers(me: string): Promise<string[]>;
 }
 
 function millis(v: unknown): number | null {
@@ -207,6 +209,10 @@ export function firestoreChatRemote(): ChatRemote {
     async isBlocked(me, other) {
       const { doc, getDoc } = fs();
       return (await getDoc(doc(getFirebase().db, 'users', me, 'blocks', other))).exists();
+    },
+    async blockedUsers(me) {
+      const { collection, getDocs } = fs();
+      return (await getDocs(collection(getFirebase().db, 'users', me, 'blocks'))).docs.map((d) => d.id);
     },
   };
 }

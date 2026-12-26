@@ -9,8 +9,13 @@ import { useOverlayOpen } from '../feed/overlays';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { MAX_COMMENT, relativeTime, validCommentText, type CommentItem } from '../social/comments';
 import { useCommentThread, useComments, type ThreadApi } from '../social/CommentsProvider';
+import { useChat } from '../social/ChatProvider';
+import { commentKey, REPORTS_TO_FOLD } from '../social/reports';
+import { useReports } from '../social/ReportsProvider';
+import { useMask } from '../social/useMask';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { Avatar } from './Avatar';
+import { useReporting } from './useReporting';
 
 const RED = '#ff3b5c';
 const COUNTER_FROM = 450;
@@ -32,19 +37,34 @@ interface RowProps {
   me: string | null;
   onReply?(c: Replying): void;
   onDelete(item: CommentItem): void;
+  /** The options of someone else's comment. */
+  onOptions(item: CommentItem): void;
+  /** Opened by hand although it is folded for its reports. */
+  unfolded: boolean;
+  onUnfold(id: string): void;
 }
 
 /** One comment or reply; a deleted one keeps only its placeholder (and, for a comment, its replies). */
-function Row({ item, thread, me, onReply, onDelete }: RowProps) {
+function Row({ item, thread, me, onReply, onDelete, onOptions, unfolded, onUnfold }: RowProps) {
   const copy = useCopy();
+  const mask = useMask();
   const { settings } = useSettings();
   const pending = item.id.startsWith(PENDING);
   const own = me !== null && item.uid === me && !pending;
   if (item.deleted) return <Text style={styles.deleted}>{copy.commentDeleted}</Text>;
+  if ((item.reports ?? 0) >= REPORTS_TO_FOLD && !unfolded) {
+    return (
+      <Pressable onPress={() => onUnfold(item.id)} accessibilityRole="button" accessibilityLabel={copy.commentReported} hitSlop={8}>
+        <Text style={styles.deleted}>{copy.commentReported}</Text>
+      </Pressable>
+    );
+  }
   const liked = thread.isLiked(item.id, item.parent);
+  const name = mask(item.username);
+  const options = pending ? undefined : () => (own ? onDelete(item) : onOptions(item));
   return (
-    <Pressable style={styles.row} onLongPress={own ? () => onDelete(item) : undefined} delayLongPress={350} accessible={false}>
-      <Avatar name={item.username} size={32} />
+    <Pressable style={styles.row} onLongPress={options} delayLongPress={350} accessible={false}>
+      <Avatar name={name} size={32} />
       <View style={styles.body}>
         <View
           testID="comment-content"
@@ -54,15 +74,22 @@ function Row({ item, thread, me, onReply, onDelete }: RowProps) {
           onAccessibilityAction={own ? () => onDelete(item) : undefined}
         >
           <View style={styles.meta}>
-            <Text style={styles.name}>{`@${item.username}`}</Text>
+            <Text style={styles.name}>{`@${name}`}</Text>
             <Text style={styles.time}>{pending ? copy.timeNow : relativeTime(item.createdAt, Date.now(), settings.language)}</Text>
           </View>
-          <Text style={styles.text}>{item.text}</Text>
+          <Text style={styles.text}>{mask(item.text)}</Text>
         </View>
-        {!pending && onReply && (
-          <Pressable onPress={() => onReply({ id: item.id, name: item.username })} accessibilityRole="button" accessibilityLabel={copy.reply} hitSlop={8}>
-            <Text style={styles.action}>{copy.reply}</Text>
-          </Pressable>
+        {!pending && (
+          <View style={styles.actions}>
+            {onReply && (
+              <Pressable onPress={() => onReply({ id: item.id, name })} accessibilityRole="button" accessibilityLabel={copy.reply} hitSlop={8}>
+                <Text style={styles.action}>{copy.reply}</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={options} accessibilityRole="button" accessibilityLabel={copy.commentOptions} hitSlop={8}>
+              <Ionicons name="ellipsis-horizontal" size={18} color="rgba(255,255,255,0.6)" />
+            </Pressable>
+          </View>
         )}
       </View>
       {!pending && (
@@ -89,6 +116,11 @@ export function CommentsSheet() {
   const [draft, setDraft] = useState('');
   const [replying, setReplying] = useState<Replying | null>(null);
   const [menu, setMenu] = useState<MenuSpec | null>(null);
+  const { report, block } = useReporting(setMenu);
+  const reports = useReports();
+  const chat = useChat();
+  const mask = useMask();
+  const [unfolded, setUnfolded] = useState<string[]>([]);
   const me = session && isFullAccount(session) ? session.uid : null;
   const ready = thread.status === 'ready';
   const canSend = ready && thread.canWrite && !thread.posting && validCommentText(draft);
@@ -112,6 +144,7 @@ export function CommentsSheet() {
     setDraft('');
     setReplying(null);
     setMenu(null);
+    setUnfolded([]);
   }, [appid, me]);
 
   useEffect(() => {
@@ -179,15 +212,37 @@ export function CommentsSheet() {
     actions: [{ label: copy.deleteComment, destructive: true, onPress: () => thread.remove(item.id, item.parent) }],
   });
 
+  const askOptions = (item: CommentItem) => setMenu({
+    title: `@${mask(item.username)}`,
+    actions: [
+      {
+        label: copy.report,
+        destructive: true,
+        onPress: () => report({
+          kind: 'comment', appid: appid ?? 0, cid: item.parent ?? item.id, rid: item.parent === null ? '' : item.id,
+          author: item.uid, username: item.username, text: item.text,
+        }, dismiss),
+      },
+      { label: copy.chatBlock, destructive: true, onPress: () => { if (reports.canReport(dismiss)) block(item.uid, item.username); } },
+    ],
+  });
+  /** Left out for this person: they reported it or blocked its author. */
+  const isShown = (c: CommentItem) => c.uid === me
+    || (!reports.hidden(commentKey(appid ?? 0, c.parent ?? c.id, c.parent === null ? '' : c.id)) && !chat.hides(c.uid));
+  const rowProps = (item: CommentItem) => ({
+    item, thread, me, onDelete: askDelete, onOptions: askOptions, unfolded: unfolded.includes(item.id), onUnfold: (id: string) => setUnfolded((u) => [...u, id]),
+  });
+
   const renderItem = ({ item }: { item: CommentItem }) => {
-    const replies = thread.repliesOf(item.id);
+    const loaded = thread.repliesOf(item.id);
+    const replies = loaded.filter(isShown);
     const shown = thread.repliesShown(item.id);
-    const remaining = Math.max(1, item.replies - replies.length);
+    const remaining = Math.max(1, item.replies - loaded.length);
     return (
       <View>
-        <Row item={item} thread={thread} me={me} onReply={onReply} onDelete={askDelete} />
+        <Row {...rowProps(item)} onReply={onReply} />
         {shown && replies.map((r) => (
-          <View key={r.id} style={styles.reply}><Row item={r} thread={thread} me={me} onDelete={askDelete} /></View>
+          <View key={r.id} style={styles.reply}><Row {...rowProps(r)} /></View>
         ))}
         {shown && thread.hasMoreReplies(item.id) && (
           <Pressable style={styles.reply} onPress={() => thread.loadMoreReplies(item.id)} accessibilityRole="button" hitSlop={8}>
@@ -241,7 +296,7 @@ export function CommentsSheet() {
             <FlatList
               testID="comments-list"
               style={styles.list}
-              data={thread.items}
+              data={thread.items.filter(isShown)}
               keyExtractor={(c) => c.id}
               renderItem={renderItem}
               onEndReached={() => { if (thread.hasMore) thread.loadMore(); }}
@@ -310,6 +365,7 @@ const styles = StyleSheet.create({
   reply: { paddingLeft: 28 },
   body: { flex: 1, gap: 4 },
   content: { gap: 4 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   meta: { flexDirection: 'row', gap: 8, alignItems: 'baseline' },
   name: { color: '#fff', fontSize: 13, fontWeight: '700' },
   time: { color: 'rgba(255,255,255,0.5)', fontSize: 12 },

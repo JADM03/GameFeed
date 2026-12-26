@@ -49,7 +49,7 @@ test('setRegion persists, marks it chosen and changes the catalog prices region'
   await fireEvent.press(screen.getByText('pick-mx'));
   expect(await screen.findByText('MXN')).toBeTruthy();
   expect(urls).toContainEqual(expect.stringMatching(/\/prices\/mx\.json$/));
-  expect(JSON.parse((await store.getItem('settings:v1'))!)).toEqual({ version: 1, region: 'mx', language: 'en', regionChosen: true, languageChosen: false, rotateToFullscreen: true });
+  expect(JSON.parse((await store.getItem('settings:v1'))!)).toEqual({ version: 1, region: 'mx', language: 'en', regionChosen: true, languageChosen: false, rotateToFullscreen: true, hideOffensive: true });
 });
 
 test('a stored chosen region is used from the first render and never replaced by the detected one', async () => {

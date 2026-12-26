@@ -37,7 +37,10 @@ export function commentsFromDocs(docs: { id: string; data: unknown }[], parent: 
       if (typeof d.replies !== 'number') continue;
       replies = d.replies;
     }
-    out.push({ id, parent, uid: d.uid, username: d.username, text: d.text, createdAt, likes: d.likes, replies, deleted: d.deleted });
+    out.push({
+      id, parent, uid: d.uid, username: d.username, text: d.text, createdAt, likes: d.likes, replies, deleted: d.deleted,
+      ...(typeof d.reports === 'number' && d.reports > 0 && d.reviewed !== true ? { reports: d.reports } : {}),
+    });
   }
   return out;
 }

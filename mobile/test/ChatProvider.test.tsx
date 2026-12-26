@@ -697,3 +697,27 @@ describe('block', () => {
     ]);
   });
 });
+
+describe('hides', () => {
+  test('reads the people you blocked once and answers for each of them', async () => {
+    const remote = fakeChatRemote();
+    remote.blocks.add('u1>u2');
+    const { result } = await mount(remote, null);
+    expect(count(remote, 'blockedUsers:')).toBe(0);
+    await act(async () => { result.current.chat.hides('u2'); result.current.chat.hides('u3'); });
+    await settle();
+    expect([result.current.chat.hides('u2'), result.current.chat.hides('u3')]).toEqual([true, false]);
+    await act(async () => { await result.current.chat.setBlocked('u1_u3', true); });
+    expect(result.current.chat.hides('u3')).toBe(true);
+    await act(async () => { await result.current.chat.setBlocked(CHAT, false); });
+    expect(result.current.chat.hides('u2')).toBe(false);
+    expect(count(remote, 'blockedUsers:')).toBe(1);
+  });
+  test('without an account nobody is hidden and nothing is read', async () => {
+    mockSession = { uid: 'u1', anonymous: true, verified: false };
+    const remote = fakeChatRemote();
+    const { result } = await mount(remote, null);
+    expect(result.current.chat.hides('u2')).toBe(false);
+    expect(count(remote, 'blockedUsers:')).toBe(0);
+  });
+});

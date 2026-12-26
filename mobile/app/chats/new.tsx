@@ -7,6 +7,7 @@ import { useReadySession } from '../../src/auth/AuthProvider';
 import { Avatar } from '../../src/components/Avatar';
 import { useToast } from '../../src/components/Toast';
 import { useCatalog } from '../../src/data/CatalogDataProvider';
+import { useMask } from '../../src/social/useMask';
 import { useSaved } from '../../src/saved/SavedProvider';
 import { useCopy } from '../../src/settings/SettingsProvider';
 import { chatIdFor, isSteamImage, type SharedGame } from '../../src/social/chat';
@@ -23,6 +24,7 @@ export default function NewChat() {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const toast = useToast();
+  const mask = useMask();
   const chat = useChat();
   const catalog = useCatalog();
   const { state: saved } = useSaved();
@@ -76,7 +78,7 @@ export default function NewChat() {
       if (toSend === undefined) { router.push(`/chats/${chatId}`); return; }
       const ok = toSend !== null && await chat.sendGame(chatId, toSend.game, toSend.genres).catch(() => false);
       if (ok) {
-        toast.show(copy.chatSentTo(user.username));
+        toast.show(copy.chatSentTo(mask(user.username)));
         router.back();
       } else {
         router.replace(`/chats/${chatId}`);
@@ -106,9 +108,9 @@ export default function NewChat() {
         autoFocus
       />
       {found && (
-        <Pressable style={styles.row} onPress={() => { choose(found).catch(() => {}); }} accessibilityRole="button" accessibilityLabel={`@${found.username}`}>
-          <Avatar name={found.username} size={44} />
-          <Text style={styles.name}>{`@${found.username}`}</Text>
+        <Pressable style={styles.row} onPress={() => { choose(found).catch(() => {}); }} accessibilityRole="button" accessibilityLabel={`@${mask(found.username)}`}>
+          <Avatar name={mask(found.username)} size={44} />
+          <Text style={styles.name}>{`@${mask(found.username)}`}</Text>
         </Pressable>
       )}
       {found === null && name !== '' && <Text style={styles.empty}>{copy.chatNoUser}</Text>}

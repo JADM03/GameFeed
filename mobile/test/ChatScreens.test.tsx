@@ -6,7 +6,7 @@ import { GameCard } from '../src/components/GameCard';
 import { en as copy } from '../src/i18n/strings';
 import { chatIdFor, MAX_MESSAGE, type ChatMessage, type ChatSummary } from '../src/social/chat';
 import { relativeTime } from '../src/social/comments';
-import { fakeChat, game, renderWithSettings as render } from './helpers';
+import { fakeChat, fakeReports, game, renderWithSettings as render } from './helpers';
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -26,6 +26,8 @@ jest.mock('../src/social/ChatProvider', () => ({
 }));
 jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false, verified: true }) }));
 let mockCatalog: Record<string, any>;
+let mockReports: Record<string, any>;
+jest.mock('../src/social/ReportsProvider', () => ({ ...jest.requireActual('../src/social/ReportsProvider'), useReports: () => mockReports }));
 jest.mock('../src/data/CatalogDataProvider', () => ({ ...jest.requireActual('../src/data/CatalogDataProvider'), useCatalog: () => mockCatalog }));
 
 const NOW = Date.now();
@@ -37,6 +39,7 @@ const summary = (other: string, over: Partial<ChatSummary> = {}): ChatSummary =>
 const msg = (id: string, over: Partial<ChatMessage> = {}): ChatMessage => ({ id, from: 'ana', kind: 'text', text: `t ${id}`, game: null, createdAt: NOW - 60_000, ...over });
 
 beforeEach(() => {
+  mockReports = { ...fakeReports, canReport: jest.fn(() => true), report: jest.fn(async () => true) };
   mockPush.mockReset(); mockBack.mockReset(); mockReplace.mockReset(); mockParams = {};
   mockChat = {
     ...fakeChat, canChat: true, nameOf: (uid: string) => names[uid] ?? null,
@@ -314,6 +317,59 @@ describe('conversation', () => {
     expect(screen.queryByPlaceholderText(copy.chatInput)).toBeNull();
     await fireEvent.press(screen.getByLabelText(copy.chatUnblock));
     expect(mockChat.setBlocked).toHaveBeenCalledWith(id, false);
+  });
+});
+
+describe('reporting and covering messages', () => {
+  const id = chatIdFor('me', 'ana');
+  const open = async () => { mockParams = { id }; await render(<Conversation />); };
+  const hold = (text: string) => act(async () => { fireEvent(screen.getByText(text), 'longPress'); });
+
+  test('holding a message of the other person reports it and offers to block', async () => {
+    mockChat.requireAccount = () => true;
+    mockConv.messages = [msg('ana_1'), msg('me_1', { from: 'me' })];
+    await open();
+    await hold('t me_1');
+    expect(screen.queryByLabelText(copy.reportReasons.spam)).toBeNull();
+    await hold('t ana_1');
+    await fireEvent.press(screen.getByLabelText(copy.reportReasons.spam));
+    await act(async () => {});
+    expect(mockReports.report).toHaveBeenCalledWith({ kind: 'message', chatId: id, mid: 'ana_1', author: 'ana', username: 'ana', text: 't ana_1' }, 'spam');
+    await fireEvent.press(screen.getByText(copy.chatBlock));
+    expect(mockChat.setBlocked).toHaveBeenCalledWith(id, true);
+  });
+  test('screen readers get the same action', async () => {
+    mockConv.messages = [msg('ana_1')];
+    await open();
+    const bubble = screen.getByTestId('bubble-theirs');
+    expect(bubble.props.accessibilityActions).toEqual([{ name: 'report', label: copy.report }]);
+    await act(async () => { bubble.props.onAccessibilityAction({ nativeEvent: { actionName: 'report' } }); });
+    expect(screen.getByLabelText(copy.reportReasons.spam)).toBeTruthy();
+  });
+  test('a reported message does not show', async () => {
+    mockReports.hidden = (key: string) => key === `m_${id}_ana_1`;
+    mockConv.messages = [msg('ana_1'), msg('ana_2')];
+    await open();
+    expect(screen.queryByText('t ana_1')).toBeNull();
+    expect(screen.getByText('t ana_2')).toBeTruthy();
+  });
+  test('the conversation menu explains how to report', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText(copy.chatMenu));
+    await fireEvent.press(screen.getByLabelText(copy.report));
+    expect(screen.getByText(copy.chatReportHint)).toBeTruthy();
+  });
+  test('offensive words are covered in messages, the inbox and names', async () => {
+    names.bad = 'subnormal';
+    try {
+      mockConv.messages = [msg('ana_1', { text: 'eres un subnormal' })];
+      await open();
+      expect(screen.getByText('eres un ••••')).toBeTruthy();
+      mockChat.inbox = [summary('bad', { lastText: 'vaya subnormal' })];
+      await render(<ChatInbox />);
+      expect(screen.getByText('vaya ••••')).toBeTruthy();
+      expect(screen.getByText('@••••')).toBeTruthy();
+    } finally { delete names.bad; }
   });
 });
 

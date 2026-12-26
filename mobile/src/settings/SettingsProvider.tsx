@@ -15,6 +15,8 @@ interface SettingsContextValue {
   setLanguage(l: Language): void;
   /** Saved on the device only; never written to the account. */
   setRotateToFullscreen(on: boolean): void;
+  /** Saved on the device only; never written to the account. */
+  setHideOffensive(on: boolean): void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
@@ -98,9 +100,10 @@ export function SettingsProvider({ children, store, initial, remote }: {
   const setRegion = useCallback((region: RegionCode) => apply({ region, regionChosen: true }), [apply]);
   const setLanguage = useCallback((language: Language) => apply({ language, languageChosen: true }), [apply]);
   const setRotateToFullscreen = useCallback((rotateToFullscreen: boolean) => apply({ rotateToFullscreen }), [apply]);
+  const setHideOffensive = useCallback((hideOffensive: boolean) => apply({ hideOffensive }), [apply]);
   const value = useMemo(
-    () => (settings ? { settings, setRegion, setLanguage, setRotateToFullscreen } : null),
-    [settings, setRegion, setLanguage, setRotateToFullscreen],
+    () => (settings ? { settings, setRegion, setLanguage, setRotateToFullscreen, setHideOffensive } : null),
+    [settings, setRegion, setLanguage, setRotateToFullscreen, setHideOffensive],
   );
 
   if (!value) return null;

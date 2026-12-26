@@ -140,7 +140,7 @@ export function authWrapper(svc: AuthService) {
 
 import type { Settings } from '../src/settings/settings';
 
-export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false, languageChosen: false, rotateToFullscreen: true };
+export const enSettings: Settings = { version: 1, region: 'us', language: 'en', regionChosen: false, languageChosen: false, rotateToFullscreen: true, hideOffensive: true };
 
 type RenderOptions = NonNullable<Parameters<typeof import('@testing-library/react-native').render>[1]>;
 
@@ -173,7 +173,9 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
       const { CommentsContext } = require('../src/social/CommentsProvider') as typeof import('../src/social/CommentsProvider');
       const { ChatContext } = require('../src/social/ChatProvider') as typeof import('../src/social/ChatProvider');
       const { ShareSheetContext } = require('../src/social/ShareSheetProvider') as typeof import('../src/social/ShareSheetProvider');
-      const withShare = React.createElement(ShareSheetContext.Provider, { value: fakeShare, children });
+      const { ReportsContext } = require('../src/social/ReportsProvider') as typeof import('../src/social/ReportsProvider');
+      const withReports = React.createElement(ReportsContext.Provider, { value: fakeReports, children });
+      const withShare = React.createElement(ShareSheetContext.Provider, { value: fakeShare, children: withReports });
       const withChat = React.createElement(ChatContext.Provider, { value: fakeChat, children: withShare });
       const withComments = React.createElement(CommentsContext.Provider, { value: fakeComments, children: withChat });
       const likes = React.createElement(LikesContext.Provider, { value: fakeLikes, children: withComments });
@@ -512,6 +514,7 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
     block: (me, other) => run('block', `block:${me}:${other}`, () => { r.blocks.add(`${me}>${other}`); }),
     unblock: (me, other) => run('unblock', `unblock:${me}:${other}`, () => { r.blocks.delete(`${me}>${other}`); }),
     isBlocked: (me, other) => run('isBlocked', `isBlocked:${me}:${other}`, () => r.blocks.has(`${me}>${other}`)),
+    blockedUsers: (me) => run('blockedUsers', `blockedUsers:${me}`, () => [...r.blocks].filter((b) => b.startsWith(`${me}>`)).map((b) => b.slice(me.length + 1))),
     release: (method) => take(method).resolve(),
     refuse: (method, code = 'unavailable') => take(method).reject(failure(code)),
   };
@@ -532,6 +535,18 @@ export const fakeChat = {
   sendGame: async () => false,
   blocked: () => false,
   setBlocked: async () => {},
+  hides: () => false,
+};
+
+/** A reports API of someone without an account, for tests that render screens without the real provider. */
+export const fakeReports = {
+  hidden: () => false,
+  canReport: () => false,
+  report: async () => false,
+  moderator: false,
+  checkModerator: () => {},
+  list: async () => [],
+  resolve: async () => {},
 };
 
 /**

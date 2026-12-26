@@ -14,6 +14,8 @@ export interface CommentItem {
   likes: number;
   replies: number;
   deleted: boolean;
+  /** How many people reported it; missing when nobody did or a moderator said it is fine. */
+  reports?: number;
 }
 
 export interface CommentsPage {

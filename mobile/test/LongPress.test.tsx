@@ -135,7 +135,7 @@ describe('holding the screen', () => {
     const { memoryStore } = require('./helpers') as typeof import('./helpers');
     const { es } = require('../src/i18n/strings') as typeof import('../src/i18n/strings');
     await render(
-      <SettingsProvider initial={{ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: true, rotateToFullscreen: true }} store={memoryStore()}>
+      <SettingsProvider initial={{ version: 1, region: 'es', language: 'es', regionChosen: false, languageChosen: true, rotateToFullscreen: true, hideOffensive: true }} store={memoryStore()}>
         <PlaybackProvider><TrailerItem {...props} /></PlaybackProvider>
       </SettingsProvider>,
     );
