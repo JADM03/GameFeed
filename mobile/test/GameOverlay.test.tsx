@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { renderWithSettings as render } from './helpers';
 import { GameOverlay, PriceLine } from '../src/components/GameOverlay';
 import { game } from './helpers';
@@ -91,4 +92,10 @@ test('a hidden gem says so before its genres', async () => {
 test('any other game does not', async () => {
   await render(<GameOverlay game={{ ...g, reviewCount: 90000, positive: 95 }} currency="USD" onInfo={jest.fn()} />);
   expect(screen.queryByText('Hidden gem')).toBeNull();
+});
+
+test('a discounted price moves to a second line instead of running under the buttons next to it', async () => {
+  await render(<PriceLine game={game()} price={{ initial: 2450, final: 245, discountPercent: 90, formatted: '2,45 €' }} currency="EUR" />);
+  const row = screen.getByText('-90%').parent!;
+  expect(StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
 });

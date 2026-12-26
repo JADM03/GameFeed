@@ -97,7 +97,8 @@ const styles = StyleSheet.create({
   gradient: { pointerEvents: 'none', position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   info: { pointerEvents: 'none', position: 'absolute', left: 16, right: 80, bottom: 0, gap: 6 },
   name: { color: '#fff', fontSize: 22, fontWeight: '700', ...shadow },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Wraps in narrow rows such as the cart's, so the price never runs under the buttons next to it.
+  priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },
   price: { color: '#fff', fontSize: 17, fontWeight: '600', ...shadow },
   big: { fontSize: 20 },
   unavailable: { fontWeight: '400', opacity: 0.8 },
