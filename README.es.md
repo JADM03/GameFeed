@@ -6,6 +6,8 @@
 
 **Una app tipo TikTok, pero solo de tráilers de Steam.** Deslizas, ves un juego nuevo y, si te gusta, lo guardas o lo metes en un carrito para comprarlo en Steam.
 
+<p align="center"><img src="docs/demo.webp" alt="Deslizar entre tráilers, escribir un comentario, dar like a un juego, añadirlo al carrito y abrir el carrito" width="300"></p>
+
 ## Por qué
 
 En Steam hay muchísimos juegos, pero para descubrir uno casi siempre tengo que entrar a buscarlo. Quería lo contrario: que los juegos vinieran a mí, en vídeo y en segundos, y que comprarlos siguiera pasando en la tienda oficial. La hice como proyecto de portfolio de desarrollo móvil, y la idea de fondo es enseñársela algún día a Valve como propuesta.
