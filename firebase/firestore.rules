@@ -222,6 +222,84 @@ service cloud.firestore {
         : string(data.appid) + '_' + data.cid + '_' + data.rid;
     }
 
+    // ---- Reports and moderators ----
+    // reports/{target}__{uid}: one per person and target, where target is
+    // c_{appid}_{cid}[_{rid}] for a comment or reply and m_{chatId}_{mid} for a chat
+    // message. It copies the author, name and text of the target, checked here, so a
+    // moderator reads what was really written. moderators/{uid} is created by hand in
+    // the console.
+
+    function isModerator() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/moderators/$(request.auth.uid));
+    }
+
+    function reportPath(target) {
+      return /databases/$(database)/documents/reports/$(target + '__' + request.auth.uid);
+    }
+
+    function reportCount(post) {
+      return post.get('reports', 0);
+    }
+
+    // The fields every report has, plus the ones of its kind.
+    function isReportShape(data, extra) {
+      let keys = ['kind', 'author', 'username', 'text', 'reason', 'by', 'createdAt'].concat(extra);
+      return data.keys().hasOnly(keys) && data.keys().hasAll(keys)
+        && data.by == request.auth.uid
+        && data.author != request.auth.uid
+        && data.reason in ['spam', 'abuse', 'sexual', 'name', 'other']
+        && data.createdAt == request.time;
+    }
+
+    // Written together with the comment's reports + 1.
+    function isCommentReport(id, data) {
+      let post = get(commentLikeTarget(data)).data;
+      return isReportShape(data, ['appid', 'cid', 'rid'])
+        && data.appid is int
+        && id == 'c_' + commentLikeKey(data) + '__' + request.auth.uid
+        && data.author == post.uid
+        && data.username == post.username
+        && data.text == post.text
+        && getAfter(commentLikeTarget(data)).data.get('reports', 0) == reportCount(post) + 1;
+    }
+
+    function isMessageReport(id, data) {
+      let message = get(messagePath(data.chatId, data.mid)).data;
+      return isReportShape(data, ['chatId', 'mid'])
+        && isChatMember(data.chatId)
+        && id == 'm_' + data.chatId + '_' + data.mid + '__' + request.auth.uid
+        && message.kind == 'text'
+        && data.author == message.from
+        && data.text == message.text
+        && data.username == get(profilePath(data.author)).data.username;
+    }
+
+    // reports goes up by exactly 1 together with the caller's own report, unless the
+    // comment is deleted or a moderator already said it is fine.
+    function isReportMove(key) {
+      return isRegistered()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reports'])
+        && request.resource.data.reports == reportCount(resource.data) + 1
+        && resource.data.deleted == false
+        && resource.data.get('reviewed', false) == false
+        && !exists(reportPath('c_' + key))
+        && existsAfter(reportPath('c_' + key));
+    }
+
+    // A moderator's soft delete (with commentCounts - 1) or «this one is fine».
+    function isModeration(appid) {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return isModerator()
+        && ((changed.hasOnly(['deleted', 'text'])
+              && resource.data.deleted == false
+              && request.resource.data.deleted == true
+              && request.resource.data.text == ''
+              && commentCountMoves(appid, -1))
+            || (changed.hasOnly(['reviewed'])
+              && request.resource.data.reviewed == true));
+    }
+
     // ---- Chat ----
     // chats/{chatId}, chatId = {smaller uid}_{larger uid}, = { members, seq, lastMid,
     // lastText, lastKind, lastFrom, lastAt, sentAt, readAt, createdAt }. A message
@@ -376,8 +454,14 @@ service cloud.firestore {
           ['uid', 'username', 'text', 'createdAt', 'likes', 'replies', 'deleted'])
         && request.resource.data.replies is int && request.resource.data.replies == 0;
       allow update: if isLikeMove(appid + '_' + cid)
+        || isReportMove(appid + '_' + cid)
         || isRepliesMove(appid, cid)
-        || isSoftDelete(appid, cid, '');
+        || isSoftDelete(appid, cid, '')
+        || isModeration(appid)
+        // The other half of a moderator deleting a reply.
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies'])
+          && request.resource.data.replies == resource.data.replies - 1
+          && isModerator());
       allow delete: if false;
 
       match /replies/{rid} {
@@ -388,7 +472,10 @@ service cloud.firestore {
           && get(commentPath(appid, cid)).data.deleted == false
           && parentRepliesMoves(appid, cid, 1);
         allow update: if isLikeMove(appid + '_' + cid + '_' + rid)
-          || (isSoftDelete(appid, rid, cid) && parentRepliesMoves(appid, cid, -1));
+          || isReportMove(appid + '_' + cid + '_' + rid)
+          || (isSoftDelete(appid, rid, cid) && parentRepliesMoves(appid, cid, -1))
+          || (isModeration(appid)
+            && (request.resource.data.deleted == false || parentRepliesMoves(appid, cid, -1)));
         allow delete: if false;
       }
     }
@@ -414,8 +501,28 @@ service cloud.firestore {
         && ((request.resource.data.count == resource.data.count + 1
               && seqTargetCreated(appid, seqAfter(appid)))
             || (request.resource.data.count == resource.data.count - 1
-              && seqTargetDeleted(appid, seqAfter(appid))));
+              && seqTargetDeleted(appid, seqAfter(appid))))
+        // A moderator deleting somebody else's.
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count'])
+          && request.resource.data.count == resource.data.count - 1
+          && request.resource.data.count >= 0
+          && isModerator());
       allow delete: if false;
+    }
+
+    // Reports are only for moderators; they delete them once dealt with.
+    match /reports/{id} {
+      allow read, delete: if isModerator();
+      allow create: if isRegistered()
+        && ((request.resource.data.kind == 'comment' && isCommentReport(id, request.resource.data))
+            || (request.resource.data.kind == 'message' && isMessageReport(id, request.resource.data)));
+      allow update: if false;
+    }
+
+    // Created by hand in the console. Each person can only check whether they are one.
+    match /moderators/{uid} {
+      allow get: if isOwner(uid);
+      allow list, write: if false;
     }
 
     // A chat is created only together with its first message, between two different
