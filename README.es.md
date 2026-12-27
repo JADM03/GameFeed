@@ -38,6 +38,7 @@ Hecha con React Native, Expo, TypeScript y Firebase.
 - **Carrito y «Añadir todo».** Steam no tiene una API pública para rellenar su carrito, así que la app te lleva a la tienda oficial, juego por juego, en un navegador integrado. Nunca toca tu sesión de Steam.
 - **Perfil, likes, comentarios y chat.** Las cuentas con el correo verificado eligen un nombre de usuario único, dan like y comentan los juegos, y hablan uno a uno, con opción de bloquear.
 - **Denuncias y moderación.** Los comentarios y mensajes se pueden denunciar; con tres denuncias un comentario queda plegado hasta que alguien lo revisa desde la propia app. Los insultos de odio salen tapados de serie.
+- **Tu cuenta, tuya.** Se elimina desde Ajustes, con todos sus datos. No hay anuncios ni herramientas de seguimiento.
 - **Región e idioma.** Precios en 13 regiones y la app en inglés y español.
 
 ## Cómo está montado

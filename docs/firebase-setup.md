@@ -56,9 +56,11 @@ No hay que crear ninguna a mano: aparecen con el primer dato.
 
 Cualquiera puede leer `likeCounts` y consultar un nombre o un perfil concreto, pero nadie puede listar todos los usuarios. Los comentarios se piden en páginas de 50 como mucho. Solo las cuentas con el correo verificado pueden reservar un nombre, dar like, comentar o chatear; sin verificarlo, la cuenta se queda como anónima. Un like y su contador se escriben juntos, así que nadie puede sumar o restar más de 1 por juego. Con los comentarios pasa igual: cada contador sube o baja 1 junto al documento que lo justifica.
 
+Algunas cosas solo se pueden borrar al eliminar la cuenta: los mensajes propios y el nombre de los comentarios. Las reglas lo permiten cuando la cuenta ya no tiene perfil, que es lo primero que borra la app.
+
 ## 6. Crear los índices
 
-Firestore necesita un índice compuesto para cada una de estas dos consultas. Sin ellos, la hoja de comentarios y la bandeja del chat dan error al abrirse.
+Firestore necesita un índice para cada una de estas tres consultas. Sin los dos primeros, la hoja de comentarios y la bandeja del chat dan error al abrirse. Sin el tercero, no se puede eliminar una cuenta (la app avisa y no borra nada).
 
 1. En Firestore entra en **Índices** (Indexes) y pulsa **Crear índice** (Create index). Si pregunta el tipo, elige **Structured index**.
 2. Crea el de los comentarios:
@@ -67,9 +69,13 @@ Firestore necesita un índice compuesto para cada una de estas dos consultas. Si
 3. Crea el del chat:
    - Colección: `chats`. Ámbito de la consulta: **Colección**.
    - Campos: `members` con **Array contains** y `lastAt` descendente.
-4. Espera a que los dos pasen a «Habilitado» (Enabled). Tarda un par de minutos.
+4. Crea el de las respuestas de una persona. Es de un solo campo, así que va en otra pestaña:
+   - En **Índices** entra en la pestaña **Automático** (Automatic; en algunas versiones de la consola, «Single field») y pulsa **Añadir exención** (Add exemption). Si no aparece, está en la [consola de Google Cloud](https://console.cloud.google.com/firestore/databases): elige la base de datos y luego **Indexes → Automatic**.
+   - ID de la colección: `replies`. Ruta del campo (Field path): `uid`. Si pide el ámbito (Query scope), marca **Grupo de colecciones** (Collection group).
+   - Activa **Ascendente** (Ascending) para el grupo de colecciones, deja lo demás como está y guarda (Save exemption).
+5. Espera a que los tres pasen a «Habilitado» (Enabled). Tarda un par de minutos.
 
-Si prefieres no hacerlo a mano: el primer error de índice que sale en la consola de desarrollo de la app trae un enlace que lo crea con un clic. Los dos están también en `firebase/firestore.indexes.json`, por si despliegas con la CLI de Firebase.
+Si prefieres no hacerlo a mano: el primer error de índice que sale en la consola de desarrollo de la app trae un enlace que lo crea con un clic. Los tres están también en `firebase/firestore.indexes.json`, por si despliegas con la CLI de Firebase.
 
 ## 7. Nombrar a quien modera
 
