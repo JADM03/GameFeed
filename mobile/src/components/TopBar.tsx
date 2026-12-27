@@ -3,10 +3,10 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCart } from '../cart/CartProvider';
-import { useChat } from '../social/ChatProvider';
 import { useCopy } from '../settings/SettingsProvider';
-import { HeaderActions } from './HeaderActions';
+import { useChat } from '../social/chatContext';
 import { black, colors, white } from '../theme';
+import { HeaderActions } from './HeaderActions';
 
 export type Tab = 'forYou' | 'discover';
 

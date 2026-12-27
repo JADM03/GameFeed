@@ -19,9 +19,11 @@ jest.mock('expo-router', () => ({
 
 let mockChat: Record<string, any>;
 let mockConv: Record<string, any>;
-jest.mock('../src/social/ChatProvider', () => ({
-  ...jest.requireActual('../src/social/ChatProvider'),
+jest.mock('../src/social/chatContext', () => ({
+  ...jest.requireActual('../src/social/chatContext'),
   useChat: () => mockChat,
+}));
+jest.mock('../src/social/useConversation', () => ({
   useConversation: () => mockConv,
 }));
 jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false, verified: true }) }));

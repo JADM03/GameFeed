@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isFullAccount } from '../auth/account';
 import { useAuth, useReadySession } from '../auth/AuthProvider';
-import { useAppActive } from '../feed/useAppActive';
 import { AuthError } from '../auth/authService';
 import { useToast } from '../components/Toast';
 import { UsernamePrompt } from '../components/UsernamePrompt';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { KeyValueStore } from '../data/catalogClient';
+import { useAppActive } from '../feed/useAppActive';
 import { useCopy } from '../settings/SettingsProvider';
 import { firestoreIdentityRemote, type IdentityRemote } from './identityRemote';
 import { newUsernameProblem, normalizeUsername, UsernameFormatError, UsernameTakenError } from './username';

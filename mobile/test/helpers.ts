@@ -171,7 +171,7 @@ export function renderWithSettings(ui: React.ReactElement, { cartStore, ...optio
       const { SaveActionProvider } = require('../src/components/FolderSheet') as typeof import('../src/components/FolderSheet');
       const { LikesContext } = require('../src/social/LikesProvider') as typeof import('../src/social/LikesProvider');
       const { CommentsContext } = require('../src/social/CommentsProvider') as typeof import('../src/social/CommentsProvider');
-      const { ChatContext } = require('../src/social/ChatProvider') as typeof import('../src/social/ChatProvider');
+      const { ChatContext } = require('../src/social/chatContext') as typeof import('../src/social/chatContext');
       const { ShareSheetContext } = require('../src/social/ShareSheetProvider') as typeof import('../src/social/ShareSheetProvider');
       const { ReportsContext } = require('../src/social/ReportsProvider') as typeof import('../src/social/ReportsProvider');
       const withReports = React.createElement(ReportsContext.Provider, { value: fakeReports, children });

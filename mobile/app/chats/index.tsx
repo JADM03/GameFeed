@@ -1,15 +1,15 @@
 import { useRouter } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScreenHeader } from '../../src/components/ScreenHeader';
-import { useGoBack } from '../../src/navigation/useGoBack';
 import { accountGate } from '../../src/auth/account';
 import { useReadySession } from '../../src/auth/AuthProvider';
 import { Avatar } from '../../src/components/Avatar';
 import { ChatLoadError } from '../../src/components/ChatLoadError';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { useGoBack } from '../../src/navigation/useGoBack';
 import { useCopy, useSettings } from '../../src/settings/SettingsProvider';
 import { isUnread, type ChatSummary } from '../../src/social/chat';
-import { useChat } from '../../src/social/ChatProvider';
+import { useChat } from '../../src/social/chatContext';
 import { relativeTime } from '../../src/social/comments';
 import { useMask } from '../../src/social/useMask';
 import { colors, white } from '../../src/theme';

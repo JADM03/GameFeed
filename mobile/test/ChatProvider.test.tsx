@@ -2,7 +2,9 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { ProfileProvider, useProfile } from '../src/feed/ProfileProvider';
 import type { ChatMessage, ChatSummary, SharedGame } from '../src/social/chat';
-import { ChatProvider, useChat, useConversation } from '../src/social/ChatProvider';
+import { useChat } from '../src/social/chatContext';
+import { ChatProvider } from '../src/social/ChatProvider';
+import { useConversation } from '../src/social/useConversation';
 import { fakeAppState, fakeChatRemote, memoryStore, type FakeChatRemote } from './helpers';
 
 const mockPush = jest.fn();

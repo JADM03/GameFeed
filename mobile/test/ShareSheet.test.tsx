@@ -15,7 +15,7 @@ jest.mock('../src/social/share', () => ({ shareGame: jest.fn().mockResolvedValue
 
 jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => ({ uid: 'me', anonymous: false, verified: true }) }));
 let mockChat: Record<string, any>;
-jest.mock('../src/social/ChatProvider', () => ({ ...jest.requireActual('../src/social/ChatProvider'), useChat: () => mockChat }));
+jest.mock('../src/social/chatContext', () => ({ ...jest.requireActual('../src/social/chatContext'), useChat: () => mockChat }));
 
 const IMG = 'https://shared.akamai.steamstatic.com/a.jpg';
 const summary = (other: string): ChatSummary => ({

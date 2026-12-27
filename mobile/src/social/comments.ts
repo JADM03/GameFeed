@@ -50,3 +50,6 @@ export function visibleComments(items: CommentItem[], repliesOf: (cid: string) =
     return c.replies > 0 || repliesOf(c.id).some((r) => !r.deleted);
   });
 }
+
+/** Start of the id of a comment that is still being sent. */
+export const PENDING = 'pending:';

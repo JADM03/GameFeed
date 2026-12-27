@@ -4,22 +4,20 @@ import { ActivityIndicator, Animated, BackHandler, FlatList, Keyboard, KeyboardA
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isFullAccount } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
-import { formatCount } from '../format';
 import { useOverlayOpen } from '../feed/overlays';
-import { useCopy, useSettings } from '../settings/SettingsProvider';
-import { MAX_COMMENT, relativeTime, validCommentText, type CommentItem } from '../social/comments';
-import { useCommentThread, useComments, type ThreadApi } from '../social/CommentsProvider';
-import { useChat } from '../social/ChatProvider';
-import { commentKey, REPORTS_TO_FOLD } from '../social/reports';
+import { useCopy } from '../settings/SettingsProvider';
+import { useChat } from '../social/chatContext';
+import { MAX_COMMENT, validCommentText, type CommentItem } from '../social/comments';
+import { useCommentThread, useComments } from '../social/CommentsProvider';
+import { commentKey } from '../social/reports';
 import { useReports } from '../social/ReportsProvider';
 import { useMask } from '../social/useMask';
-import { ActionMenu, type MenuSpec } from './ActionMenu';
-import { Avatar } from './Avatar';
-import { useReporting } from './useReporting';
 import { black, colors, white } from '../theme';
+import { ActionMenu, type MenuSpec } from './ActionMenu';
+import { CommentRow, type Replying } from './CommentRow';
+import { useReporting } from './useReporting';
 
 const COUNTER_FROM = 450;
-const PENDING = 'pending:';
 const CLOSE_DRAG = 80;
 const CLOSE_VELOCITY = 0.5;
 const SLIDE_MS = 250;
@@ -27,79 +25,6 @@ const SLIDE_MS = 250;
 /** A downward drag past 80 px, or a release faster than 0.5 px/ms, closes the sheet. */
 export function shouldCloseSheet(dy: number, vy: number): boolean {
   return dy > CLOSE_DRAG || vy > CLOSE_VELOCITY;
-}
-
-interface Replying { id: string; name: string }
-
-interface RowProps {
-  item: CommentItem;
-  thread: ThreadApi;
-  me: string | null;
-  onReply?(c: Replying): void;
-  onDelete(item: CommentItem): void;
-  /** The options of someone else's comment. */
-  onOptions(item: CommentItem): void;
-  /** Opened by hand although it is folded for its reports. */
-  unfolded: boolean;
-  onUnfold(id: string): void;
-}
-
-/** One comment or reply; a deleted one keeps only its placeholder (and, for a comment, its replies). */
-function Row({ item, thread, me, onReply, onDelete, onOptions, unfolded, onUnfold }: RowProps) {
-  const copy = useCopy();
-  const mask = useMask();
-  const { settings } = useSettings();
-  const pending = item.id.startsWith(PENDING);
-  const own = me !== null && item.uid === me && !pending;
-  if (item.deleted) return <Text style={styles.deleted}>{copy.commentDeleted}</Text>;
-  if ((item.reports ?? 0) >= REPORTS_TO_FOLD && !unfolded) {
-    return (
-      <Pressable onPress={() => onUnfold(item.id)} accessibilityRole="button" accessibilityLabel={copy.commentReported} hitSlop={8}>
-        <Text style={styles.deleted}>{copy.commentReported}</Text>
-      </Pressable>
-    );
-  }
-  const liked = thread.isLiked(item.id, item.parent);
-  const name = mask(item.username);
-  const options = pending ? undefined : () => (own ? onDelete(item) : onOptions(item));
-  return (
-    <Pressable style={styles.row} onLongPress={options} delayLongPress={350} accessible={false}>
-      <Avatar name={name} size={32} />
-      <View style={styles.body}>
-        <View
-          testID="comment-content"
-          style={styles.content}
-          accessible
-          accessibilityActions={own ? [{ name: 'delete', label: copy.deleteComment }] : undefined}
-          onAccessibilityAction={own ? () => onDelete(item) : undefined}
-        >
-          <View style={styles.meta}>
-            <Text style={styles.name}>{`@${name}`}</Text>
-            <Text style={styles.time}>{pending ? copy.timeNow : relativeTime(item.createdAt, Date.now(), settings.language)}</Text>
-          </View>
-          <Text style={styles.text}>{mask(item.text)}</Text>
-        </View>
-        {!pending && (
-          <View style={styles.actions}>
-            {onReply && (
-              <Pressable onPress={() => onReply({ id: item.id, name })} accessibilityRole="button" accessibilityLabel={copy.reply} hitSlop={8}>
-                <Text style={styles.action}>{copy.reply}</Text>
-              </Pressable>
-            )}
-            <Pressable onPress={options} accessibilityRole="button" accessibilityLabel={copy.commentOptions} hitSlop={8}>
-              <Ionicons name="ellipsis-horizontal" size={18} color={white(0.6)} />
-            </Pressable>
-          </View>
-        )}
-      </View>
-      {!pending && (
-        <Pressable style={styles.heart} onPress={() => thread.toggleLike(item.id, item.parent)} accessibilityRole="button" accessibilityLabel={liked ? copy.unlike : copy.like} accessibilityState={{ selected: liked }} hitSlop={8}>
-          <Ionicons name={liked ? 'heart' : 'heart-outline'} size={18} color={liked ? colors.heart : colors.white} />
-          {item.likes > 0 && <Text style={styles.likes}>{formatCount(item.likes, settings.language)}</Text>}
-        </Pressable>
-      )}
-    </Pressable>
-  );
 }
 
 /**
@@ -240,9 +165,9 @@ export function CommentsSheet() {
     const remaining = Math.max(1, item.replies - loaded.length);
     return (
       <View>
-        <Row {...rowProps(item)} onReply={onReply} />
+        <CommentRow {...rowProps(item)} onReply={onReply} />
         {shown && replies.map((r) => (
-          <View key={r.id} style={styles.reply}><Row {...rowProps(r)} /></View>
+          <View key={r.id} style={styles.reply}><CommentRow {...rowProps(r)} /></View>
         ))}
         {shown && thread.hasMoreReplies(item.id) && (
           <Pressable style={styles.reply} onPress={() => thread.loadMoreReplies(item.id)} accessibilityRole="button" hitSlop={8}>
@@ -361,19 +286,8 @@ const styles = StyleSheet.create({
   stateText: { color: white(0.7), fontSize: 15, textAlign: 'center' },
   retry: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: white(0.18) },
   retryText: { color: colors.white, fontSize: 14, fontWeight: '600' },
-  row: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
   reply: { paddingLeft: 28 },
-  body: { flex: 1, gap: 4 },
-  content: { gap: 4 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  meta: { flexDirection: 'row', gap: 8, alignItems: 'baseline' },
-  name: { color: colors.white, fontSize: 13, fontWeight: '700' },
-  time: { color: white(0.5), fontSize: 12 },
-  text: { color: colors.white, fontSize: 15 },
   action: { color: white(0.6), fontSize: 13, fontWeight: '600', paddingVertical: 4 },
-  deleted: { color: white(0.5), fontSize: 14, fontStyle: 'italic', paddingVertical: 10 },
-  heart: { alignItems: 'center', minWidth: 28, gap: 2 },
-  likes: { color: colors.white, fontSize: 11 },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
   bannerText: { color: white(0.7), fontSize: 13, flex: 1 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 6 },

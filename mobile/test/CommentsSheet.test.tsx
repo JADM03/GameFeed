@@ -22,7 +22,7 @@ jest.mock('../src/social/CommentsProvider', () => ({
 let mockReports: Record<string, any>;
 jest.mock('../src/social/ReportsProvider', () => ({ ...jest.requireActual('../src/social/ReportsProvider'), useReports: () => mockReports }));
 let mockChat: Record<string, any>;
-jest.mock('../src/social/ChatProvider', () => ({ ...jest.requireActual('../src/social/ChatProvider'), useChat: () => mockChat }));
+jest.mock('../src/social/chatContext', () => ({ ...jest.requireActual('../src/social/chatContext'), useChat: () => mockChat }));
 jest.mock('../src/auth/AuthProvider', () => ({ ...jest.requireActual('../src/auth/AuthProvider'), useReadySession: () => mockSession }));
 
 const NOW = Date.now();

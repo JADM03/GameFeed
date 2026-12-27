@@ -19,7 +19,7 @@ import { ProfileProvider } from '../src/feed/ProfileProvider';
 import { SavedProvider, useSaved, type SavedApi } from '../src/saved/SavedProvider';
 import { SettingsProvider } from '../src/settings/SettingsProvider';
 import { catalog, prices } from './fixtures';
-import { ChatContext } from '../src/social/ChatProvider';
+import { ChatContext } from '../src/social/chatContext';
 import { CommentsContext } from '../src/social/CommentsProvider';
 import { ShareSheetContext } from '../src/social/ShareSheetProvider';
 import { LikesContext } from '../src/social/LikesProvider';

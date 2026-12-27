@@ -1,7 +1,7 @@
 import { useReadySession } from '../auth/AuthProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import { chatIdFor } from '../social/chat';
-import { useChat } from '../social/ChatProvider';
+import { useChat } from '../social/chatContext';
 import { REPORT_REASONS, type ReportTarget } from '../social/reports';
 import { useReports } from '../social/ReportsProvider';
 import { useMask } from '../social/useMask';

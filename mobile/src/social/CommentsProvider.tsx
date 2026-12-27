@@ -5,7 +5,7 @@ import { useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import { useProfile } from '../feed/ProfileProvider';
 import { useCopy } from '../settings/SettingsProvider';
-import { COMMENT_GAP_MS, commentLikeKey, validCommentText, visibleComments, type CommentItem } from './comments';
+import { COMMENT_GAP_MS, commentLikeKey, PENDING, validCommentText, visibleComments, type CommentItem } from './comments';
 import { firestoreCommentsRemote, type CommentsRemote } from './commentsRemote';
 import { useIdentity } from './IdentityProvider';
 
@@ -182,7 +182,6 @@ const emptyThread = (appid: number | null, sessionKey: string): ThreadState => (
   known: new Set(), base: new Set(), liked: new Set(), posting: false,
 });
 const noReplies: Replies = { items: [], mine: [], cursor: null, loaded: false, shown: false };
-const PENDING = 'pending:';
 
 /** `mine` first, then the read ones not already in it. */
 function merged(first: CommentItem[], rest: CommentItem[]): CommentItem[] {
