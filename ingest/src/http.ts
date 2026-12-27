@@ -1,3 +1,5 @@
+import { errMsg } from './errors.js';
+
 export interface HttpClient {
   getJson<T>(url: string): Promise<T>;
   getText(url: string): Promise<string>;
@@ -61,8 +63,7 @@ export function createHttpClient(opts: HttpOptions): HttpClient {
         res = await fetchImpl(url, { headers: { 'User-Agent': USER_AGENT } });
       } catch (err) {
         if (attempt >= opts.maxRetries) {
-          const msg = err instanceof Error ? err.message : String(err);
-          throw new Error(redactUrl(msg));
+          throw new Error(redactUrl(errMsg(err)));
         }
       }
       if (res) {

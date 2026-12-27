@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Catalog, CatalogVersion, RegionPrices } from '../../shared/catalog.js';
 import type { IngestResult, IngestState } from './build.js';
+import { errMsg } from './errors.js';
 import type { PriceHistory } from './history.js';
 
 // Returns null only when the file does not exist; malformed JSON throws.
@@ -16,7 +17,7 @@ async function readJson<T>(path: string): Promise<T | null> {
   try {
     return JSON.parse(raw) as T;
   } catch (err) {
-    throw new Error(`Malformed JSON in ${path}: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(`Malformed JSON in ${path}: ${errMsg(err)}`);
   }
 }
 

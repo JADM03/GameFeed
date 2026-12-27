@@ -6,6 +6,7 @@ import type {
   RegionPrices,
 } from '../../shared/catalog.js';
 import type { IngestConfig } from './config.js';
+import { errMsg } from './errors.js';
 import type { HttpClient } from './http.js';
 import { discoverAppIds } from './steam/search.js';
 import { fetchAppDetails, normalizeGame, parseSteamDate, type GameDetails, type SteamAppData } from './steam/details.js';
@@ -63,10 +64,6 @@ export class CatalogTooSmallError extends Error {
     super(`Catalog too small: ${count} games`);
     this.name = 'CatalogTooSmallError';
   }
-}
-
-function errMsg(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 function ageDays(iso: string, now: Date): number {
@@ -184,55 +181,178 @@ interface IngestOptions {
   commentCounts?: () => Promise<Record<string, number>>;
 }
 
-// Fills game.likes from the fresh counts, else the previous catalog, else 0. Returns the instant the counts in use
-// were read (ISO) so the app knows which likes they include: this run's read, else the previous catalog's (its
-// counts are the ones reused), else undefined.
-async function applyLikes(
+// Fills each game's counter from a fresh read, else from the previous catalog, else 0. Says whether the read worked.
+async function applyCounts(
   games: CatalogGame[],
+  field: 'likes' | 'comments',
   previous: Record<string, number>,
-  previousAt: string | undefined,
-  load: IngestOptions['likeCounts'],
-  readAt: () => string,
-): Promise<string | undefined> {
-  let counts: Record<string, number> | null = null;
-  let likesAt: string | undefined;
+  load: (() => Promise<Record<string, number>>) | undefined,
+): Promise<boolean> {
+  let fresh: Record<string, number> | null = null;
   if (load) {
     try {
-      likesAt = readAt();
-      counts = await load();
-      console.log(`like counts read: ${Object.keys(counts).length}`);
+      fresh = await load();
+      console.log(`${field} read: ${Object.keys(fresh).length}`);
     } catch (err) {
-      console.warn(`like counts failed; keeping previous likes: ${errMsg(err)}`);
+      console.warn(`${field} failed; keeping the previous ones: ${errMsg(err)}`);
     }
   }
-  for (const g of games) {
-    const key = String(g.appid);
-    g.likes = counts ? (counts[key] ?? 0) : (previous[key] ?? 0);
-  }
-  return counts ? likesAt : previousAt;
+  const counts = fresh ?? previous;
+  for (const g of games) g[field] = counts[String(g.appid)] ?? 0;
+  return fresh !== null;
 }
 
-// Fills game.comments from the fresh counts, else the previous catalog, else 0.
-async function applyComments(
-  games: CatalogGame[],
-  previous: Record<string, number>,
-  load: IngestOptions['commentCounts'],
-): Promise<void> {
-  let counts: Record<string, number> | null = null;
-  if (load) {
+const countsOf = (games: CatalogGame[], field: 'likes' | 'comments'): Record<string, number> =>
+  Object.fromEntries(games.map((g) => [String(g.appid), g[field]]));
+
+interface Candidate {
+  details: GameDetails;
+  groups: GameGroup[];
+}
+
+// Reads the store page of every selected game, from the cache while it is fresh. Pages that are not a game for the
+// catalog are left out. Past `deadline`, or after too many failures in a row, only cached pages are used.
+async function collectDetails(
+  http: HttpClient,
+  selected: Map<number, GameGroup[]>,
+  cache: Record<string, CachedDetails>,
+  cfg: IngestConfig,
+  now: Date,
+  clock: () => number,
+  deadline: number,
+): Promise<Candidate[]> {
+  const candidates: Candidate[] = [];
+  let consecutiveFailures = 0;
+  let stopFetching = false;
+  let skipped = 0;
+
+  // The page's data; undefined when it has to wait for the next run.
+  async function dataOf(appid: number): Promise<SteamAppData | null | undefined> {
+    const key = String(appid);
+    const cached = cache[key];
+    const fresh = cached && ageDays(cached.fetchedAt, now) < cfg.detailsTtlDays && !releasedSinceCached(cached.data, now);
+    if (fresh) return cached.data;
+    if (!stopFetching && clock() > deadline) {
+      stopFetching = true;
+      console.warn(`details deadline of ${cfg.detailsDeadlineMinutes} min reached; remaining uncached apps wait for the next run`);
+    }
+    // A stale entry still beats dropping a known game.
+    if (stopFetching) return cached?.data;
     try {
-      counts = await load();
-      console.log(`comment counts read: ${Object.keys(counts).length}`);
+      const data = await fetchAppDetails(http, appid);
+      consecutiveFailures = 0;
+      cache[key] = { fetchedAt: now.toISOString(), data };
+      return data;
     } catch (err) {
-      console.warn(`comment counts failed; keeping previous comments: ${errMsg(err)}`);
+      consecutiveFailures++;
+      if (consecutiveFailures >= cfg.maxConsecutiveDetailFailures) {
+        stopFetching = true;
+        console.warn(`${consecutiveFailures} consecutive details failures; skipping remaining uncached apps this run`);
+      }
+      if (!cached) throw err;
+      console.warn(`using stale details for app ${appid}: ${errMsg(err)}`);
+      return cached.data;
     }
   }
-  for (const g of games) {
-    const key = String(g.appid);
-    g.comments = counts ? (counts[key] ?? 0) : (previous[key] ?? 0);
+
+  for (const [appid, groups] of selected) {
+    try {
+      const data = await dataOf(appid);
+      if (data === undefined) {
+        skipped++;
+        continue;
+      }
+      if (!data || isAdult(data, cfg.adultDescriptorIds)) continue;
+      const details = normalizeGame(data);
+      if (details) candidates.push({ details, groups });
+    } catch (err) {
+      console.warn(`skipping app ${appid}: ${errMsg(err)}`);
+    }
+  }
+  if (skipped > 0) console.warn(`${skipped} uncached apps skipped this run`);
+  return candidates;
+}
+
+// Which candidates get into the catalog, by their reviews and their tags. Throws when too few would be left.
+function selectGames(
+  candidates: Candidate[],
+  tags: Record<string, CachedTags>,
+  cfg: IngestConfig,
+  now: Date,
+): CatalogGame[] {
+  const listed: CatalogGame[] = [];
+  for (const { details: raw, groups } of candidates) {
+    const details = withItemData(raw, tags[String(raw.appid)]);
+    const quality = classifyQuality(details, groups, now, cfg);
+    if (quality) listed.push({ ...details, groups, quality, likes: 0, comments: 0 });
+  }
+  if (listed.length < cfg.minCatalog) throw new CatalogTooSmallError(listed.length);
+  const games = listed.filter((g) => !hasAdultTags(g.tags, ADULT_TAG_NAMES));
+  console.log(`left out by their tags: ${listed.length - games.length}`);
+  return games;
+}
+
+// The early-hours window is the normal trigger of a full price refresh; the age rule catches a window that was missed
+// (a failed or skipped run). A run that is already long falls back to a partial refresh and tries again next time.
+function isFullRefresh(last: string | undefined, cfg: IngestConfig, now: Date, elapsedMs: number): boolean {
+  const utcHour = now.getUTCHours();
+  const due =
+    (utcHour >= cfg.fullPriceRefreshUtcHour && utcHour < cfg.fullPriceRefreshUtcHour + 6) ||
+    (last !== undefined && now.getTime() - Date.parse(last) >= FULL_REFRESH_MAX_AGE_HOURS * HOUR_MS);
+  const tooLate = elapsedMs > FULL_REFRESH_MAX_ELAPSED_MS;
+  if (due && tooLate) console.warn('run already long; prices refresh partially this time');
+  return due && !tooLate;
+}
+
+// One region's prices: the refreshed ones over the previous ones that still belong. null when Steam gave no currency.
+async function refreshRegion(
+  http: HttpClient,
+  games: CatalogGame[],
+  cc: string,
+  previous: RegionPrices | undefined,
+  full: boolean,
+  cfg: IngestConfig,
+  nowIso: string,
+): Promise<RegionPrices | null> {
+  const ids = idsToRefresh(games, previous, full);
+  const fetched =
+    ids.length === 0 && previous
+      ? { currency: previous.currency, prices: {} as Record<string, PriceEntry> }
+      : await fetchRegionPrices(http, ids, cc, cfg.priceBatch);
+  if (fetched.currency === null) return null;
+
+  let ends: Record<string, string> = {};
+  try {
+    // Nothing refreshed: the reused entries keep their end dates.
+    if (ids.length > 0) ends = await fetchSaleEndDates(http, cc);
+  } catch (err) {
+    console.warn(`sale end dates for ${cc} failed: ${errMsg(err)}`);
+  }
+
+  const prices: Record<string, PriceEntry> = {};
+  if (previous) {
+    const paid = new Set(games.filter((g) => !g.isFree).map((g) => String(g.appid)));
+    const refreshed = new Set(ids.map(String));
+    for (const [id, entry] of Object.entries(previous.prices)) {
+      if (paid.has(id) && !refreshed.has(id)) prices[id] = entry;
+    }
+  }
+  for (const [id, entry] of Object.entries(fetched.prices)) {
+    const end = ends[id];
+    prices[id] = end ? { ...entry, saleEndsAt: end } : entry;
+  }
+  return { version: 1, region: cc, currency: fetched.currency, generatedAt: nowIso, prices };
+}
+
+// Drops the old entries of games that are no longer in the catalog.
+function pruneCache(cache: Record<string, { fetchedAt: string }>, games: CatalogGame[], now: Date): void {
+  const inCatalog = new Set(games.map((g) => String(g.appid)));
+  for (const [key, entry] of Object.entries(cache)) {
+    if (!inCatalog.has(key) && ageDays(entry.fetchedAt, now) > CACHE_PRUNE_DAYS) delete cache[key];
   }
 }
 
+/** One run: finds the games, reads their pages, tags, counters and prices, and returns what has to be published. */
 export async function runIngest(
   http: HttpClient,
   state: IngestState,
@@ -244,145 +364,40 @@ export async function runIngest(
   const nowIso = now.toISOString();
   const runStart = clock();
 
-  // 1. discovery
   let phaseStart = performance.now();
   const lists = {} as Record<GameGroup, number[]>;
   for (const g of GROUPS) lists[g] = await discoverAppIds(http, g, cfg.pool[g]);
   const selected = interleave(lists, cfg.maxCatalog);
   logPhase('discovery', phaseStart);
+
   phaseStart = performance.now();
-
-  // 2-3. details, filters, normalization
   const detailsCache: Record<string, CachedDetails> = { ...state.detailsCache };
-  const candidates: { details: GameDetails; groups: GameGroup[] }[] = [];
-  const start = runStart; // the details deadline counts from the start of the run
-  const deadlineMs = cfg.detailsDeadlineMinutes * 60_000;
-  let consecutiveFailures = 0;
-  let stopFetching = false;
-  let skipped = 0;
-  for (const [appid, groups] of selected) {
-    try {
-      const key = String(appid);
-      const cached = detailsCache[key];
-      let data: SteamAppData | null;
-      const fresh = cached && ageDays(cached.fetchedAt, now) < cfg.detailsTtlDays && !releasedSinceCached(cached.data, now);
-      if (fresh) {
-        data = cached.data;
-      } else {
-        if (!stopFetching && clock() - start > deadlineMs) {
-          stopFetching = true;
-          console.warn(`details deadline of ${cfg.detailsDeadlineMinutes} min reached; remaining uncached apps wait for the next run`);
-        }
-        if (stopFetching) {
-          // A stale entry still beats dropping a known game.
-          if (!cached) {
-            skipped++;
-            continue;
-          }
-          data = cached.data;
-        } else {
-          try {
-            data = await fetchAppDetails(http, appid);
-            consecutiveFailures = 0;
-            detailsCache[key] = { fetchedAt: nowIso, data };
-          } catch (err) {
-            consecutiveFailures++;
-            if (consecutiveFailures >= cfg.maxConsecutiveDetailFailures) {
-              stopFetching = true;
-              console.warn(`${consecutiveFailures} consecutive details failures; skipping remaining uncached apps this run`);
-            }
-            if (!cached) throw err;
-            console.warn(`using stale details for app ${appid}: ${errMsg(err)}`);
-            data = cached.data;
-          }
-        }
-      }
-      if (!data || isAdult(data, cfg.adultDescriptorIds)) continue;
-      const details = normalizeGame(data);
-      if (!details) continue;
-      candidates.push({ details, groups });
-    } catch (err) {
-      console.warn(`skipping app ${appid}: ${errMsg(err)}`);
-    }
-  }
-
-  if (skipped > 0) console.warn(`${skipped} uncached apps skipped this run`);
-
+  const deadline = runStart + cfg.detailsDeadlineMinutes * 60_000;
+  const candidates = await collectDetails(http, selected, detailsCache, cfg, now, clock, deadline);
   logPhase('details', phaseStart);
 
-  // 4. community tags, reviews and Deck rating; the reviews decide which games get in
-  const tagsCache: Record<string, CachedTags> = { ...state.tagsCache };
   phaseStart = performance.now();
+  const tagsCache: Record<string, CachedTags> = { ...state.tagsCache };
   await refreshTags(http, candidates.map((c) => c.details.appid), tagsCache, cfg, now);
-  let games: CatalogGame[] = [];
-  for (const { details: raw, groups } of candidates) {
-    const details = withItemData(raw, tagsCache[String(raw.appid)]);
-    const quality = classifyQuality(details, groups, now, cfg);
-    if (quality) games.push({ ...details, groups, quality, likes: 0, comments: 0 });
-  }
-  // 4b. safeguard
-  if (games.length < cfg.minCatalog) throw new CatalogTooSmallError(games.length);
-  const listed = games.length;
-  games = games.filter((g) => !hasAdultTags(g.tags, ADULT_TAG_NAMES));
-  console.log(`left out by their tags: ${listed - games.length}`);
+  const games = selectGames(candidates, tagsCache, cfg, now);
   logPhase('tags', phaseStart);
 
-  // 4c. like counts from Firestore (public collection, read through REST)
-  const likesAt = await applyLikes(games, state.previousLikes, state.previousLikesAt, options.likeCounts,
-    () => new Date(now.getTime() + clock() - runStart).toISOString());
-  await applyComments(games, state.previousComments, options.commentCounts);
+  // The app compares its own likes with the instant the counts in use were read: this run's, or the previous catalog's.
+  const readAt = new Date(now.getTime() + clock() - runStart).toISOString();
+  const likesRead = await applyCounts(games, 'likes', state.previousLikes, options.likeCounts);
+  const likesAt = likesRead ? readAt : state.previousLikesAt;
+  await applyCounts(games, 'comments', state.previousComments, options.commentCounts);
 
-  // 5. prices per region
   phaseStart = performance.now();
-  const utcHour = now.getUTCHours();
-  // The early-hours window stays the normal trigger; the age rule catches a window that was missed (a failed or
-  // skipped run). A run that is already long falls back to a partial refresh and tries again next time.
-  const last = state.lastFullPriceRefreshAt;
-  const due =
-    (utcHour >= cfg.fullPriceRefreshUtcHour && utcHour < cfg.fullPriceRefreshUtcHour + 6) ||
-    (last !== undefined && now.getTime() - Date.parse(last) >= FULL_REFRESH_MAX_AGE_HOURS * HOUR_MS);
-  const tooLate = clock() - runStart > FULL_REFRESH_MAX_ELAPSED_MS;
-  if (due && tooLate) console.warn('run already long; prices refresh partially this time');
-  const fullRefresh = due && !tooLate;
-  const paidIds = new Set(games.filter((g) => !g.isFree).map((g) => String(g.appid)));
+  const lastFull = state.lastFullPriceRefreshAt;
+  const full = isFullRefresh(lastFull, cfg, now, clock() - runStart);
   const prices: Record<string, RegionPrices> = {};
   const history: Record<string, PriceHistory> = { ...state.history };
   for (const cc of cfg.regions) {
     const previous = state.previousPrices[cc];
     let fresh: RegionPrices | null = null;
     try {
-      const ids = idsToRefresh(games, previous, fullRefresh);
-      const fetched =
-        ids.length === 0 && previous
-          ? { currency: previous.currency, prices: {} as Record<string, PriceEntry> }
-          : await fetchRegionPrices(http, ids, cc, cfg.priceBatch);
-      if (fetched.currency !== null) {
-        let ends: Record<string, string> = {};
-        try {
-          // Nothing refreshed: the reused entries keep their end dates.
-          if (ids.length > 0) ends = await fetchSaleEndDates(http, cc);
-        } catch (err) {
-          console.warn(`sale end dates for ${cc} failed: ${errMsg(err)}`);
-        }
-        const merged: Record<string, PriceEntry> = {};
-        if (previous) {
-          const refreshed = new Set(ids.map(String));
-          for (const [id, entry] of Object.entries(previous.prices)) {
-            if (paidIds.has(id) && !refreshed.has(id)) merged[id] = entry;
-          }
-        }
-        for (const [id, entry] of Object.entries(fetched.prices)) {
-          const end = ends[id];
-          merged[id] = end ? { ...entry, saleEndsAt: end } : entry;
-        }
-        fresh = {
-          version: 1,
-          region: cc,
-          currency: fetched.currency,
-          generatedAt: nowIso,
-          prices: merged,
-        };
-      }
+      fresh = await refreshRegion(http, games, cc, previous, full, cfg, nowIso);
     } catch (err) {
       console.warn(`region ${cc} failed: ${errMsg(err)}`);
     }
@@ -393,35 +408,21 @@ export async function runIngest(
       prices[cc] = previous;
     }
   }
-
   logPhase('prices', phaseStart);
 
-  // 6. prune old cache entries no longer in the catalog
-  const inCatalog = new Set(games.map((g) => String(g.appid)));
-  for (const [key, entry] of Object.entries(detailsCache)) {
-    if (!inCatalog.has(key) && ageDays(entry.fetchedAt, now) > CACHE_PRUNE_DAYS) {
-      delete detailsCache[key];
-    }
-  }
+  pruneCache(detailsCache, games, now);
+  pruneCache(tagsCache, games, now);
 
-  for (const [key, entry] of Object.entries(tagsCache)) {
-    if (!inCatalog.has(key) && ageDays(entry.fetchedAt, now) > CACHE_PRUNE_DAYS) {
-      delete tagsCache[key];
-    }
-  }
-
-  const previousLikes: Record<string, number> = {};
-  for (const g of games) previousLikes[String(g.appid)] = g.likes;
-  const previousComments: Record<string, number> = {};
-  for (const g of games) previousComments[String(g.appid)] = g.comments;
-
+  const lastFullPriceRefreshAt = full ? nowIso : lastFull;
   return {
     catalog: { version: 1, generatedAt: nowIso, ...(likesAt !== undefined ? { likesAt } : {}), games },
     prices,
     state: {
-      detailsCache, tagsCache, history, previousPrices: prices, previousLikes, previousComments,
+      detailsCache, tagsCache, history, previousPrices: prices,
+      previousLikes: countsOf(games, 'likes'),
+      previousComments: countsOf(games, 'comments'),
       ...(likesAt !== undefined ? { previousLikesAt: likesAt } : {}),
-      ...(fullRefresh ? { lastFullPriceRefreshAt: nowIso } : last !== undefined ? { lastFullPriceRefreshAt: last } : {}),
+      ...(lastFullPriceRefreshAt !== undefined ? { lastFullPriceRefreshAt } : {}),
     },
   };
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { HttpClient } from '../src/http.js';
-import { fetchCounts, fetchLikeCounts } from '../src/firebase/likeCounts.js';
+import { fetchCounts } from '../src/firebase/counts.js';
 
 const DOCS = 'projects/p/databases/(default)/documents/likeCounts';
 const doc = (id: string, fields: unknown) => ({ name: `${DOCS}/${id}`, fields });
@@ -22,13 +22,13 @@ function fakeHttp(pages: unknown[]) {
   return { http, urls };
 }
 
-describe('fetchLikeCounts', () => {
+describe('fetchCounts', () => {
   it('reads every page', async () => {
     const { http, urls } = fakeHttp([
       { documents: [doc('620', count('12'))], nextPageToken: 't' },
       { documents: [doc('400', count('3'))] },
     ]);
-    expect(await fetchLikeCounts(http, 'p', 'k')).toEqual({ '620': 12, '400': 3 });
+    expect(await fetchCounts(http, 'p', 'k', 'likeCounts')).toEqual({ '620': 12, '400': 3 });
     expect(urls).toHaveLength(2);
     expect(urls[1]).toContain('pageToken=t');
     for (const u of urls) {
@@ -45,7 +45,7 @@ describe('fetchLikeCounts', () => {
       { documents: [doc('400', count('3'))], nextPageToken: 't' },
       { documents: [doc('1', count('1'))], nextPageToken: 't' },
     ]);
-    expect(await fetchLikeCounts(http, 'p', 'k')).toEqual({ '620': 12, '400': 3 });
+    expect(await fetchCounts(http, 'p', 'k', 'likeCounts')).toEqual({ '620': 12, '400': 3 });
     expect(urls).toHaveLength(2);
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
@@ -65,12 +65,12 @@ describe('fetchLikeCounts', () => {
         ],
       },
     ]);
-    expect(await fetchLikeCounts(http, 'p', 'k')).toEqual({ '620': 12 });
+    expect(await fetchCounts(http, 'p', 'k', 'likeCounts')).toEqual({ '620': 12 });
   });
 
   it('returns {} for an empty collection', async () => {
     const { http } = fakeHttp([{}]);
-    expect(await fetchLikeCounts(http, 'p', 'k')).toEqual({});
+    expect(await fetchCounts(http, 'p', 'k', 'likeCounts')).toEqual({});
   });
 });
 

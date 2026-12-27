@@ -44,7 +44,3 @@ export async function fetchCounts(
   } while (token);
   return counts;
 }
-
-export function fetchLikeCounts(http: HttpClient, projectId: string, apiKey: string): Promise<Record<string, number>> {
-  return fetchCounts(http, projectId, apiKey, 'likeCounts');
-}
