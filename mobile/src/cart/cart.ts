@@ -1,5 +1,5 @@
-import { mergeLww } from '../sync/lww';
 import type { CatalogGame, PriceEntry, RegionPrices } from '@shared/catalog';
+import { mergeLww } from '../sync/lww';
 
 interface PriceAtAdd { final: number; currency: string; formatted: string }
 export interface CartItem {

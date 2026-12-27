@@ -7,24 +7,24 @@ import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
-import { CatalogDataProvider, useCatalog } from '../src/data/CatalogDataProvider';
 import { CommentsSheet } from '../src/components/CommentsSheet';
-import { ShareSheet } from '../src/components/ShareSheet';
-import { OfflineOverlay } from '../src/components/OfflineOverlay';
 import { SaveActionProvider } from '../src/components/FolderSheet';
+import { OfflineOverlay } from '../src/components/OfflineOverlay';
+import { ShareSheet } from '../src/components/ShareSheet';
 import { ToastProvider } from '../src/components/Toast';
+import { CatalogDataProvider, useCatalog } from '../src/data/CatalogDataProvider';
 import { MuteProvider } from '../src/feed/MuteProvider';
 import { PlaybackProvider } from '../src/feed/PlaybackProvider';
 import { ProfileProvider } from '../src/feed/ProfileProvider';
 import { NetworkProvider } from '../src/net/NetworkProvider';
 import { SavedProvider } from '../src/saved/SavedProvider';
 import { SettingsProvider, useSettings } from '../src/settings/SettingsProvider';
-import { IdentityProvider } from '../src/social/IdentityProvider';
 import { ChatProvider } from '../src/social/ChatProvider';
 import { CommentsProvider } from '../src/social/CommentsProvider';
+import { IdentityProvider } from '../src/social/IdentityProvider';
+import { LikesProvider } from '../src/social/LikesProvider';
 import { ReportsProvider } from '../src/social/ReportsProvider';
 import { ShareSheetProvider } from '../src/social/ShareSheetProvider';
-import { LikesProvider } from '../src/social/LikesProvider';
 import { colors } from '../src/theme';
 
 export { RootErrorBoundary as ErrorBoundary } from '../src/components/ScreenError';
@@ -60,25 +60,25 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                 <ToastProvider>
                   <SaveActionProvider>
                     <IdentityProvider>
-                     <ReportsProvider>
-                      <LikesProvider>
-                        <CommentsProvider>
-                          <ChatProvider>
-                           <ShareSheetProvider>
-                            <StatusBar style="light" />
-                            <View style={{ flex: 1 }}>
-                              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.black } }}>
-                                <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
-                              </Stack>
-                              <OfflineOverlay />
-                              <CommentsSheet />
-                              <ShareSheet />
-                            </View>
-                           </ShareSheetProvider>
-                          </ChatProvider>
-                        </CommentsProvider>
-                      </LikesProvider>
-                     </ReportsProvider>
+                      <ReportsProvider>
+                        <LikesProvider>
+                          <CommentsProvider>
+                            <ChatProvider>
+                              <ShareSheetProvider>
+                                <StatusBar style="light" />
+                                <View style={{ flex: 1 }}>
+                                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.black } }}>
+                                    <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
+                                  </Stack>
+                                  <OfflineOverlay />
+                                  <CommentsSheet />
+                                  <ShareSheet />
+                                </View>
+                              </ShareSheetProvider>
+                            </ChatProvider>
+                          </CommentsProvider>
+                        </LikesProvider>
+                      </ReportsProvider>
                     </IdentityProvider>
                   </SaveActionProvider>
                 </ToastProvider>

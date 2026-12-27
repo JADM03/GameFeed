@@ -1,6 +1,6 @@
+import { syncLww, type ReconcileDeps } from '../sync/lww';
 import { sameItem, type CartItem, type CartState } from './cart';
 import type { CartRemote } from './cartRemote';
-import { syncLww, type ReconcileDeps } from '../sync/lww';
 
 type SyncDeps = Omit<ReconcileDeps<CartItem>, 'same'> & { remote: CartRemote };
 

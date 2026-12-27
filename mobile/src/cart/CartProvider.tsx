@@ -2,17 +2,17 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { useNetwork } from '../net/NetworkProvider';
-import type { KeyValueStore } from '../data/catalogClient';
 import { useBeforeSignOut, useReadySession } from '../auth/AuthProvider';
+import type { KeyValueStore } from '../data/catalogClient';
 import { useProfile } from '../feed/ProfileProvider';
 import { isFirebaseConfigured } from '../firebase/config';
+import { useNetwork } from '../net/NetworkProvider';
 import { createKnownStore } from '../sync/known';
 import { useRemoteSync } from '../sync/useRemoteSync';
 import { cartCount, cartReducer, mergeCarts, sameCart, visibleItems, type CartItem, type CartState } from './cart';
 import { firestoreCartRemote, type CartRemote } from './cartRemote';
-import { syncCart } from './cartSync';
 import { loadCart, saveCart } from './cartStore';
+import { syncCart } from './cartSync';
 
 const SAVE_DEBOUNCE_MS = 500;
 

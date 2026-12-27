@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { ActionMenu, type MenuSpec } from '../components/ActionMenu';
 import { TextPrompt } from '../components/TextPrompt';
 import { useCopy } from '../settings/SettingsProvider';
-import { useSaved } from './SavedProvider';
 import { INTERESTED } from './saved';
+import { useSaved } from './SavedProvider';
 
 /**
  * The menu of a folder: own folders offer Rename / Delete (with confirmation), the system

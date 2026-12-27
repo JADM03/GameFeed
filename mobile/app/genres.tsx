@@ -1,14 +1,14 @@
 import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BackButton } from '../src/components/HeaderButton';
-import { useGoBack } from '../src/navigation/useGoBack';
 import { ErrorState } from '../src/components/ErrorState';
 import { GenrePicker } from '../src/components/GenrePicker';
+import { BackButton } from '../src/components/HeaderButton';
 import { useToast } from '../src/components/Toast';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import { menuGenres } from '../src/feed/filters';
 import { useProfile } from '../src/feed/ProfileProvider';
+import { useGoBack } from '../src/navigation/useGoBack';
 import { useCopy } from '../src/settings/SettingsProvider';
 import { colors } from '../src/theme';
 

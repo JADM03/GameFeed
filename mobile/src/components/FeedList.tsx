@@ -4,12 +4,12 @@ import { Image } from 'expo-image';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { Platform } from '../feed/eligibility';
+import { isStub, type FeedEntry } from '../feed/entry';
 import { activeIndexFor, alignedPageFor, isMounted } from '../feed/pager';
 import type { ViewTracker } from '../feed/viewTracker';
-import { isStub, type FeedEntry } from '../feed/entry';
+import { colors } from '../theme';
 import { StoreGameItem } from './StoreGameItem';
 import { TrailerItem } from './TrailerItem';
-import { colors } from '../theme';
 
 interface Props {
   items: FeedEntry[];

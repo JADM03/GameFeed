@@ -1,14 +1,14 @@
 import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScreenHeader } from '../src/components/ScreenHeader';
-import { useGoBack } from '../src/navigation/useGoBack';
 import { EmptyState } from '../src/components/EmptyState';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedView } from '../src/components/FeedView';
+import { ScreenHeader } from '../src/components/ScreenHeader';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import { currentPlatform } from '../src/feed/platform';
+import { useGoBack } from '../src/navigation/useGoBack';
 import { useSearchFeed, type SearchFeedParams } from '../src/search/useSearchFeed';
 import { useCopy } from '../src/settings/SettingsProvider';
 import { colors } from '../src/theme';

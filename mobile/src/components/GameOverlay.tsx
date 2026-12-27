@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isGem } from '../feed/filters';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
+import { black, colors, white } from '../theme';
 import { CartButton } from './CartButton';
 import { CommentButton } from './CommentButton';
 import { GameButton } from './GameButton';
@@ -12,7 +13,6 @@ import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
 import { WishlistButton } from './WishlistButton';
-import { black, colors, white } from '../theme';
 
 interface Props {
   game: CatalogGame;

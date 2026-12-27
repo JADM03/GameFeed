@@ -1,9 +1,9 @@
 import { getFirebase } from '../firebase/app';
 import { firestore } from '../firebase/firestore';
-import type { Folder, SavedGame, SavedState } from './saved';
-import { isFolder, isSavedGame } from './savedStore';
 import { readFingerprint, skippedIn, type Fingerprint } from '../sync/fingerprint';
 import type { Pulled } from '../sync/lww';
+import type { Folder, SavedGame, SavedState } from './saved';
+import { isFolder, isSavedGame } from './savedStore';
 
 export interface SavedRemote {
   checkGames(uid: string): Promise<Fingerprint>;

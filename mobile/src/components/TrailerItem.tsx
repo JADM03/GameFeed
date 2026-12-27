@@ -7,25 +7,25 @@ import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { pickSource, type Platform } from '../feed/eligibility';
+import { useAnyOverlayOpen } from '../feed/overlays';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
 import { createTapDetector } from '../feed/tap';
 import { useFeedHeart } from '../feed/useFeedHeart';
-import { useAnyOverlayOpen } from '../feed/overlays';
 import { useRotateToFullscreen } from '../feed/useRotateToFullscreen';
-import { clampPan, clampScale, SNAP_MS, ZOOM_ON } from '../feed/zoom';
 import type { ViewTracker } from '../feed/viewTracker';
+import { clampPan, clampScale, SNAP_MS, ZOOM_ON } from '../feed/zoom';
 import { formatSpeed } from '../format';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
+import { black, colors } from '../theme';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
-import { HeartBurst } from './HeartBurst';
 import { GameOverlay } from './GameOverlay';
+import { HeartBurst } from './HeartBurst';
 import { PausedControls } from './PausedControls';
-import { TrailerAccess } from './TrailerAccess';
-import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
 import { TIMELINE_HEIGHT } from './Timeline';
 import { TOP_BAR_HEIGHT } from './TopBar';
-import { black, colors } from '../theme';
+import { TrailerAccess } from './TrailerAccess';
+import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 
 export interface TrailerItemProps {
   game: CatalogGame;

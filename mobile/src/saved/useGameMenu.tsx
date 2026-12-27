@@ -5,8 +5,8 @@ import { ActionMenu, type MenuSpec } from '../components/ActionMenu';
 import { useFolderSheet } from '../components/FolderSheet';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { useCopy } from '../settings/SettingsProvider';
-import { useSaved } from './SavedProvider';
 import type { SavedGame } from './saved';
+import { useSaved } from './SavedProvider';
 
 /**
  * The long-press menu of a saved game inside a folder ('all' = every saved game).

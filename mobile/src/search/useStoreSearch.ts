@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { RegionCode } from '@shared/regions';
 import type { Language } from '../i18n/strings';
+import { storeLang, type StoreHit, type StoreLang, type StoreOpts } from '../steam/storeApi';
 import { rememberHits } from './hitCache';
 import { searchStoreMemo } from './searchMemo';
-import { storeLang, type StoreHit, type StoreLang, type StoreOpts } from '../steam/storeApi';
 
 /** Pause after the last keystroke before the store is asked. */
 const STORE_SEARCH_DELAY_MS = 300;

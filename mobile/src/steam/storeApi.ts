@@ -1,9 +1,9 @@
-import { formatMoney } from '../format';
-import type { Language } from '../i18n/strings';
 import type { PriceEntry } from '@shared/catalog';
 import type { RegionCode } from '@shared/regions';
 import { ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, extrasOf, hasAdultTags, isAdult, ITEM_EXTRAS_REQUEST, itemDeck, itemReviews, normalizeSteamApp } from '@shared/steam';
 import type { ItemExtras, LiveGame, SteamAppData } from '@shared/steam';
+import { formatMoney } from '../format';
+import type { Language } from '../i18n/strings';
 
 export interface StoreHit { appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[]; free: boolean }
 export type StoreLang = 'english' | 'spanish';
@@ -90,10 +90,9 @@ async function getItems(
       out.set(item.appid, {
         tagids: orderedTagIds(item).slice(0, MAX_TAGS),
         descriptors: Array.isArray(item.content_descriptorids) ? item.content_descriptorids : [],
-        // GetItems store_items carry a numeric `type` (0 = game); the shape is unverified live, so
-        // an absent type counts as a game and the appdetails check stays the authority elsewhere
         isFree: item.is_free === true,
         extras: extrasOf(itemReviews(item), itemDeck(item)),
+        // 0 is a game. Without a type it counts as one: its store page is checked anyway before it is shown.
         isGame: item.type === undefined || item.type === 0 || item.type === 'game',
       });
     }
@@ -120,8 +119,7 @@ export function clearStoreMemo(): void {
 function loadTagNames(opts?: StoreOpts): Promise<Map<number, string>> {
   let p = tagNameMemo;
   if (!p) {
-    // UNVERIFIED live: this public endpoint must be checked on a device. If it fails or is empty
-    // the hits are still returned, with no tags.
+    // If it fails or is empty the hits are still returned, with no tags.
     p = getJson<{ tagid?: number; name?: string }[]>(`https://store.steampowered.com/tagdata/populartags/${DATA_LANG}`, opts)
       .then((list) => {
         const names = new Map<number, string>();

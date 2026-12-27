@@ -3,13 +3,13 @@ import type { CatalogGame } from '@shared/catalog';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useSaved } from '../saved/SavedProvider';
-import { INTERESTED, liveFolders, MAX_FOLDER_NAME, MAX_GAME_FOLDERS } from '../saved/saved';
 import { useOverlayOpen } from '../feed/overlays';
+import { INTERESTED, liveFolders, MAX_FOLDER_NAME, MAX_GAME_FOLDERS } from '../saved/saved';
+import { useSaved } from '../saved/SavedProvider';
 import { useCopy } from '../settings/SettingsProvider';
+import { black, colors, white } from '../theme';
 import { useToast } from './Toast';
 import { WideButton } from './WideButton';
-import { black, colors, white } from '../theme';
 
 interface Props {
   game: CatalogGame | null;

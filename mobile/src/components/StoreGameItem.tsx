@@ -4,22 +4,22 @@ import { Image } from 'expo-image';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { StoreStub } from '../feed/entry';
 import type { Platform } from '../feed/eligibility';
+import type { StoreStub } from '../feed/entry';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { toCatalogGame } from '../steam/liveGame';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
 import { openStorePage } from '../steam/storePage';
+import { black, colors } from '../theme';
 import { CartButton } from './CartButton';
-import { PriceLine } from './GameOverlay';
 import { CommentButton } from './CommentButton';
 import { GameButton } from './GameButton';
+import { PriceLine } from './GameOverlay';
 import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
 import { TrailerItem, type TrailerItemProps } from './TrailerItem';
 import { WishlistButton } from './WishlistButton';
-import { black, colors } from '../theme';
 
 interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted'> {
   stub: StoreStub;

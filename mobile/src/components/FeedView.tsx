@@ -3,20 +3,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { CatalogGame } from '@shared/catalog';
 import type { CatalogData } from '../data/catalogClient';
-import type { FeedEntry } from '../feed/entry';
 import { FEED_CONFIG } from '../feed/config';
-import { currentPlatform } from '../feed/platform';
+import type { FeedEntry } from '../feed/entry';
 import { filterKey, type FeedFilter } from '../feed/filters';
 import { useMute } from '../feed/MuteProvider';
+import { currentPlatform } from '../feed/platform';
 import { useProfile } from '../feed/ProfileProvider';
-import { usePlaybackPaused } from '../feed/useAppActive';
 import { useShownItems } from '../feed/shownItems';
+import { usePlaybackPaused } from '../feed/useAppActive';
 import { useFeed, type FeedSource, type SearchSeed } from '../feed/useFeed';
 import { useViewSession } from '../feed/useViewSession';
 import { ViewTracker } from '../feed/viewTracker';
+import { colors } from '../theme';
 import { EmptyState } from './EmptyState';
 import { FeedList, type FeedListHandle } from './FeedList';
-import { colors } from '../theme';
 
 interface Props {
   data: CatalogData;

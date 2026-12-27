@@ -1,7 +1,7 @@
 import type { RegionCode } from '@shared/regions';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createFileStore } from './fileStore';
 import { fetchLatest, loadCached, type CatalogData, type KeyValueStore } from './catalogClient';
+import { createFileStore } from './fileStore';
 
 export type CatalogState =
   | { status: 'loading' }

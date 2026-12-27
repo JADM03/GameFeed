@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { MAX_FOLDER_NAME } from '../saved/saved';
 import { useOverlayOpen } from '../feed/overlays';
+import { MAX_FOLDER_NAME } from '../saved/saved';
 import { useCopy } from '../settings/SettingsProvider';
 import { black, colors, white } from '../theme';
 

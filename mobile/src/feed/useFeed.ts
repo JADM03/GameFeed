@@ -1,13 +1,13 @@
 import type { CatalogGame } from '@shared/catalog';
 import { useCallback, useRef, useState } from 'react';
 import type { CatalogData } from '../data/catalogClient';
-import type { Platform } from './eligibility';
-import { filterKey, type FeedFilter } from './filters';
-import type { Profile } from './profile';
 import { FEED_CONFIG } from './config';
 import { buildDiscoverBatch } from './discover';
-import { buildBatch } from './ranking';
+import type { Platform } from './eligibility';
 import type { FeedEntry } from './entry';
+import { filterKey, type FeedFilter } from './filters';
+import type { Profile } from './profile';
+import { buildBatch } from './ranking';
 import { similarGames, type SimilarOrigin } from './similar';
 
 export type FeedSource = 'feed' | 'discover' | 'search';

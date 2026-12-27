@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useState, type RefObject } from 'react';
-import type { TrailerPlayerHandle } from './TrailerPlayer';
 import { Timeline } from './Timeline';
+import type { TrailerPlayerHandle } from './TrailerPlayer';
 
 export interface ProgressTimelineHandle {
   report(current: number, duration: number): void;

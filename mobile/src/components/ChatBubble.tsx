@@ -3,8 +3,8 @@ import { useCopy, useSettings } from '../settings/SettingsProvider';
 import type { ChatMessage } from '../social/chat';
 import { relativeTime } from '../social/comments';
 import { useMask } from '../social/useMask';
-import { GameCard } from './GameCard';
 import { colors, white } from '../theme';
+import { GameCard } from './GameCard';
 
 interface Props {
   message: ChatMessage;

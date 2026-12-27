@@ -1,5 +1,5 @@
-import { DEFAULT_TIMEOUT_MS, reconcile, withTimeout } from '../sync/lww';
 import type { KnownStore } from '../sync/known';
+import { DEFAULT_TIMEOUT_MS, reconcile, withTimeout } from '../sync/lww';
 import { sameFolder, sameGame, type SavedState } from './saved';
 import type { SavedRemote } from './savedRemote';
 

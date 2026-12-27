@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ScreenHeader } from '../src/components/ScreenHeader';
-import { useGoBack } from '../src/navigation/useGoBack';
 import { ActionMenu, type MenuSpec } from '../src/components/ActionMenu';
+import { ScreenHeader } from '../src/components/ScreenHeader';
 import { useToast } from '../src/components/Toast';
+import { useGoBack } from '../src/navigation/useGoBack';
 import { useCopy, useSettings } from '../src/settings/SettingsProvider';
 import { relativeTime } from '../src/social/comments';
 import type { ReportGroup } from '../src/social/reports';

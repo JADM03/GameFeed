@@ -1,9 +1,9 @@
 import { getFirebase } from '../firebase/app';
 import { firestore } from '../firebase/firestore';
-import type { CartItem, CartState } from './cart';
-import { isCartItem } from './cartStore';
 import { readFingerprint, skippedIn } from '../sync/fingerprint';
 import type { LwwRemote } from '../sync/lww';
+import type { CartItem, CartState } from './cart';
+import { isCartItem } from './cartStore';
 
 /** users/{uid}/cart/{appid}; a push is one batch. */
 export type CartRemote = LwwRemote<CartItem>;

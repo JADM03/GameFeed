@@ -1,9 +1,9 @@
 import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GameDetailsView } from '../../src/components/GameDetailsView';
 import { BackButton } from '../../src/components/HeaderButton';
 import { useGoBack } from '../../src/navigation/useGoBack';
-import { GameDetailsView } from '../../src/components/GameDetailsView';
 import { colors } from '../../src/theme';
 
 export { ErrorBoundary } from '../../src/components/ScreenError';

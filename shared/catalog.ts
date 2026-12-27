@@ -5,7 +5,7 @@ export interface CatalogGame {
   appid: number; name: string; headerImage: string;
   genres: string[]; categories: string[];
   tags: string[];               // English community tags, max 20, by weight; [] when unknown
-  releaseDate: string | null;   // ISO yyyy-mm-dd o null
+  releaseDate: string | null;   // ISO yyyy-mm-dd; null when unknown
   releaseDateRaw: string;
   // Upcoming games normally have no price entry: a missing price for a comingSoon
   // game means "not purchasable yet", not "not sold in this region".

@@ -4,8 +4,8 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FEED_CONFIG } from '../feed/config';
 import { useCopy } from '../settings/SettingsProvider';
-import { WideButton } from './WideButton';
 import { colors, white } from '../theme';
+import { WideButton } from './WideButton';
 
 interface Props {
   genres: string[];

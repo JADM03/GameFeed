@@ -2,11 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CatalogGame } from '@shared/catalog';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { useNetwork } from '../net/NetworkProvider';
-import type { KeyValueStore } from '../data/catalogClient';
 import { useBeforeSignOut, useReadySession } from '../auth/AuthProvider';
+import type { KeyValueStore } from '../data/catalogClient';
 import { useProfile } from '../feed/ProfileProvider';
 import { isFirebaseConfigured } from '../firebase/config';
+import { useNetwork } from '../net/NetworkProvider';
 import { createKnownStore } from '../sync/known';
 import { useRemoteSync } from '../sync/useRemoteSync';
 import {
@@ -14,8 +14,8 @@ import {
   type SavedAction, type SavedGame, type SavedState,
 } from './saved';
 import { firestoreSavedRemote, type SavedRemote } from './savedRemote';
-import { sameSaved, syncSaved } from './savedSync';
 import { loadSaved, saveSaved } from './savedStore';
+import { sameSaved, syncSaved } from './savedSync';
 
 const SAVE_DEBOUNCE_MS = 500;
 

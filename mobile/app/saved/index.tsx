@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '../../src/components/ScreenHeader';
-import { useGoBack } from '../../src/navigation/useGoBack';
 import { TextPrompt } from '../../src/components/TextPrompt';
+import { useGoBack } from '../../src/navigation/useGoBack';
+import { gamesIn, INTERESTED, liveFolders } from '../../src/saved/saved';
 import { useSaved } from '../../src/saved/SavedProvider';
 import { useFolderMenu } from '../../src/saved/useFolderMenu';
-import { gamesIn, INTERESTED, liveFolders } from '../../src/saved/saved';
 import { useCopy } from '../../src/settings/SettingsProvider';
 import { colors, white } from '../../src/theme';
 
