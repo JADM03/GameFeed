@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ErrorState } from '../src/components/ErrorState';
 import { PriceLine } from '../src/components/GameOverlay';
 import { useCatalog } from '../src/data/CatalogDataProvider';
-import type { Platform } from '../src/feed/eligibility';
+import { currentPlatform } from '../src/feed/platform';
 import { buildCategories, filterKey, type FeedFilter } from '../src/feed/filters';
 import { search } from '../src/feed/search';
 import { formatMoney } from '../src/format';
@@ -32,7 +32,7 @@ export default function SearchScreen() {
   const data = catalog.status === 'ready' ? catalog.data : null;
   const result = useMemo(() => {
     if (!data) return { categories: [], games: [] };
-    const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
+    const platform = currentPlatform();
     // A genre is found by the name on screen and by its English one.
     const label = (f: FeedFilter) => (f.kind === 'genre' ? `${copy.genre(f.genre)} ${f.genre}` : copy.chips[f.kind]);
     return search(query, { games: data.catalog.games, prices: data.prices, platform, categories: buildCategories(data.catalog.games), label });

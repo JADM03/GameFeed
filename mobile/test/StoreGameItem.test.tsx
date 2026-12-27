@@ -62,7 +62,7 @@ test('shows the no-trailer page with View on Steam', async () => {
   expect(screen.getByText('Store Game')).toBeTruthy();
   expect(players).toHaveLength(0);
   await fireEvent.press(screen.getByRole('button', { name: 'View on Steam' }));
-  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/777');
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/777/');
   open.mockRestore();
 });
 
@@ -142,7 +142,7 @@ test('the info button of a store game with a trailer opens its Steam page', asyn
   await render(<StoreGameItem {...props} />);
   await screen.findByText('$9.99');
   await fireEvent.press(screen.getByRole('button', { name: 'Game details' }));
-  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/777');
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/777/');
   expect(props.onInfo).not.toHaveBeenCalled();
   open.mockRestore();
 });

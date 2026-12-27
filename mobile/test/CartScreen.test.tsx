@@ -106,7 +106,7 @@ test('each game can be opened in steam', async () => {
   const buttons = screen.getAllByLabelText(copy.openInSteam);
   expect(buttons).toHaveLength(2);
   await fireEvent.press(buttons[0]);
-  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/10');
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/10/');
   open.mockRestore();
 });
 

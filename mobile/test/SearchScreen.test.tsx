@@ -6,7 +6,7 @@ import { searchStore } from '../src/steam/storeApi';
 import { renderApp } from './routerHarness';
 import { clearSearchMemo } from '../src/search/searchMemo';
 
-jest.mock('../src/steam/storeApi', () => ({ searchStore: jest.fn().mockResolvedValue([]) }));
+jest.mock('../src/steam/storeApi', () => ({ ...jest.requireActual('../src/steam/storeApi'), searchStore: jest.fn().mockResolvedValue([]) }));
 const mockSearch = searchStore as jest.MockedFunction<typeof searchStore>;
 beforeEach(() => { mockSearch.mockReset().mockResolvedValue([]); clearSearchMemo(); });
 

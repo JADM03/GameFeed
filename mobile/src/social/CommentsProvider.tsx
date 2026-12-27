@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { accountGate, isFullAccount } from '../auth/account';
+import { accountGate, isFullAccount, sessionKeyOf } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import { useProfile } from '../feed/ProfileProvider';
@@ -65,8 +65,6 @@ interface Internal {
 export const CommentsContext = createContext<CommentsApi | null>(null);
 const InternalContext = createContext<Internal | null>(null);
 
-const sessionKeyOf = (s: { uid: string; anonymous: boolean; verified: boolean } | null) =>
-  (s ? `${s.anonymous ? 'a' : s.verified ? 'r' : 'u'}:${s.uid}` : '');
 
 interface Props {
   children: ReactNode;

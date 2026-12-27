@@ -1,7 +1,7 @@
-/** A store the cart can be taken to. 'guided' walks the user through the store's own pages. */
+import { storePageUrl } from '../steam/storePage';
+
+/** A store the cart can be taken to. The user is walked through the store's own pages. */
 export interface StoreCartProvider {
-  readonly name: string;
-  readonly mode: 'guided' | 'direct';
   gamePageUrl(appid: number): string;
   cartUrl(): string;
   isAllowedUrl(url: string): boolean;
@@ -15,9 +15,7 @@ function isSteamHost(hostname: string): boolean {
 }
 
 export const steamGuided: StoreCartProvider = {
-  name: 'Steam',
-  mode: 'guided',
-  gamePageUrl: (appid) => `https://store.steampowered.com/app/${appid}/`,
+  gamePageUrl: storePageUrl,
   cartUrl: () => 'https://store.steampowered.com/cart/',
   isAllowedUrl(url) {
     let parsed: URL;

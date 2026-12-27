@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore } from '../firebase/firestore';
 import type { CartItem, CartState } from './cart';
 import { isCartItem } from './cartStore';
 import { readFingerprint, skippedIn } from '../sync/fingerprint';
@@ -27,18 +28,17 @@ function toDoc(i: CartItem): CartItem {
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreCartRemote(): CartRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   return {
     check: (uid) => readFingerprint(uid, 'cart', 'updatedAt'),
     async pull(uid) {
-      const { collection, getDocs } = fs();
+      const { collection, getDocs } = firestore();
       const snap = await getDocs(collection(getFirebase().db, 'users', uid, 'cart'));
       const raw = snap.docs.map((d) => ({ id: d.id, data: d.data() as unknown }));
       const docs = cartFromDocs(raw);
       return { docs, skipped: skippedIn(raw, docs, 'updatedAt') };
     },
     async push(uid, items) {
-      const { doc, writeBatch } = fs();
+      const { doc, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       for (const i of items) batch.set(doc(db, 'users', uid, 'cart', String(i.appid)), toDoc(i));

@@ -8,3 +8,7 @@ export function accountGate(s: AccountSession | null): 'ok' | 'signUp' | 'verify
   if (s === null || s.anonymous) return 'signUp';
   return s.verified ? 'ok' : 'verify';
 }
+
+/** Changes when the account, or what it may do, changes. '' without a session. */
+export const sessionKeyOf = (s: (AccountSession & { uid: string }) | null): string =>
+  (s ? `${s.anonymous ? 'a' : s.verified ? 'r' : 'u'}:${s.uid}` : '');

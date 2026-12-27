@@ -1,5 +1,6 @@
 import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { isEligible, type Platform } from './eligibility';
+import { shuffle } from './shuffle';
 
 export interface SimilarOrigin { appid: number; tags: string[]; genres: string[] }
 
@@ -21,15 +22,6 @@ function tagSetOf(g: CatalogGame): Set<string> {
     ownTags.set(g, set);
   }
   return set;
-}
-
-function shuffle<T>(items: T[], rng: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
 }
 
 export function similarGames(input: {

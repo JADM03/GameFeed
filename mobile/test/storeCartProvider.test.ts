@@ -1,8 +1,6 @@
 import { decideNavigation, steamGuided } from '../src/store/storeCartProvider';
 
 test('the Steam provider is guided and builds store URLs', () => {
-  expect(steamGuided.name).toBe('Steam');
-  expect(steamGuided.mode).toBe('guided');
   expect(steamGuided.gamePageUrl(730)).toBe('https://store.steampowered.com/app/730/');
   expect(steamGuided.cartUrl()).toBe('https://store.steampowered.com/cart/');
 });

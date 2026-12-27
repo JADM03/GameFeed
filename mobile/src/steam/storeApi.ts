@@ -1,4 +1,5 @@
 import { formatMoney } from '../format';
+import type { Language } from '../i18n/strings';
 import type { PriceEntry } from '@shared/catalog';
 import type { RegionCode } from '@shared/regions';
 import { ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, extrasOf, hasAdultTags, isAdult, ITEM_EXTRAS_REQUEST, itemDeck, itemReviews, normalizeSteamApp } from '@shared/steam';
@@ -6,6 +7,7 @@ import type { ItemExtras, LiveGame, SteamAppData } from '@shared/steam';
 
 export interface StoreHit { appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[]; free: boolean }
 export type StoreLang = 'english' | 'spanish';
+export const storeLang = (language: Language): StoreLang => (language === 'es' ? 'spanish' : 'english');
 export interface StoreOpts { fetchFn?: typeof fetch; signal?: AbortSignal }
 export interface LiveResult { game: LiveGame & { tags: string[] }; price: PriceEntry | null; currency: string | null }
 /** What a store page came to: the game, a game that is never shown (adult), or nothing usable (unavailable, not a game, network). */

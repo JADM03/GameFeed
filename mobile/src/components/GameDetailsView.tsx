@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCatalog } from '../data/CatalogDataProvider';
-import { pickSource, type Platform } from '../feed/eligibility';
+import { pickSource } from '../feed/eligibility';
+import { currentPlatform } from '../feed/platform';
 import { isGem } from '../feed/filters';
 import { useMute } from '../feed/MuteProvider';
 import { SPEEDS, usePlayback } from '../feed/PlaybackProvider';
@@ -35,7 +36,7 @@ import { TrailerAccess } from './TrailerAccess';
 import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 import { WishlistButton } from './WishlistButton';
 
-const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
+const platform = currentPlatform();
 
 interface Props {
   appid: number;

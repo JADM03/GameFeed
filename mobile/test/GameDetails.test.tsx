@@ -196,7 +196,7 @@ test('open in steam opens the store page', async () => {
   mockAppid = '10';
   await renderDetails();
   await fireEvent.press(await screen.findByLabelText(copy.openInSteam));
-  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/10');
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/10/');
   open.mockRestore();
 });
 
@@ -214,7 +214,7 @@ test('View on Steam opens the store page', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
   await renderView(50, { extra: <SaveOnMount saved={gone} /> });
   await fireEvent.press(await screen.findByLabelText(copy.openInSteam));
-  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/50');
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/50/');
   open.mockRestore();
 });
 

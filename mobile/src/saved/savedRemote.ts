@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore } from '../firebase/firestore';
 import type { Folder, SavedGame, SavedState } from './saved';
 import { isFolder, isSavedGame } from './savedStore';
 import { readFingerprint, skippedIn, type Fingerprint } from '../sync/fingerprint';
@@ -44,9 +45,8 @@ export function savedFromDocs(gameDocs: RawDoc[], folderDocs: RawDoc[]): SavedSt
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreSavedRemote(): SavedRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   const read = async (uid: string, name: 'saved' | 'folders'): Promise<RawDoc[]> => {
-    const { collection, getDocs } = fs();
+    const { collection, getDocs } = firestore();
     const snap = await getDocs(collection(getFirebase().db, 'users', uid, name));
     return snap.docs.map((d) => ({ id: d.id, data: d.data() }));
   };
@@ -64,7 +64,7 @@ export function firestoreSavedRemote(): SavedRemote {
       return { docs, skipped: skippedIn(raw, docs, 'updatedAt') };
     },
     async push(uid, { games, folders }) {
-      const { doc, writeBatch } = fs();
+      const { doc, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       for (const g of games) batch.set(doc(db, 'users', uid, 'saved', String(g.appid)), gameDoc(g));

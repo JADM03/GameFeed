@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore } from '../firebase/firestore';
 
 /**
  * How many documents a collection holds and the sum of their dates. Every change sets a new date, so two equal
@@ -29,7 +30,7 @@ export function skippedIn(raw: { id: string; data: unknown }[], kept: Record<str
 
 /** Asks Firestore for the fingerprint of users/{uid}/{name}; Firebase is only loaded when this runs. */
 export async function readFingerprint(uid: string, name: string, field: string): Promise<Fingerprint> {
-  const { collection, count, getAggregateFromServer, sum } = require('firebase/firestore') as typeof import('firebase/firestore');
+  const { collection, count, getAggregateFromServer, sum } = firestore();
   const snap = await getAggregateFromServer(collection(getFirebase().db, 'users', uid, name), { count: count(), sum: sum(field) });
   return snap.data();
 }

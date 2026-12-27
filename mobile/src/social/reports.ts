@@ -1,3 +1,5 @@
+import { millis } from '../firebase/firestore';
+
 export const REPORT_REASONS = ['spam', 'abuse', 'sexual', 'name', 'other'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
@@ -29,12 +31,6 @@ export const messageKey = (chatId: string, mid: string) => `m_${chatId}_${mid}`;
 /** The start of the report's id; the reporter's uid follows it (`{key}__{uid}`). */
 export function targetKey(t: ReportTarget): string {
   return t.kind === 'comment' ? commentKey(t.appid, t.cid, t.rid) : messageKey(t.chatId, t.mid);
-}
-
-function millis(v: unknown): number | null {
-  if (typeof v !== 'object' || v === null || typeof (v as { toMillis?: unknown }).toMillis !== 'function') return null;
-  const n = (v as { toMillis(): number }).toMillis();
-  return Number.isFinite(n) ? n : null;
 }
 
 /** null when the document is not a report as the rules define it. */

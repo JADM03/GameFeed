@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore, millis } from '../firebase/firestore';
 import { COMMENTS_PAGE, commentLikeKey, type CommentItem, type CommentsPage } from './comments';
 
 export interface CommentsRemote {
@@ -11,14 +12,6 @@ export interface CommentsRemote {
   unlike(uid: string, appid: number, id: string, parent: string | null): Promise<void>;
   /** Keys (commentLikeKey) of the given items that the account has liked. */
   likedAmong(uid: string, appid: number, items: { id: string; parent: string | null }[]): Promise<Set<string>>;
-}
-
-function millis(v: unknown): number | null {
-  if (typeof v === 'object' && v !== null && typeof (v as { toMillis?: unknown }).toMillis === 'function') {
-    const n = (v as { toMillis(): number }).toMillis();
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
 }
 
 /** Builds items from pulled documents, dropping those without the contract fields. Replies get replies: 0. */
@@ -47,9 +40,8 @@ export function commentsFromDocs(docs: { id: string; data: unknown }[], parent: 
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreCommentsRemote(): CommentsRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   const target = (appid: number, id: string, parent: string | null) => {
-    const { doc } = fs();
+    const { doc } = firestore();
     const { db } = getFirebase();
     return parent === null
       ? doc(db, 'games', String(appid), 'comments', id)
@@ -57,13 +49,13 @@ export function firestoreCommentsRemote(): CommentsRemote {
   };
   return {
     async count(appid) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       const snap = await getDoc(doc(getFirebase().db, 'commentCounts', String(appid)));
       const c = snap.exists() ? (snap.data() as { count?: unknown }).count : 0;
       return typeof c === 'number' ? c : 0;
     },
     async comments(appid, cursor) {
-      const { collection, getDocs, limit, orderBy, query, startAfter } = fs();
+      const { collection, getDocs, limit, orderBy, query, startAfter } = firestore();
       const col = collection(getFirebase().db, 'games', String(appid), 'comments');
       const parts = [orderBy('likes', 'desc'), orderBy('createdAt', 'desc'), ...(cursor ? [startAfter(cursor as never)] : []), limit(COMMENTS_PAGE)];
       const snap = await getDocs(query(col, ...parts));
@@ -71,7 +63,7 @@ export function firestoreCommentsRemote(): CommentsRemote {
       return { items: commentsFromDocs(snap.docs.map((d) => ({ id: d.id, data: d.data() })), null), cursor: last };
     },
     async replies(appid, cid, cursor) {
-      const { collection, getDocs, limit, orderBy, query, startAfter } = fs();
+      const { collection, getDocs, limit, orderBy, query, startAfter } = firestore();
       const col = collection(getFirebase().db, 'games', String(appid), 'comments', cid, 'replies');
       const parts = [orderBy('createdAt', 'asc'), ...(cursor ? [startAfter(cursor as never)] : []), limit(COMMENTS_PAGE)];
       const snap = await getDocs(query(col, ...parts));
@@ -79,7 +71,7 @@ export function firestoreCommentsRemote(): CommentsRemote {
       return { items: commentsFromDocs(snap.docs.map((d) => ({ id: d.id, data: d.data() })), cid), cursor: last };
     },
     async post(uid, username, appid, text, parent) {
-      const { doc, increment, runTransaction, serverTimestamp } = fs();
+      const { doc, increment, runTransaction, serverTimestamp } = firestore();
       const { db } = getFirebase();
       const clean = text.trim();
       const control = doc(db, 'users', uid, 'commentSeq', String(appid));
@@ -102,7 +94,7 @@ export function firestoreCommentsRemote(): CommentsRemote {
       return { id, parent, uid, username, text: clean, createdAt: Date.now(), likes: 0, replies: 0, deleted: false };
     },
     async remove(uid, appid, id, parent) {
-      const { doc, increment, serverTimestamp, writeBatch } = fs();
+      const { doc, increment, serverTimestamp, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       batch.set(
@@ -116,7 +108,7 @@ export function firestoreCommentsRemote(): CommentsRemote {
       await batch.commit();
     },
     async like(uid, appid, id, parent, now) {
-      const { doc, increment, writeBatch } = fs();
+      const { doc, increment, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       batch.set(doc(db, 'users', uid, 'commentLikes', commentLikeKey(appid, id, parent)), {
@@ -126,7 +118,7 @@ export function firestoreCommentsRemote(): CommentsRemote {
       await batch.commit();
     },
     async unlike(uid, appid, id, parent) {
-      const { doc, increment, writeBatch } = fs();
+      const { doc, increment, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       batch.delete(doc(db, 'users', uid, 'commentLikes', commentLikeKey(appid, id, parent)));
@@ -134,7 +126,7 @@ export function firestoreCommentsRemote(): CommentsRemote {
       await batch.commit();
     },
     async likedAmong(uid, appid, items) {
-      const { collection, documentId, getDocs, query, where } = fs();
+      const { collection, documentId, getDocs, query, where } = firestore();
       const { db } = getFirebase();
       const keys = items.map((i) => commentLikeKey(appid, i.id, i.parent));
       const found = new Set<string>();

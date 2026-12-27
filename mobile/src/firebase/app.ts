@@ -4,6 +4,7 @@ import type { FirebaseApp } from 'firebase/app';
 import type { Auth, Persistence } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
 import { firebaseConfig } from './config';
+import { firestore } from './firestore';
 
 export interface Firebase { app: FirebaseApp; auth: Auth; db: Firestore }
 
@@ -20,11 +21,10 @@ export function getFirebase(): Firebase {
   if (instance) return instance;
   const { initializeApp } = require('firebase/app') as typeof import('firebase/app');
   const authMod = require('firebase/auth') as RnAuthModule;
-  const { getFirestore } = require('firebase/firestore') as typeof import('firebase/firestore');
   const app = initializeApp(firebaseConfig);
   const auth = Platform.OS === 'web'
     ? authMod.getAuth(app)
     : authMod.initializeAuth(app, { persistence: authMod.getReactNativePersistence(AsyncStorage) });
-  instance = { app, auth, db: getFirestore(app) };
+  instance = { app, auth, db: firestore().getFirestore(app) };
   return instance;
 }

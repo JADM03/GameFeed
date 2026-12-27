@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore } from '../firebase/firestore';
 import { groupReports, reportFromDoc, targetKey, type CommentReport, type Report, type ReportGroup, type ReportReason, type ReportTarget } from './reports';
 
 /** Reports a moderator reads at once. */
@@ -16,9 +17,8 @@ export interface ReportsRemote {
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreReportsRemote(): ReportsRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   const commentOf = (t: CommentReport) => {
-    const { doc } = fs();
+    const { doc } = firestore();
     const { db } = getFirebase();
     return t.rid === ''
       ? doc(db, 'games', String(t.appid), 'comments', t.cid)
@@ -26,7 +26,7 @@ export function firestoreReportsRemote(): ReportsRemote {
   };
   return {
     async report(uid, target, reason) {
-      const { doc, getDoc, increment, serverTimestamp, writeBatch } = fs();
+      const { doc, getDoc, increment, serverTimestamp, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       const data: Record<string, unknown> = { ...target, reason, by: uid, createdAt: serverTimestamp() };
@@ -40,16 +40,16 @@ export function firestoreReportsRemote(): ReportsRemote {
       await batch.commit();
     },
     async isModerator(uid) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       return (await getDoc(doc(getFirebase().db, 'moderators', uid))).exists();
     },
     async list() {
-      const { collection, getDocs, limit, orderBy, query } = fs();
+      const { collection, getDocs, limit, orderBy, query } = firestore();
       const snap = await getDocs(query(collection(getFirebase().db, 'reports'), orderBy('createdAt', 'desc'), limit(REPORTS_PAGE)));
       return groupReports(snap.docs.map((d) => reportFromDoc(d.id, d.data())).filter((r): r is Report => r !== null));
     },
     async resolve({ target, ids }, erase) {
-      const { doc, increment, runTransaction } = fs();
+      const { doc, increment, runTransaction } = firestore();
       const { db } = getFirebase();
       await runTransaction(db, async (tx) => {
         if (target.kind === 'comment') {

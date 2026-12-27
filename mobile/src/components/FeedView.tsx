@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform as RNPlatform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { CatalogGame } from '@shared/catalog';
 import type { CatalogData } from '../data/catalogClient';
 import type { FeedEntry } from '../feed/entry';
 import { FEED_CONFIG } from '../feed/config';
-import type { Platform } from '../feed/eligibility';
+import { currentPlatform } from '../feed/platform';
 import { filterKey, type FeedFilter } from '../feed/filters';
 import { useMute } from '../feed/MuteProvider';
 import { useProfile } from '../feed/ProfileProvider';
@@ -32,7 +32,7 @@ interface Props {
 /** The vertical trailer feed for one filter: ranking, view tracking, mute, tap-to-pause. */
 export function FeedView({ data, filter, focused, emptyMessage, source = 'feed', search }: Props) {
   const discover = source === 'discover';
-  const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
+  const platform = currentPlatform();
   const router = useRouter();
   const { profile, loaded, record, markSeen, hide } = useProfile();
   const activeRef = useRef(0);

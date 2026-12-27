@@ -19,7 +19,7 @@ test('opens the Steam page, and counts as interest once however often it is pres
   await fireEvent.press(button);
   await fireEvent.press(button);
   expect(open).toHaveBeenCalledTimes(2);
-  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/31');
+  expect(open).toHaveBeenCalledWith('https://store.steampowered.com/app/31/');
   expect(weights).toEqual({ RPG: 3 });
 });
 

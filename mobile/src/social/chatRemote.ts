@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore, isPermissionDenied, millis } from '../firebase/firestore';
 import { CHAT_PAGE, otherMember, type ChatMessage, type ChatSummary, type SharedGame } from './chat';
 
 export type OutgoingMessage = { kind: 'text'; text: string } | { kind: 'game'; game: SharedGame };
@@ -20,14 +21,6 @@ export interface ChatRemote {
   isBlocked(me: string, other: string): Promise<boolean>;
   /** Everyone `me` has blocked. */
   blockedUsers(me: string): Promise<string[]>;
-}
-
-function millis(v: unknown): number | null {
-  if (typeof v === 'object' && v !== null && typeof (v as { toMillis?: unknown }).toMillis === 'function') {
-    const n = (v as { toMillis(): number }).toMillis();
-    return Number.isFinite(n) ? n : null;
-  }
-  return null;
 }
 
 function asGame(v: unknown): SharedGame | null {
@@ -80,17 +73,14 @@ export function summariesFromDocs(docs: { id: string; data: unknown }[], me: str
   return out;
 }
 
-const isDenied = (e: unknown) => (e as { code?: unknown } | null)?.code === 'permission-denied';
-
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreChatRemote(): ChatRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   const read = (snap: { docs: { id: string; data(o?: { serverTimestamps: 'estimate' }): unknown }[] }) =>
     snap.docs.map((d) => ({ id: d.id, data: d.data({ serverTimestamps: 'estimate' }) }));
 
   return {
     watchInbox(uid, cb, onError) {
-      const { collection, limit, onSnapshot, orderBy, query, where } = fs();
+      const { collection, limit, onSnapshot, orderBy, query, where } = firestore();
       const q = query(
         collection(getFirebase().db, 'chats'),
         where('members', 'array-contains', uid), orderBy('lastAt', 'desc'), limit(CHAT_PAGE),
@@ -98,7 +88,7 @@ export function firestoreChatRemote(): ChatRemote {
       return onSnapshot(q, (snap) => cb(summariesFromDocs(read(snap), uid)), onError);
     },
     watchMessages(chatId, cb, onError) {
-      const { collection, limit, onSnapshot, orderBy, query } = fs();
+      const { collection, limit, onSnapshot, orderBy, query } = firestore();
       const q = query(collection(getFirebase().db, 'chats', chatId, 'messages'), orderBy('createdAt', 'desc'), limit(CHAT_PAGE));
       // Firestore shows a batch locally before the server answers and takes it back if the server refuses it, so only
       // confirmed messages count; the app already shows its own while they are sent. Metadata changes are included so the
@@ -111,7 +101,7 @@ export function firestoreChatRemote(): ChatRemote {
       );
     },
     async olderMessages(chatId, before) {
-      const { Timestamp, collection, getDocs, limit, orderBy, query, where } = fs();
+      const { Timestamp, collection, getDocs, limit, orderBy, query, where } = firestore();
       const q = query(
         collection(getFirebase().db, 'chats', chatId, 'messages'),
         where('createdAt', '<', Timestamp.fromMillis(before)), orderBy('createdAt', 'desc'), limit(CHAT_PAGE),
@@ -119,7 +109,7 @@ export function firestoreChatRemote(): ChatRemote {
       return messagesFromDocs(read(await getDocs(q))).reverse();
     },
     async send(chatId, uid, n, msg) {
-      const { doc, getDoc, serverTimestamp, writeBatch } = fs();
+      const { doc, getDoc, serverTimestamp, writeBatch } = firestore();
       const { db } = getFirebase();
       const mid = `${uid}_${n}`;
       const msgRef = doc(db, 'chats', chatId, 'messages', mid);
@@ -154,7 +144,7 @@ export function firestoreChatRemote(): ChatRemote {
         await commit(withCreate);
         return 'sent';
       } catch (e) {
-        if (!isDenied(e)) throw e;
+        if (!isPermissionDenied(e)) throw e;
         const existing = await getDoc(msgRef);
         if (existing.exists()) {
           const d = existing.data() as Record<string, unknown>;
@@ -172,18 +162,18 @@ export function firestoreChatRemote(): ChatRemote {
       }
     },
     async markRead(chatId, uid) {
-      const { doc, serverTimestamp, setDoc } = fs();
+      const { doc, serverTimestamp, setDoc } = firestore();
       await setDoc(doc(getFirebase().db, 'chats', chatId), { readAt: { [uid]: serverTimestamp() } }, { merge: true });
     },
     async chatSeq(chatId, uid) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       const snap = await getDoc(doc(getFirebase().db, 'chats', chatId));
       if (!snap.exists()) return 0;
       const n = mapEntry((snap.data() as { seq?: unknown }).seq, uid);
       return typeof n === 'number' ? n : 0;
     },
     async findUser(username) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       const name = username.trim().replace(/^@/, '').toLowerCase();
       if (!name) return null;
       const snap = await getDoc(doc(getFirebase().db, 'usernames', name));
@@ -192,26 +182,26 @@ export function firestoreChatRemote(): ChatRemote {
       return typeof uid === 'string' ? { uid, username: name } : null;
     },
     async profileName(uid) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       const snap = await getDoc(doc(getFirebase().db, 'profiles', uid));
       if (!snap.exists()) return null;
       const name = (snap.data() as { username?: unknown }).username;
       return typeof name === 'string' ? name : null;
     },
     async block(me, other) {
-      const { doc, serverTimestamp, setDoc } = fs();
+      const { doc, serverTimestamp, setDoc } = firestore();
       await setDoc(doc(getFirebase().db, 'users', me, 'blocks', other), { blockedAt: serverTimestamp() });
     },
     async unblock(me, other) {
-      const { deleteDoc, doc } = fs();
+      const { deleteDoc, doc } = firestore();
       await deleteDoc(doc(getFirebase().db, 'users', me, 'blocks', other));
     },
     async isBlocked(me, other) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       return (await getDoc(doc(getFirebase().db, 'users', me, 'blocks', other))).exists();
     },
     async blockedUsers(me) {
-      const { collection, getDocs } = fs();
+      const { collection, getDocs } = firestore();
       return (await getDocs(collection(getFirebase().db, 'users', me, 'blocks'))).docs.map((d) => d.id);
     },
   };

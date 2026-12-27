@@ -1,12 +1,12 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Platform as RNPlatform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../../src/components/EmptyState';
 import { ErrorState } from '../../src/components/ErrorState';
 import { FeedView } from '../../src/components/FeedView';
 import { useCatalog } from '../../src/data/CatalogDataProvider';
-import type { Platform } from '../../src/feed/eligibility';
+import { currentPlatform } from '../../src/feed/platform';
 import { emptyMessage } from '../../src/feed/emptyMessage';
 import { parseFilterKey } from '../../src/feed/filters';
 import { useProfile } from '../../src/feed/ProfileProvider';
@@ -49,7 +49,7 @@ export default function CategoryScreen() {
   }
   if (catalog.status === 'error') return <View style={styles.screen}><ErrorState onRetry={catalog.retry} />{header}</View>;
 
-  const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
+  const platform = currentPlatform();
   return (
     <View style={styles.screen}>
       {filter === null

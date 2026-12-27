@@ -1,13 +1,13 @@
 import { useIsFocused } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Platform as RNPlatform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedView } from '../src/components/FeedView';
 import { GenrePicker } from '../src/components/GenrePicker';
 import { TopBar, type Tab } from '../src/components/TopBar';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
-import type { Platform } from '../src/feed/eligibility';
+import { currentPlatform } from '../src/feed/platform';
 import { emptyMessage } from '../src/feed/emptyMessage';
 import { menuGenres, type FeedFilter } from '../src/feed/filters';
 import { useProfile } from '../src/feed/ProfileProvider';
@@ -34,7 +34,7 @@ const filter: FeedFilter = { kind: 'all' };
 
 function Home({ data }: { data: CatalogData }) {
   const copy = useCopy();
-  const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
+  const platform = currentPlatform();
   const screenFocused = useIsFocused();
   const [tab, setTab] = useState<Tab>('forYou');
   // Discover is mounted the first time its tab is shown (so it does not load trailers at startup) and kept after that.

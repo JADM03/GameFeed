@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore } from '../firebase/firestore';
 import { readFingerprint, type Fingerprint } from '../sync/fingerprint';
 
 export interface LikesRemote {
@@ -25,16 +26,15 @@ export function likesFromDocs(docs: { id: string; data: unknown }[]): Record<str
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreLikesRemote(): LikesRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   return {
     check: (uid) => readFingerprint(uid, 'likes', 'likedAt'),
     async pull(uid) {
-      const { collection, getDocs } = fs();
+      const { collection, getDocs } = firestore();
       const snap = await getDocs(collection(getFirebase().db, 'users', uid, 'likes'));
       return likesFromDocs(snap.docs.map((d) => ({ id: d.id, data: d.data() })));
     },
     async like(uid, appid, now) {
-      const { doc, increment, writeBatch } = fs();
+      const { doc, increment, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       batch.set(doc(db, 'users', uid, 'likes', String(appid)), { appid, likedAt: now });
@@ -42,7 +42,7 @@ export function firestoreLikesRemote(): LikesRemote {
       await batch.commit();
     },
     async unlike(uid, appid) {
-      const { doc, increment, writeBatch } = fs();
+      const { doc, increment, writeBatch } = firestore();
       const { db } = getFirebase();
       const batch = writeBatch(db);
       batch.delete(doc(db, 'users', uid, 'likes', String(appid)));

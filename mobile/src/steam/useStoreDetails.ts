@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '../settings/SettingsProvider';
-import { fetchStoreDetails, type StoreDetails, type StoreLang } from './storeApi';
+import { fetchStoreDetails, storeLang, type StoreDetails } from './storeApi';
 
 interface StoreDetailsState { status: 'loading' | 'ready' | 'failed'; details: StoreDetails | null }
 
@@ -13,8 +13,7 @@ export function useStoreDetails(appid: number): StoreDetailsState {
   useEffect(() => {
     const ctrl = new AbortController();
     setState(LOADING);
-    const lang: StoreLang = language === 'es' ? 'spanish' : 'english';
-    fetchStoreDetails(appid, region, lang, { signal: ctrl.signal }).then(
+    fetchStoreDetails(appid, region, storeLang(language), { signal: ctrl.signal }).then(
       (details) => { if (!ctrl.signal.aborted) setState(details ? { status: 'ready', details } : { status: 'failed', details: null }); },
       () => { if (!ctrl.signal.aborted) setState({ status: 'failed', details: null }); },
     );

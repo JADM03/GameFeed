@@ -1,5 +1,6 @@
 import { SUPPORTED_REGIONS, type RegionCode } from '@shared/regions';
 import { getFirebase } from '../firebase/app';
+import { firestore } from '../firebase/firestore';
 import type { Language } from '../i18n/strings';
 import type { RemoteSettings } from './settings';
 
@@ -22,15 +23,14 @@ function remoteSettingsFromDoc(data: unknown): RemoteSettings {
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreSettingsRemote(): SettingsRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   return {
     async load(uid) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       const snap = await getDoc(doc(getFirebase().db, 'users', uid));
       return snap.exists() ? remoteSettingsFromDoc(snap.data()) : null;
     },
     async save(uid, s) {
-      const { doc, serverTimestamp, setDoc } = fs();
+      const { doc, serverTimestamp, setDoc } = firestore();
       await setDoc(
         doc(getFirebase().db, 'users', uid),
         { region: s.region, language: s.language, regionChosen: s.regionChosen, languageChosen: s.languageChosen, updatedAt: serverTimestamp() },

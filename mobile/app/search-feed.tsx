@@ -1,12 +1,12 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, Platform as RNPlatform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../src/components/EmptyState';
 import { ErrorState } from '../src/components/ErrorState';
 import { FeedView } from '../src/components/FeedView';
 import type { CatalogData } from '../src/data/catalogClient';
 import { useCatalog } from '../src/data/CatalogDataProvider';
-import type { Platform } from '../src/feed/eligibility';
+import { currentPlatform } from '../src/feed/platform';
 import { useSearchFeed, type SearchFeedParams } from '../src/search/useSearchFeed';
 import { useCopy } from '../src/settings/SettingsProvider';
 
@@ -28,7 +28,7 @@ function parseParams(mode: string | undefined, appid: string | undefined, q: str
 function SearchFeedBody({ params, data, header }: { params: SearchFeedParams; data: CatalogData; header: (title: string) => React.ReactNode }) {
   const copy = useCopy();
   const focused = useIsFocused();
-  const platform: Platform = RNPlatform.OS === 'web' ? 'web' : 'native';
+  const platform = currentPlatform();
   const { leading, origins, ready } = useSearchFeed(params, data, platform);
   const title = params.mode === 'query' ? params.q : leading.find((e) => e.appid === params.appid)?.name ?? (origins.length > 0 ? copy.similarGames : '');
 

@@ -1,4 +1,5 @@
 import { getFirebase } from '../firebase/app';
+import { firestore, isPermissionDenied } from '../firebase/firestore';
 import { UsernameTakenError } from './username';
 
 export interface IdentityRemote {
@@ -9,9 +10,6 @@ export interface IdentityRemote {
   /** Throws UsernameTakenError when the new name already exists. */
   rename(uid: string, from: string, to: string): Promise<void>;
 }
-
-const isPermissionDenied = (e: unknown) =>
-  typeof e === 'object' && e !== null && 'code' in e && (e as { code: unknown }).code === 'permission-denied';
 
 /**
  * Firestore answers permission-denied for a name that already exists. On that error, reads who owns the name: if it
@@ -37,7 +35,7 @@ export async function guardTaken(
 
 /** The uid that holds a username, or null when it is free (or the document has no uid). */
 async function ownerOf(name: string): Promise<string | null> {
-  const { doc, getDoc } = require('firebase/firestore') as typeof import('firebase/firestore');
+  const { doc, getDoc } = firestore();
   const snap = await getDoc(doc(getFirebase().db, 'usernames', name));
   if (!snap.exists()) return null;
   const uid = (snap.data() as { uid?: unknown }).uid;
@@ -46,21 +44,20 @@ async function ownerOf(name: string): Promise<string | null> {
 
 /** Firestore adapter; Firebase is only loaded when one of its methods runs. */
 export function firestoreIdentityRemote(): IdentityRemote {
-  const fs = () => require('firebase/firestore') as typeof import('firebase/firestore');
   const remote: IdentityRemote = {
     async isAvailable(name) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       return !(await getDoc(doc(getFirebase().db, 'usernames', name))).exists();
     },
     async loadProfile(uid) {
-      const { doc, getDoc } = fs();
+      const { doc, getDoc } = firestore();
       const snap = await getDoc(doc(getFirebase().db, 'profiles', uid));
       const username = snap.exists() ? (snap.data() as { username?: unknown }).username : undefined;
       return typeof username === 'string' ? { username } : null;
     },
     reserve(uid, name) {
       return guardTaken(async () => {
-        const { doc, writeBatch } = fs();
+        const { doc, writeBatch } = firestore();
         const { db } = getFirebase();
         const batch = writeBatch(db);
         batch.set(doc(db, 'usernames', name), { uid });
@@ -70,7 +67,7 @@ export function firestoreIdentityRemote(): IdentityRemote {
     },
     rename(uid, from, to) {
       return guardTaken(async () => {
-        const { doc, getDoc, writeBatch } = fs();
+        const { doc, getDoc, writeBatch } = firestore();
         const { db } = getFirebase();
         const current = await getDoc(doc(db, 'profiles', uid));
         const created = current.exists() ? (current.data() as { createdAt?: unknown }).createdAt : undefined;

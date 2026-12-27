@@ -6,10 +6,9 @@ import type { FeedEntry, StoreStub } from '../feed/entry';
 import { search } from '../feed/search';
 import type { SimilarOrigin } from '../feed/similar';
 import { useSettings } from '../settings/SettingsProvider';
-import { fetchLiveGame, type StoreHit } from '../steam/storeApi';
+import { fetchLiveGame, storeLang, type StoreHit } from '../steam/storeApi';
 import { hitFor, rememberHits } from './hitCache';
 import { searchStoreMemo } from './searchMemo';
-import { storeLang } from './useStoreSearch';
 
 export type SearchFeedParams = { mode: 'game'; appid: number } | { mode: 'query'; q: string };
 

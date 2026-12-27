@@ -3,7 +3,7 @@ import type { RegionCode } from '@shared/regions';
 import type { Language } from '../i18n/strings';
 import { rememberHits } from './hitCache';
 import { searchStoreMemo } from './searchMemo';
-import type { StoreHit, StoreLang, StoreOpts } from '../steam/storeApi';
+import { storeLang, type StoreHit, type StoreLang, type StoreOpts } from '../steam/storeApi';
 
 /** Pause after the last keystroke before the store is asked. */
 const STORE_SEARCH_DELAY_MS = 300;
@@ -12,8 +12,6 @@ const MIN_CHARS = 2;
 interface StoreSearchDeps {
   search?: (term: string, region: RegionCode, lang: StoreLang, opts?: StoreOpts) => Promise<StoreHit[]>;
 }
-
-export const storeLang = (language: Language): StoreLang => (language === 'es' ? 'spanish' : 'english');
 
 /**
  * Live Steam results for the typed query. Waits for a pause, needs 2 non-blank characters, discards

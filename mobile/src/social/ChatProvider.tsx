@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { accountGate, isFullAccount } from '../auth/account';
+import { accountGate, isFullAccount, sessionKeyOf } from '../auth/account';
+import { isPermissionDenied } from '../firebase/firestore';
 import { useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import { useProfile } from '../feed/ProfileProvider';
@@ -104,8 +105,6 @@ interface Internal {
 export const ChatContext = createContext<ChatApi | null>(null);
 const InternalContext = createContext<Internal | null>(null);
 
-const sessionKeyOf = (s: { uid: string; anonymous: boolean; verified: boolean } | null) =>
-  (s ? `${s.anonymous ? 'a' : s.verified ? 'r' : 'u'}:${s.uid}` : '');
 const newScope = (key: string): Scope => ({
   key, names: new Map(), askedNames: new Set(), seq: new Map(), seqReads: new Map(), lastSent: new Map(),
   lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(), blockBusy: new Set(), askedAllBlocks: false,
@@ -114,7 +113,6 @@ const isMember = (chatId: string, uid: string) => chatId.split('_').includes(uid
 // currentState can be 'unknown' (or unset) right at startup. Only 'background' pauses: 'inactive' is the app switcher or
 // Control Center on iOS, with the app still on screen.
 const inForeground = (s: AppStateStatus | string | null | undefined) => s !== 'background';
-const isDenied = (e: unknown) => (e as { code?: unknown } | null)?.code === 'permission-denied';
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
 interface Props {
@@ -228,7 +226,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
           scope.seq.delete(chatId);
           // The server may have the message even when the answer was lost, so the gap counts from that attempt too;
           // a refusal wrote nothing.
-          if (!isDenied(e)) scope.lastSent.set(chatId, nowRef.current());
+          if (!isPermissionDenied(e)) scope.lastSent.set(chatId, nowRef.current());
           throw e;
         }
       },
@@ -609,7 +607,7 @@ export function useConversation(chatId: string | null): ConversationApi {
             return 'sent';
           } catch (e) {
             // Refused: that number holds another message. Anything else is a plain failure.
-            if (!isDenied(e)) throw e;
+            if (!isPermissionDenied(e)) throw e;
           }
         }
         n = server + 1;
