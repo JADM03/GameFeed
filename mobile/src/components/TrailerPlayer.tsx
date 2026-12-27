@@ -3,7 +3,6 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import type { ViewTracker } from '../feed/viewTracker';
-import { recordFirstFrame } from '../perf/metrics';
 
 interface Props {
   appid: number;
@@ -118,27 +117,6 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
     if (active) reportRef.current();
   }, [player, active, paused]);
 
-  // First-frame metric: time from becoming active to the first rendered frame; 0 if preloading
-  // already rendered it. Recorded once per player.
-  const activatedAt = useRef<number | null>(null);
-  const firstFrame = useRef<'pending' | 'rendered' | 'recorded'>('pending');
-  useEffect(() => {
-    if (!active) return;
-    activatedAt.current = Date.now();
-    if (firstFrame.current === 'rendered') {
-      firstFrame.current = 'recorded';
-      recordFirstFrame(appid, 0);
-    }
-  }, [active, appid]);
-
-  const onFirstFrameRender = () => {
-    setFrameShown(true);
-    if (firstFrame.current !== 'pending') return;
-    if (activatedAt.current === null) { firstFrame.current = 'rendered'; return; }
-    firstFrame.current = 'recorded';
-    recordFirstFrame(appid, Date.now() - activatedAt.current);
-  };
-
   // A trailer that is slow to start reads as loading, not broken: spinner after a short delay.
   const [slow, setSlow] = useState(false);
   const waiting = active && !frameShown && !errored;
@@ -162,7 +140,7 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
         // A SurfaceView ignores the opacity of the hidden tab; a TextureView is hidden with it.
         surfaceType={Platform.OS === 'android' ? 'textureView' : undefined}
         contentFit="contain"
-        onFirstFrameRender={onFirstFrameRender}
+        onFirstFrameRender={() => setFrameShown(true)}
       />
       {/* The cover stays on top until a frame is on screen, so there is never a black flash. */}
       {!frameShown && (
