@@ -72,7 +72,7 @@ function fakeRemote(games: Record<number, Game> = {}, liked: Record<string, Set<
       seq += 1;
       return { id: `${uid}_${seq}`, parent, uid, username, text: text.trim(), createdAt: NOW, likes: 0, replies: 0, deleted: false };
     }),
-    remove: (uid, appid, id, parent) => run('remove', `remove:${appid}:${parent ?? ''}:${id}`, () => undefined),
+    remove: (_uid, appid, id, parent) => run('remove', `remove:${appid}:${parent ?? ''}:${id}`, () => undefined),
     like: (uid, appid, id, parent) => run('like', `like:${commentLikeKey(appid, id, parent)}`, () => { (r.liked[uid] ??= new Set()).add(commentLikeKey(appid, id, parent)); }),
     unlike: (uid, appid, id, parent) => run('unlike', `unlike:${commentLikeKey(appid, id, parent)}`, () => { r.liked[uid]?.delete(commentLikeKey(appid, id, parent)); }),
     likedAmong: (uid, appid, items) => run('likedAmong', `likedAmong:${appid}:${items.map((i) => i.id).join(',')}`, () =>

@@ -6,7 +6,7 @@ export type OutgoingMessage = { kind: 'text'; text: string } | { kind: 'game'; g
 export interface ChatRemote {
   watchInbox(uid: string, cb: (chats: ChatSummary[]) => void, onError: (e: unknown) => void): () => void;
   /** The last CHAT_PAGE messages, oldest first. */
-  watchMessages(chatId: string, uid: string, cb: (msgs: ChatMessage[]) => void, onError: (e: unknown) => void): () => void;
+  watchMessages(chatId: string, cb: (msgs: ChatMessage[]) => void, onError: (e: unknown) => void): () => void;
   /** Up to CHAT_PAGE messages older than `before` (ms), oldest first. */
   olderMessages(chatId: string, before: number): Promise<ChatMessage[]>;
   send(chatId: string, uid: string, n: number, msg: OutgoingMessage): Promise<'sent' | 'duplicate'>;
@@ -97,7 +97,7 @@ export function firestoreChatRemote(): ChatRemote {
       );
       return onSnapshot(q, (snap) => cb(summariesFromDocs(read(snap), uid)), onError);
     },
-    watchMessages(chatId, _uid, cb, onError) {
+    watchMessages(chatId, cb, onError) {
       const { collection, limit, onSnapshot, orderBy, query } = fs();
       const q = query(collection(getFirebase().db, 'chats', chatId, 'messages'), orderBy('createdAt', 'desc'), limit(CHAT_PAGE));
       // Firestore shows a batch locally before the server answers and takes it back if the server refuses it, so only

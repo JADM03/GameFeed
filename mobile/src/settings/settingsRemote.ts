@@ -10,7 +10,7 @@ export interface SettingsRemote {
 }
 
 /** Keeps only the well-formed fields of a pulled user document. */
-export function remoteSettingsFromDoc(data: unknown): RemoteSettings {
+function remoteSettingsFromDoc(data: unknown): RemoteSettings {
   const d = (typeof data === 'object' && data !== null ? data : {}) as Record<string, unknown>;
   const out: RemoteSettings = {};
   if ((SUPPORTED_REGIONS as readonly unknown[]).includes(d.region)) out.region = d.region as RegionCode;

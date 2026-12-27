@@ -11,7 +11,7 @@ let mockList!: ComponentProps<typeof FeedList>;
 jest.mock('../src/components/FeedList', () => ({ FeedList: (p: ComponentProps<typeof FeedList>) => { mockList = p; return null; } }));
 jest.mock('expo-router', () => ({ useIsFocused: () => true, useRouter: () => ({ push: jest.fn() }) }));
 
-const data = { catalog: { version: 1 as const, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us' as const, fromCache: false };
+const data = { catalog: { version: 1 as const, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us' as const };
 let profileApi!: ReturnType<typeof useProfile>;
 function Probe() { profileApi = useProfile(); return null; }
 const current = () => mockList.items[mockList.active].appid;

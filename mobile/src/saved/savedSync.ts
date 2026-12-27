@@ -3,7 +3,7 @@ import type { KnownStore } from '../sync/known';
 import { sameFolder, sameGame, type SavedState } from './saved';
 import type { SavedRemote } from './savedRemote';
 
-export interface SavedSyncDeps {
+interface SavedSyncDeps {
   remote: SavedRemote;
   /** Without them every sync reads the whole collections. */
   known?: { games: KnownStore; folders: KnownStore };

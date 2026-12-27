@@ -146,7 +146,7 @@ describe('fetchLiveGame', () => {
       details: (id) => res({ [id]: { success: true, data: detail(id) } }),
       items: () => res(itemsBody([{ appid: 7, tags: [{ tagid: 3, weight: 1 }, { tagid: 1, weight: 4 }] }])),
     });
-    const out = await fetchLiveGame(7, 'es', 'spanish', { fetchFn: f.fn });
+    const out = await fetchLiveGame(7, 'es', { fetchFn: f.fn });
     if (out.kind !== 'ok') throw new Error('expected ok');
     expect(out.game).toMatchObject({ appid: 7, name: 'Game 7', tags: ['Action', 'RPG'], releaseDate: '2020-01-01', trailer: null });
     expect(out.price).toEqual({ initial: 1999, final: 999, discountPercent: 50, formatted: formatMoney(999, 'USD') });
@@ -159,7 +159,7 @@ describe('fetchLiveGame', () => {
       details: (id) => res({ [id]: { success: true, data: detail(id) } }),
       items: () => res(itemsBody([{ appid: 7, tags: [{ tagid: 3, weight: 1 }, { tagid: 1, weight: 4 }] }])),
     });
-    const out = await fetchLiveGame(7, 'es', 'spanish', { fetchFn: f.fn });
+    const out = await fetchLiveGame(7, 'es', { fetchFn: f.fn });
     if (out.kind !== 'ok') throw new Error('expected ok');
     expect(out.game.tags).toEqual(['Action', 'RPG']);
     expect(f.calls.find((u) => u.includes('/api/appdetails'))!).toContain('l=english');
@@ -190,7 +190,7 @@ describe('fetchLiveGame', () => {
 
   it('fetchLiveGame falls back to genres for tags', async () => {
     const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id) } }) });
-    const out = await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn });
+    const out = await fetchLiveGame(7, 'us', { fetchFn: f.fn });
     if (out.kind !== 'ok') throw new Error('expected ok');
     expect(out.game.tags).toEqual(['Action', 'Adventure']);
   });
@@ -200,7 +200,7 @@ describe('fetchLiveGame', () => {
       details: (id) => res({ [id]: { success: true, data: detail(id, { content_descriptors: { ids: [3] } }) } }),
       items: () => res(itemsBody([{ appid: 7, tagids: [1] }])),
     });
-    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
+    expect(await fetchLiveGame(7, 'us', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
   });
 
   it('fetchLiveGame reports adult when GetItems reports an adult descriptor', async () => {
@@ -208,7 +208,7 @@ describe('fetchLiveGame', () => {
       details: (id) => res({ [id]: { success: true, data: detail(id) } }),
       items: () => res(itemsBody([{ appid: 7, tagids: [1], content_descriptorids: [4] }])),
     });
-    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
+    expect(await fetchLiveGame(7, 'us', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
   });
 
   it('fetchLiveGame reports adult by its tags, even when their names cannot be loaded', async () => {
@@ -217,24 +217,24 @@ describe('fetchLiveGame', () => {
       items: () => res(itemsBody([{ appid: 7, tagids: [12095, 1, 2, 3, 9130, 6650] }])),
       tags: () => res({}, false),
     });
-    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
+    expect(await fetchLiveGame(7, 'us', { fetchFn: f.fn })).toEqual({ kind: 'adult' });
   });
 
   it('fetchLiveGame reports failed for non-games and failures', async () => {
     const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id, { type: 'dlc' }) } }) });
-    expect(await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn })).toEqual({ kind: 'failed' });
+    expect(await fetchLiveGame(7, 'us', { fetchFn: f.fn })).toEqual({ kind: 'failed' });
     const g = fakeFetch({ details: () => res({}, false) });
-    expect(await fetchLiveGame(8, 'us', 'english', { fetchFn: g.fn })).toEqual({ kind: 'failed' });
+    expect(await fetchLiveGame(8, 'us', { fetchFn: g.fn })).toEqual({ kind: 'failed' });
   });
 
   it('fetchLiveGame memoizes per appid and region', async () => {
     const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id) } }) });
-    const a = await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn });
-    const b = await fetchLiveGame(7, 'us', 'english', { fetchFn: f.fn });
+    const a = await fetchLiveGame(7, 'us', { fetchFn: f.fn });
+    const b = await fetchLiveGame(7, 'us', { fetchFn: f.fn });
     expect(b).toBe(a);
     const count = () => f.calls.filter((u) => u.includes('/api/appdetails')).length;
     expect(count()).toBe(1);
-    await fetchLiveGame(7, 'es', 'english', { fetchFn: f.fn });
+    await fetchLiveGame(7, 'es', { fetchFn: f.fn });
     expect(count()).toBe(2);
   });
 });
@@ -380,9 +380,9 @@ describe('fetchStoreDetails', () => {
     first.abort();
     expect(await fetchStoreDetails(7, 'us', 'english', { fetchFn: fn, signal: new AbortController().signal })).not.toBeNull();
     const live = new AbortController();
-    void fetchLiveGame(7, 'us', 'english', { fetchFn: fn, signal: live.signal });
+    void fetchLiveGame(7, 'us', { fetchFn: fn, signal: live.signal });
     live.abort();
-    expect((await fetchLiveGame(7, 'us', 'english', { fetchFn: fn })).kind).toBe('ok');
+    expect((await fetchLiveGame(7, 'us', { fetchFn: fn })).kind).toBe('ok');
   });
 
   it('a failed fetch is retried on the next call; a success is memoized', async () => {
@@ -406,7 +406,7 @@ describe('plainText', () => {
 describe('reviews and Steam Deck of a live game', () => {
   const live = (item: Json) => {
     const f = fakeFetch({ details: (id) => res({ [id]: { success: true, data: detail(id, { recommendations: { total: 7 } }) } }), items: () => res(itemsBody([item])) });
-    return fetchLiveGame(5, 'us', 'english', { fetchFn: f.fn }).then((out) => ({ out, f }));
+    return fetchLiveGame(5, 'us', { fetchFn: f.fn }).then((out) => ({ out, f }));
   };
   it('come with the tags, without another request', async () => {
     const { out, f } = await live({ appid: 5, tagids: [1], reviews: { summary_filtered: { review_count: 1200, percent_positive: 96 } }, platforms: { steam_deck_compat_category: 2 } });

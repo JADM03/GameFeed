@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CatalogData } from '../data/catalogClient';
 import type { Platform } from '../feed/eligibility';
 import type { FeedEntry, StoreStub } from '../feed/entry';
-import type { Profile } from '../feed/profile';
 import { search } from '../feed/search';
 import type { SimilarOrigin } from '../feed/similar';
 import { useSettings } from '../settings/SettingsProvider';
@@ -19,7 +18,7 @@ const QUERY_LIMIT = 20;
 /** The first entries describe what the user is after; the rest of a long list would dilute it. */
 const MAX_ORIGINS = 5;
 /** Catalog matches do not wait longer than this for the store. */
-export const STORE_WAIT_MS = 2500;
+const STORE_WAIT_MS = 2500;
 
 const paramsKey = (p: SearchFeedParams) => (p.mode === 'game' ? `game:${p.appid}` : `query:${p.q}`);
 
@@ -35,9 +34,8 @@ function originOf(e: FeedEntry): SimilarOrigin {
  * the store failing only means fewer entries.
  */
 export function useSearchFeed(
-  params: SearchFeedParams, data: CatalogData, profile: Profile, platform: Platform,
+  params: SearchFeedParams, data: CatalogData, platform: Platform,
 ): { leading: FeedEntry[]; origins: SimilarOrigin[]; ready: boolean } {
-  void profile; // hidden games are applied to the similar list by useFeed
   const { settings } = useSettings();
   const key = paramsKey(params);
   const [remote, setRemote] = useState<{ key: string; entries: FeedEntry[]; origins?: SimilarOrigin[] } | null>(null);
@@ -71,7 +69,7 @@ export function useSearchFeed(
     const timer = params.mode === 'query' && (local?.length ?? 0) > 0 ? setTimeout(() => finish([]), STORE_WAIT_MS) : null;
     const run = async (): Promise<{ entries: FeedEntry[]; origins?: SimilarOrigin[] }> => {
       if (params.mode === 'game') {
-        const live = await fetchLiveGame(params.appid, settings.region, lang, { signal: ctrl.signal });
+        const live = await fetchLiveGame(params.appid, settings.region, { signal: ctrl.signal });
         if (live.kind !== 'ok') {
           // An adult or unloadable game: nothing of it is shown, only what it is similar to.
           const known = hitFor(params.appid);

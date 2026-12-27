@@ -2,11 +2,10 @@ import { ITEM_EXTRAS_REQUEST, itemDeck, itemReviews, type DeckRating, type ItemE
 import type { HttpClient } from '../http.js';
 
 export const TAG_BATCH = 50;
-export const TAGS_PER_GAME = 20;
+const TAGS_PER_GAME = 20;
 
-export interface ItemTags {
+interface ItemTags {
   tagids: number[];
-  descriptors: number[];
   /** null: Steam answered and gave no usable reviews. */
   reviews: ItemReviews | null;
   deck?: DeckRating;
@@ -22,7 +21,6 @@ interface GetItemsResponse {
       appid?: number;
       tagids?: number[];
       tags?: { tagid?: number; weight?: number }[];
-      content_descriptorids?: number[];
     })[];
   };
 }
@@ -89,7 +87,6 @@ export async function fetchItemTags(
       const deck = itemDeck(item);
       out[item.appid] = {
         tagids: orderedTagIds(item).slice(0, TAGS_PER_GAME),
-        descriptors: Array.isArray(item.content_descriptorids) ? item.content_descriptorids : [],
         reviews: itemReviews(item),
         ...(deck !== undefined ? { deck } : {}),
       };

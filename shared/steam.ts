@@ -41,7 +41,7 @@ export function isAdult(data: SteamAppData, adultIds: readonly number[]): boolea
 }
 
 /** Community tags that give an adult game away, as names (the catalog) or as Steam's ids (the live lookups). */
-export interface AdultTags<T> { hentai: T; explicit: readonly T[] }
+interface AdultTags<T> { hentai: T; explicit: readonly T[] }
 export const ADULT_TAG_NAMES: AdultTags<string> = { hentai: 'Hentai', explicit: ['Sexual Content', 'Nudity'] };
 export const ADULT_TAG_IDS: AdultTags<number> = { hentai: 9130, explicit: [12095, 6650] };
 

@@ -14,7 +14,7 @@ interface Args<S> {
   same(a: S, b: S): boolean;
 }
 
-export interface RemoteSync {
+interface RemoteSync {
   syncNow(): void;
   /** Call after every local change: syncs once the changes pause. */
   schedule(): void;

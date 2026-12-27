@@ -270,7 +270,7 @@ test('account texts follow the language', async () => {
   expect(await screen.findByText(es.createAccount)).toBeTruthy();
 });
 
-async function signInAs(svc: FakeAuthService) {
+async function signInAs() {
   await fireEvent.changeText(await screen.findByPlaceholderText(en.email), 'me@x.com');
   await fireEvent.changeText(screen.getByPlaceholderText(en.password), 'secret1');
   await fireEvent.press(screen.getByText(en.signIn));
@@ -280,7 +280,7 @@ async function signInAs(svc: FakeAuthService) {
 test('a registered account shows its initial and @name; changing to a taken name shows the error', async () => {
   const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   await renderSettings(svc, true, fakeIdentityRemote({ juan: 'user-2', maria: 'other' }));
-  await signInAs(svc);
+  await signInAs();
   expect(await screen.findByText('@juan')).toBeTruthy();
   expect(screen.getByText('J', { includeHiddenElements: true })).toBeTruthy();
 
@@ -296,7 +296,7 @@ test('a name lost at confirm time shows the error and keeps the old name', async
   const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   const remote = fakeIdentityRemote({ juan: 'user-2' });
   await renderSettings(svc, true, remote);
-  await signInAs(svc);
+  await signInAs();
   await screen.findByText('@juan');
   await fireEvent.press(screen.getByText(en.changeName));
   remote.stealOnWrite.add('maria');
@@ -344,7 +344,7 @@ test('a registered account without a name can choose one', async () => {
   const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   const remote = fakeIdentityRemote();
   await renderSettings(svc, true, remote);
-  await signInAs(svc);
+  await signInAs();
   await fireEvent.press(await screen.findByText(en.chooseUsername));
   await fireEvent.changeText(await screen.findByPlaceholderText(en.usernamePlaceholder), 'Maria');
   await fireEvent.press(screen.getByText(en.done));
@@ -361,7 +361,7 @@ test('username texts follow the language', async () => {
 test('an unverified account sees how to verify', async () => {
   const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
   await renderSettings(svc);
-  await signInAs(svc);
+  await signInAs();
   expect(screen.getByText(en.verifyEmailPrompt('me@x.com'))).toBeTruthy();
   await fireEvent.press(screen.getByText(en.resendEmail));
   expect(await screen.findByText(en.emailSent)).toBeTruthy();
@@ -391,7 +391,7 @@ test('an unverified account sees the username it is holding', async () => {
 test("I've verified it reloads the account", async () => {
   const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
   await renderSettings(svc);
-  await signInAs(svc);
+  await signInAs();
   await fireEvent.press(screen.getByText(en.iVerified));
   expect(await screen.findByText(en.notVerifiedYet)).toBeTruthy();
   expect(screen.getByText(en.verifyEmailPrompt('me@x.com'))).toBeTruthy();
@@ -405,7 +405,7 @@ test("I've verified it reloads the account", async () => {
 test('a verified account does not see the verification block', async () => {
   const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' }, verified: ['me@x.com'] });
   await renderSettings(svc);
-  await signInAs(svc);
+  await signInAs();
   expect(screen.queryByText(en.resendEmail)).toBeNull();
 });
 
@@ -414,7 +414,7 @@ test('coming back to the app re-checks an unverified account', async () => {
   try {
     const svc = fakeAuthService({ existing: { 'me@x.com': 'secret1' } });
     await renderSettings(svc);
-    await signInAs(svc);
+    await signInAs();
     svc.verify('me@x.com');
     await act(async () => app.emit('background'));
     await act(async () => app.emit('active'));

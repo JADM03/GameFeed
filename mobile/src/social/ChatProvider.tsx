@@ -14,7 +14,7 @@ import { firestoreChatRemote, type ChatRemote, type OutgoingMessage } from './ch
 import { useIdentity } from './IdentityProvider';
 import { normalizeUsername, usernameProblem } from './username';
 
-export interface ChatApi {
+interface ChatApi {
   /** Registered accounts with a username only. */
   canChat: boolean;
   /** The most recent conversations, newest first (live while the app is in the foreground). */
@@ -46,7 +46,7 @@ export interface ChatApi {
   hides(uid: string): boolean;
 }
 
-export interface ConversationApi {
+interface ConversationApi {
   /** Oldest first: what the server sent, then your own messages it has not brought yet. */
   messages: ChatMessage[];
   ready: boolean;
@@ -513,7 +513,6 @@ export function useConversation(chatId: string | null): ConversationApi {
     const me = epoch.uid;
     const stop = live.current.internal.remote().watchMessages(
       c,
-      me,
       (list) => {
         if (epochRef.current !== epoch) return;
         const first = !epoch.delivered;

@@ -157,7 +157,7 @@ describe('watchMessages', () => {
   it('leaves out messages the server has not confirmed yet (a refused batch would take them back)', () => {
     mockOnSnapshot.mockReset().mockReturnValue(() => {});
     const cb = jest.fn();
-    remote.watchMessages('a_b', 'a', cb, () => {});
+    remote.watchMessages('a_b', cb, () => {});
     const onNext = mockOnSnapshot.mock.calls[0].find((a: unknown) => typeof a === 'function') as (snap: unknown) => void;
     onNext({ docs: [snapDoc('a_2', 30, true), snapDoc('b_1', 20)] });
     expect(cb).toHaveBeenLastCalledWith([expect.objectContaining({ id: 'b_1' })]);

@@ -240,7 +240,7 @@ describe('a game outside the catalog', () => {
     expect(screen.getByTestId('details-trailer')).toBeTruthy();
     for (const label of [copy.addToCart, copy.save, copy.like, copy.comments, copy.share, copy.openInSteam]) expect(screen.getByLabelText(label)).toBeTruthy();
     expect(screen.queryByText(copy.notInCatalog)).toBeNull();
-    expect(liveMock).toHaveBeenCalledWith(50, 'us', 'english');
+    expect(liveMock).toHaveBeenCalledWith(50, 'us');
   });
 
   test('without a trailer shows its picture', async () => {

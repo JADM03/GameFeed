@@ -18,7 +18,7 @@ jest.mock('../src/feed/useFeed', () => {
   return { useFeed: () => ({ items, loadMore: () => false }) };
 });
 
-const data: CatalogData = { catalog: { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us', fromCache: false };
+const data: CatalogData = { catalog: { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us' };
 
 async function answerTheOnlyGame(source: 'feed' | 'discover') {
   await render(<MuteProvider><PlaybackProvider><FeedView source={source} data={data} filter={{ kind: 'all' }} focused emptyMessage="empty" /></PlaybackProvider></MuteProvider>);

@@ -204,7 +204,7 @@ import { timesOf, type Versioned } from '../src/sync/lww';
 
 const printOf = (docs: Record<string, Versioned> | undefined): Fingerprint => fingerprintOf(timesOf(docs ?? {}));
 
-export interface FakeCartRemote extends CartRemote {
+interface FakeCartRemote extends CartRemote {
   /** Server-side carts by uid; push writes here. */
   data: Record<string, CartState>;
   /** Appids of each successful push, in order. */
@@ -266,7 +266,7 @@ export function fakeCartRemote(initial: Record<string, CartState> = {}, opts: { 
 import type { RemoteSettings } from '../src/settings/settings';
 import type { SettingsRemote } from '../src/settings/settingsRemote';
 
-export interface FakeSettingsRemote extends SettingsRemote {
+interface FakeSettingsRemote extends SettingsRemote {
   /** Server-side user documents by uid. */
   data: Record<string, RemoteSettings>;
   /** Every successful save, in order. */
@@ -302,7 +302,7 @@ export function fakeSettingsRemote(initial: Record<string, RemoteSettings> = {},
 import type { Folder, SavedGame, SavedState } from '../src/saved/saved';
 import type { SavedRemote } from '../src/saved/savedRemote';
 
-export interface FakeSavedRemote extends SavedRemote {
+interface FakeSavedRemote extends SavedRemote {
   /** Server-side saved state by uid; push writes here. */
   data: Record<string, SavedState>;
   /** Appids and folder ids of each successful push, in order. */
@@ -466,7 +466,7 @@ export function fakeChatRemote(init: { names?: Record<string, string>; seq?: Rec
       inboxErrors.set(key, onError);
       return () => { r.calls.push(`unwatchInbox:${uid}`); r.inboxListeners.delete(key); inboxErrors.delete(key); };
     },
-    watchMessages(chatId, _uid, cb, onError) {
+    watchMessages(chatId, cb, onError) {
       r.calls.push(`watchMessages:${chatId}`);
       const key = `${chatId}#${(subs += 1)}`;
       r.messageListeners.set(key, cb);

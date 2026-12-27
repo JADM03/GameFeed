@@ -7,13 +7,13 @@ export interface KeyValueStore {
   setItem(k: string, v: string): Promise<void>;
   removeItem(k: string): Promise<void>;
 }
-export interface CatalogData { catalog: Catalog; prices: RegionPrices; region: RegionCode; fromCache: boolean }
+export interface CatalogData { catalog: Catalog; prices: RegionPrices; region: RegionCode }
 export class CatalogFormatError extends Error {}
 
 /** A request (response and body) that takes longer than this is aborted and treated as a failure. */
-export const FETCH_TIMEOUT_MS = 20_000;
+const FETCH_TIMEOUT_MS = 20_000;
 /** The version file is tiny: past this it is not worth waiting for. */
-export const VERSION_TIMEOUT_MS = 5_000;
+const VERSION_TIMEOUT_MS = 5_000;
 
 const CATALOG_KEY = 'catalog:v1';
 const pricesKey = (region: RegionCode) => `prices:v1:${region}`;
@@ -71,7 +71,7 @@ export async function loadCached(store: KeyValueStore, region: RegionCode): Prom
     const prices = await readJson(store, pricesKey(r));
     if (prices === undefined) continue;
     if (!isPrices(prices)) { await discard(store, regions); return null; }
-    return { catalog: withTags(catalog), prices, region: r, fromCache: true };
+    return { catalog: withTags(catalog), prices, region: r };
   }
   return null;
 }
@@ -141,7 +141,7 @@ export async function fetchFresh(
   const catalog = await fetchCatalog(fetchFn, baseUrl, timeoutMs);
   const { prices, region: actual } = await fetchPrices(fetchFn, region, baseUrl, timeoutMs);
   await cache(store, catalog, prices, actual);
-  return { catalog: withTags(catalog), prices, region: actual, fromCache: false };
+  return { catalog: withTags(catalog), prices, region: actual };
 }
 
 /**
@@ -167,6 +167,5 @@ export async function fetchLatest(
     catalog: catalog === null ? cached.catalog : withTags(catalog),
     prices: fresh?.prices ?? cached.prices,
     region: actual,
-    fromCache: false,
   };
 }

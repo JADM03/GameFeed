@@ -30,7 +30,7 @@ export const steamGuided: StoreCartProvider = {
   },
 };
 
-export interface NavigationDecision { allow: boolean; openExternally: boolean }
+interface NavigationDecision { allow: boolean; openExternally: boolean }
 
 /**
  * What the in-app browser does with a navigation. Frames inside a page (payment, captcha, video) load as

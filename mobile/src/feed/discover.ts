@@ -11,7 +11,7 @@ function shuffle<T>(items: T[], rng: () => number): T[] {
   return out;
 }
 
-export interface DiscoverBatchInput {
+interface DiscoverBatchInput {
   games: CatalogGame[]; prices: RegionPrices; platform: Platform; profile: Profile;
   shown: number[]; rng: () => number; size: number;
 }

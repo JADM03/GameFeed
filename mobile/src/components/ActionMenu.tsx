@@ -2,7 +2,7 @@ import { useRef } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
 
-export interface MenuAction { label: string; onPress(): void; destructive?: boolean; checked?: boolean;
+interface MenuAction { label: string; onPress(): void; destructive?: boolean; checked?: boolean;
   /** Presents a native screen of its own (full screen video): on iOS it waits until this dialog is gone. */
   afterDismiss?: boolean }
 export interface MenuSpec { title: string; message?: string; actions: MenuAction[] }

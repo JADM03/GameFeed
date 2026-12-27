@@ -9,7 +9,7 @@ import { useCopy } from '../settings/SettingsProvider';
 import { useLikes } from '../social/LikesProvider';
 import { useProfile } from './ProfileProvider';
 
-export interface FeedHeart {
+interface FeedHeart {
   filled: boolean;
   /** Fills or empties the heart. */
   toggle(): void;

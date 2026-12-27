@@ -43,7 +43,6 @@ describe('tags', () => {
     expect(inputOf(urls[2]).ids).toHaveLength(20);
     expect(inputOf(urls[0]).data_request.include_tag_count).toBe(20);
     expect(out[1].tagids).toEqual([7, 9, 5]);
-    expect(out[2].descriptors).toEqual([3]);
     expect(Object.keys(out)).toHaveLength(120);
   });
 

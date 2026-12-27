@@ -3,7 +3,7 @@ import { isOffensiveName } from './offensive';
 export type UsernameProblem = 'length' | 'chars' | 'offensive';
 
 const FORMAT = /^[a-z0-9_]+$/;
-export const MIN_USERNAME = 3;
+const MIN_USERNAME = 3;
 export const MAX_USERNAME = 20;
 
 /** What the app sends and shows: trimmed and lowercased. */

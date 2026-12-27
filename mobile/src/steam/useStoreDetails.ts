@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSettings } from '../settings/SettingsProvider';
 import { fetchStoreDetails, type StoreDetails, type StoreLang } from './storeApi';
 
-export interface StoreDetailsState { status: 'loading' | 'ready' | 'failed'; details: StoreDetails | null }
+interface StoreDetailsState { status: 'loading' | 'ready' | 'failed'; details: StoreDetails | null }
 
 const LOADING: StoreDetailsState = { status: 'loading', details: null };
 

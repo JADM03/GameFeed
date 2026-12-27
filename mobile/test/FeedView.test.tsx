@@ -12,7 +12,7 @@ jest.mock('expo-router', () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
 
-const data: CatalogData = { catalog: { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us', fromCache: false };
+const data: CatalogData = { catalog: { version: 1, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us' };
 let profileApi!: ReturnType<typeof useProfile>;
 function Probe() { profileApi = useProfile(); return null; }
 

@@ -25,7 +25,6 @@ interface CartContextValue {
   toggle(game: CatalogGame, price: PriceEntry | undefined, currency: string): void;
   markCarried(appid: number): void;
   state: CartState;
-  replace(state: CartState): void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -74,6 +73,8 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
   const pending = useRef<Op[] | null>([]);
   // Synchronous mirror of the state, so an add can tell whether it is effective.
   const stateRef = useRef<CartState>(state);
+  // The pending save.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,7 +152,6 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
   }, [record, scheduleSync]);
 
   // Debounced save; skipped until the stored cart is loaded so it is never overwritten by an empty one.
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flush = useCallback(() => {
     if (timer.current === null) return;
     clearTimeout(timer.current);
@@ -175,14 +175,13 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
   const remove = useCallback((appid: number) => run({ kind: 'remove', appid, now: now() }), [run, now]);
   const toggle = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => run({ kind: 'toggle', game, price, currency, now: now() }), [run, now]);
   const markCarried = useCallback((appid: number) => run({ kind: 'markCarried', appid, now: now() }), [run, now]);
-  const replace = useCallback((st: CartState) => run({ kind: 'replace', state: st }), [run]);
 
   const value = useMemo<CartContextValue>(() => ({
     items: visibleItems(state),
     count: cartCount(state),
-    has: (appid) => { const i = state[String(appid)]; return !!i && !i.deleted; },
-    add, remove, toggle, markCarried, state, replace,
-  }), [state, add, remove, toggle, markCarried, replace]);
+    has: (appid) => isPresent(state, appid),
+    add, remove, toggle, markCarried, state,
+  }), [state, add, remove, toggle, markCarried]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

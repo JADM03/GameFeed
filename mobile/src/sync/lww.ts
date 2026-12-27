@@ -38,7 +38,7 @@ export const CHECK_TIMEOUT_MS = 5000;
 export interface Pulled<T> { docs: Record<string, T>; skipped: Fingerprint }
 
 /** One collection in the account. */
-export interface LwwSource<T> {
+interface LwwSource<T> {
   check(uid: string): Promise<Fingerprint>;
   pull(uid: string): Promise<Pulled<T>>;
 }
@@ -57,7 +57,7 @@ export interface ReconcileDeps<T> {
   isCurrent?: () => boolean;
 }
 
-export interface Reconciled<T> {
+interface Reconciled<T> {
   merged: Record<string, T>;
   /** The local changes the account does not have yet. */
   toPush: T[];

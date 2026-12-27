@@ -1,7 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-export interface NetState { isConnected: boolean | null; isInternetReachable: boolean | null }
+interface NetState { isConnected: boolean | null; isInternetReachable: boolean | null }
 
 export interface NetSource {
   subscribe(cb: (s: NetState) => void): () => void;

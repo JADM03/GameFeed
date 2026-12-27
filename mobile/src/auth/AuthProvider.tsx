@@ -4,7 +4,7 @@ import { isFirebaseConfigured } from '../firebase/config';
 import { withTimeout } from '../sync/lww';
 import { AuthError, firebaseAuthService, type AuthService, type AuthUser } from './authService';
 
-export type AuthState = { status: 'starting' } | { status: 'offline' } | { status: 'ready'; user: AuthUser };
+type AuthState = { status: 'starting' } | { status: 'offline' } | { status: 'ready'; user: AuthUser };
 
 export type AuthApi = AuthState & {
   register(email: string, password: string): Promise<void>;
@@ -22,7 +22,7 @@ export type AuthApi = AuthState & {
 export class PendingChangesError extends Error {}
 
 /** Longest wait for the pending changes when signing out. */
-export const SIGN_OUT_SYNC_MS = 5000;
+const SIGN_OUT_SYNC_MS = 5000;
 
 type Task = () => Promise<void>;
 const BeforeSignOutContext = createContext<Set<Task> | null>(null);

@@ -1,6 +1,6 @@
 import type { PriceEntry } from '../../shared/catalog.js';
 
-export interface PriceHistoryEntry {
+interface PriceHistoryEntry {
   lastFinal: number;
   lowestFinal: number;
   lowestAt: string;

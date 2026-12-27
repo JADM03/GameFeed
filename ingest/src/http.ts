@@ -3,7 +3,7 @@ export interface HttpClient {
   getText(url: string): Promise<string>;
 }
 
-export interface HttpOptions {
+interface HttpOptions {
   minIntervalMs: number;
   maxRetries: number;
   baseBackoffMs: number;
@@ -13,7 +13,7 @@ export interface HttpOptions {
 }
 
 // Keeps API keys out of error messages, logs and stored urls.
-export function redactUrl(url: string): string {
+function redactUrl(url: string): string {
   return url.replace(/([?&]key=)[^&]*/g, '$1***');
 }
 

@@ -1,7 +1,7 @@
 import { Accelerometer } from 'expo-sensors';
 import { useEffect, useRef } from 'react';
 
-export type SidewaysState = 'sideways' | 'upright';
+type SidewaysState = 'sideways' | 'upright';
 
 const UPDATE_INTERVAL_MS = 100;
 const SIDEWAYS_HOLD_MS = 500;

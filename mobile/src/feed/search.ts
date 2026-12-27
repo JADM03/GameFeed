@@ -7,7 +7,7 @@ export function normalize(s: string): string {
   return s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 }
 
-export interface SearchResult { categories: FeedFilter[]; games: CatalogGame[] }
+interface SearchResult { categories: FeedFilter[]; games: CatalogGame[] }
 
 interface SearchInput {
   games: CatalogGame[];

@@ -1,4 +1,4 @@
-export interface TapDetectorOptions {
+interface TapDetectorOptions {
   onSingle(): void;
   onDouble(): void;
   /** How long a first tap waits for a second one. */

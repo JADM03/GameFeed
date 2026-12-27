@@ -3,9 +3,9 @@ import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNetwork } from '../net/NetworkProvider';
 
-export const TOAST_MS = 4000;
+const TOAST_MS = 4000;
 
-export interface ToastAction { label: string; onPress(): void }
+interface ToastAction { label: string; onPress(): void }
 
 interface ToastApi { show(message: string, action?: ToastAction): void }
 

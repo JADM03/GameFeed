@@ -4,8 +4,8 @@ import { catalog, fakeFetch, game, memoryStore, pricesEs, pricesUs } from './hel
 test('fetchFresh returns and caches catalog and region prices', async () => {
   const store = memoryStore();
   const d = await fetchFresh(fakeFetch({ '/catalog.json': catalog, '/prices/es.json': pricesEs }), store, 'es');
-  expect(d).toMatchObject({ region: 'es', fromCache: false });
-  expect(await loadCached(store, 'es')).toMatchObject({ region: 'es', fromCache: true });
+  expect(d).toMatchObject({ region: 'es' });
+  expect(await loadCached(store, 'es')).toMatchObject({ region: 'es' });
 });
 test('missing region file falls back to us prices', async () => {
   const d = await fetchFresh(fakeFetch({ '/catalog.json': catalog, '/prices/us.json': pricesUs }), memoryStore(), 'es');
@@ -25,7 +25,7 @@ test('cache write failure still returns fresh data and leaves no partial cache',
   const inner = memoryStore();
   const store = { ...inner, setItem: jest.fn().mockRejectedValue(new Error('quota')) };
   const d = await fetchFresh(fakeFetch({ '/catalog.json': catalog, '/prices/es.json': pricesEs }), store, 'es');
-  expect(d).toMatchObject({ region: 'es', fromCache: false });
+  expect(d).toMatchObject({ region: 'es' });
   expect(await store.getItem('catalog:v1')).toBeNull();
   expect(await store.getItem('prices:v1:es')).toBeNull();
 });

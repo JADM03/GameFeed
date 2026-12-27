@@ -1,7 +1,7 @@
 import { mergeLww } from '../sync/lww';
 import type { CatalogGame, PriceEntry, RegionPrices } from '@shared/catalog';
 
-export interface PriceAtAdd { final: number; currency: string; formatted: string }
+interface PriceAtAdd { final: number; currency: string; formatted: string }
 export interface CartItem {
   appid: number; name: string; headerImage: string;
   addedAt: number; priceAtAdd: PriceAtAdd | null;
@@ -9,7 +9,7 @@ export interface CartItem {
   updatedAt: number; deleted: boolean;
 }
 export type CartState = Record<string, CartItem>;
-export type CartAction =
+type CartAction =
   | { type: 'add'; game: CatalogGame; price: PriceEntry | undefined; currency: string; now: number }
   | { type: 'remove'; appid: number; now: number }
   | { type: 'markCarried'; appid: number; now: number }
@@ -57,7 +57,7 @@ export function cartCount(s: CartState): number {
   return visibleItems(s).length;
 }
 
-export interface CartTotal { amount: number; currency: string; counted: number; excluded: number }
+interface CartTotal { amount: number; currency: string; counted: number; excluded: number }
 
 export function estimateTotal(items: CartItem[], prices: RegionPrices): CartTotal {
   let amount = 0;

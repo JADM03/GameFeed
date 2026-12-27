@@ -18,7 +18,7 @@ export type LiveOutcome = ({ kind: 'ok' } & LiveResult) | { kind: 'adult' } | { 
 const DATA_LANG: StoreLang = 'english';
 
 /** Each store request is aborted after this long. */
-export const STORE_TIMEOUT_MS = 8_000;
+const STORE_TIMEOUT_MS = 8_000;
 const MAX_TAGS = 20;
 
 class RequestFailed extends Error {}
@@ -201,9 +201,9 @@ async function loadLive(
   }
 }
 
-/** `lang` is kept for callers; tags and genres are always English, see DATA_LANG. */
+/** A game read live from the store; its tags and genres are always English, see DATA_LANG. */
 export function fetchLiveGame(
-  appid: number, region: RegionCode, _lang: StoreLang, opts?: StoreOpts,
+  appid: number, region: RegionCode, opts?: StoreOpts,
 ): Promise<LiveOutcome> {
   return memoLive(appid, region, opts, false);
 }

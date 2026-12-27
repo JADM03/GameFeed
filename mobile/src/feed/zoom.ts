@@ -1,5 +1,5 @@
-export const MIN_ZOOM = 1;
-export const MAX_ZOOM = 3;
+const MIN_ZOOM = 1;
+const MAX_ZOOM = 3;
 /** Above this the video counts as zoomed: the panel hides and the list stops scrolling. */
 export const ZOOM_ON = 1.01;
 
@@ -9,7 +9,7 @@ export function clampScale(scale: number): number {
 }
 
 /** Trailers are 16:9 and shown whole (letterboxed) in their box. */
-export const VIDEO_ASPECT = 16 / 9;
+const VIDEO_ASPECT = 16 / 9;
 
 /**
  * Offset limit along one axis: the zoomed video (not its letterbox bars) may move until its edge meets the

@@ -64,7 +64,7 @@ describe('feed page', () => {
   });
 
   test('only the page on screen is read', async () => {
-    const data = { catalog: { version: 1 as const, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us' as const, fromCache: false };
+    const data = { catalog: { version: 1 as const, generatedAt: '2026-12-10T00:00:00Z', games: catalog }, prices, region: 'us' as const };
     await render(<MuteProvider><FeedView data={data} filter={{ kind: 'all' }} focused emptyMessage="empty" /></MuteProvider>);
     await fireEvent(screen.getByTestId('feed-list'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 800 } } });
     expect(screen.getAllByTestId('trailer-item', { includeHiddenElements: true }).length).toBeGreaterThan(1);

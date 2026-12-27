@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { newUsernameProblem, normalizeUsername, type UsernameProblem } from './username';
 
-export const AVAILABILITY_DEBOUNCE_MS = 400;
+const AVAILABILITY_DEBOUNCE_MS = 400;
 
-export interface UsernameCheck {
+interface UsernameCheck {
   name: string;
   /** Format problem to show; nothing while the field is empty. Never triggers a read. */
   problem: UsernameProblem | null;

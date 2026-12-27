@@ -25,7 +25,7 @@ export interface AuthService {
   reloadUser(): Promise<void>;
 }
 
-export function mapFirebaseError(e: unknown): AuthError {
+function mapFirebaseError(e: unknown): AuthError {
   if (e instanceof AuthError) return e;
   const code = typeof e === 'object' && e !== null && 'code' in e ? String((e as { code: unknown }).code) : '';
   switch (code) {

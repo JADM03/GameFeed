@@ -2,10 +2,10 @@ import { useCallback, useMemo, useRef, type RefObject } from 'react';
 import type { FeedEntry } from './entry';
 
 /** Why a game must leave: hidden by the user, or a store game that must not show (adult, failed, not sold here). */
-export type GoneReason = 'hidden' | 'dropped' | null;
+type GoneReason = 'hidden' | 'dropped' | null;
 
 /** What was decided for the entries of a list, by their index in it. A decision is final while the list lasts. */
-export interface Decided { removed: ReadonlySet<number>; kept: ReadonlySet<number> }
+interface Decided { removed: ReadonlySet<number>; kept: ReadonlySet<number> }
 export const UNDECIDED: Decided = { removed: new Set(), kept: new Set() };
 
 /**

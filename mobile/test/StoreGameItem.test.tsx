@@ -41,7 +41,7 @@ test('fetches details only when active or near', async () => {
   expect(fetchLive).not.toHaveBeenCalled();
   await screen.rerender(<StoreGameItem {...props} active={false} near />);
   expect(fetchLive).toHaveBeenCalledTimes(1);
-  expect(fetchLive.mock.calls[0].slice(0, 3)).toEqual([777, 'us', 'english']);
+  expect(fetchLive.mock.calls[0].slice(0, 2)).toEqual([777, 'us']);
 });
 
 test('plays the trailer with the live price', async () => {

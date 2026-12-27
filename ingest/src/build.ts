@@ -24,12 +24,12 @@ const FULL_REFRESH_MAX_AGE_HOURS = 20;
 const FULL_REFRESH_MAX_ELAPSED_MS = 70 * 60_000;
 const GROUPS: GameGroup[] = ['new', 'sale', 'upcoming', 'popular'];
 
-export interface CachedDetails {
+interface CachedDetails {
   fetchedAt: string;
   data: SteamAppData | null;
 }
 
-export interface CachedTags {
+interface CachedTags {
   fetchedAt: string;
   tags: string[];
   /** null: Steam gave none. Absent: cached before reviews were kept, so it is asked again. */
@@ -177,7 +177,7 @@ function idsToRefresh(
     .map((g) => g.appid);
 }
 
-export interface IngestOptions {
+interface IngestOptions {
   /** Reads the like counts (appid -> likes). Absent: games keep their previous likes. */
   likeCounts?: () => Promise<Record<string, number>>;
   /** Reads the comment counts (appid -> comments). Absent: games keep their previous comments. */

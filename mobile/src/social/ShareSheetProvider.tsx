@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 
 export interface ShareTarget { appid: number; name: string; headerImage?: string; genres?: string[] }
 
-export interface ShareSheetApi {
+interface ShareSheetApi {
   open(game: ShareTarget): void;
   close(): void;
   target: ShareTarget | null;

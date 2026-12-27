@@ -6,7 +6,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { StoreStub } from '../feed/entry';
 import type { Platform } from '../feed/eligibility';
-import { storeLang } from '../search/useStoreSearch';
 import { useCopy, useSettings } from '../settings/SettingsProvider';
 import { toCatalogGame } from '../steam/liveGame';
 import { fetchLiveGame, isLiveEligible, type LiveOutcome } from '../steam/storeApi';
@@ -20,7 +19,7 @@ import { ShareButton } from './ShareButton';
 import { TrailerItem, type TrailerItemProps } from './TrailerItem';
 import { WishlistButton } from './WishlistButton';
 
-export interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted'> {
+interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted'> {
   stub: StoreStub;
   /** The item is within the preload window: its details are fetched even before it is active. */
   near: boolean;
@@ -46,7 +45,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
   useEffect(() => {
     if (!wanted || done) return;
     let cancelled = false;
-    fetchLiveGame(stub.appid, settings.region, storeLang(settings.language))
+    fetchLiveGame(stub.appid, settings.region)
       .catch((): LiveOutcome => ({ kind: 'failed' }))
       .then((result) => {
         if (cancelled) return;
@@ -56,7 +55,7 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
     return () => { cancelled = true; };
     // onResolved only reports; a new function must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wanted, done, stub.appid, settings.region, settings.language]);
+  }, [wanted, done, stub.appid, settings.region]);
 
   const outcome = done ? loaded.result : null;
   const result = outcome?.kind === 'ok' ? outcome : null;

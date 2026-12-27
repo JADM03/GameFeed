@@ -1,4 +1,4 @@
-export type AccountSession = { anonymous: boolean; verified: boolean };
+type AccountSession = { anonymous: boolean; verified: boolean };
 
 /** A full account is a registered one whose email is verified; anything else behaves like an anonymous session. */
 export const isFullAccount = (s: AccountSession | null): boolean => s !== null && !s.anonymous && s.verified;

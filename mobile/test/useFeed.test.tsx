@@ -8,7 +8,7 @@ import { applySignal, emptyProfile, scoreGame } from '../src/feed/profile';
 import { useFeed } from '../src/feed/useFeed';
 import { catalog, prices, seeded } from './fixtures';
 
-const data: CatalogData = { catalog: { version: 1, generatedAt: '', games: catalog }, prices, region: 'us', fromCache: false };
+const data: CatalogData = { catalog: { version: 1, generatedAt: '', games: catalog }, prices, region: 'us' };
 type Props = Parameters<typeof useFeed>[0];
 
 test('useFeed loads a batch, appends without duplicates and resets on filter change', async () => {
@@ -42,7 +42,7 @@ test('an empty feed is rebuilt when new data arrives', async () => {
   await rerender({ ...initialProps, data });
   expect(result.current.items).toHaveLength(20);
   const shown = result.current.items;
-  await rerender({ ...initialProps, data: { ...data, fromCache: true } });
+  await rerender({ ...initialProps, data: { ...data } });
   expect(result.current.items).toBe(shown);
 });
 

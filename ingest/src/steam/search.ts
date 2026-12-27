@@ -5,7 +5,7 @@ import { CONFIG } from '../config.js';
 const PAGE_SIZE = 100;
 
 // 'popular' merges two listings: top sellers and best reviewed.
-export type SearchSource = GameGroup | 'popular-reviews';
+type SearchSource = GameGroup | 'popular-reviews';
 
 const GROUP_PARAM: Record<SearchSource, string> = {
   new: 'sort_by=Released_DESC',

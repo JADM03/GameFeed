@@ -6,10 +6,10 @@ import { searchStoreMemo } from './searchMemo';
 import type { StoreHit, StoreLang, StoreOpts } from '../steam/storeApi';
 
 /** Pause after the last keystroke before the store is asked. */
-export const STORE_SEARCH_DELAY_MS = 300;
+const STORE_SEARCH_DELAY_MS = 300;
 const MIN_CHARS = 2;
 
-export interface StoreSearchDeps {
+interface StoreSearchDeps {
   search?: (term: string, region: RegionCode, lang: StoreLang, opts?: StoreOpts) => Promise<StoreHit[]>;
 }
 

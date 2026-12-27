@@ -1,7 +1,7 @@
 import type { Strings } from '../i18n/strings';
 import type { StoreCartProvider } from './storeCartProvider';
 
-export type HandoffState = { appids: number[]; index: number; phase: 'game' | 'cart' };
+type HandoffState = { appids: number[]; index: number; phase: 'game' | 'cart' };
 
 export function startHandoff(appids: number[]): HandoffState {
   return { appids, index: 0, phase: appids.length === 0 ? 'cart' : 'game' };
