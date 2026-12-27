@@ -53,11 +53,10 @@ describe('likesStore', () => {
     const raw = JSON.stringify({ liked: { '5': 9, x: 1, '6': 'a' }, unliked: [1] });
     expect(await loadLikes(memoryStore({ 'likes:v1:u': raw }), 'u')).toEqual(state({ '5': 9 }));
   });
-  test('a tombstone saved as a bare number reads as an empty interval, which counts for nothing', async () => {
-    const raw = JSON.stringify({ liked: {}, unliked: { '5': 9, '6': { likedAt: 1, unlikedAt: 'x' } } });
+  test('malformed tombstones are dropped', async () => {
+    const raw = JSON.stringify({ liked: {}, unliked: { '5': 9, '6': { likedAt: 1, unlikedAt: 'x' }, '7': { likedAt: 1, unlikedAt: 2 } } });
     const loaded = await loadLikes(memoryStore({ 'likes:v1:u': raw }), 'u');
-    expect(loaded.unliked).toEqual({ '5': { likedAt: 9, unlikedAt: 9 } });
-    expect(displayedLikes(10, 5, loaded, 9)).toBe(10);
+    expect(loaded.unliked).toEqual({ '7': { likedAt: 1, unlikedAt: 2 } });
   });
 });
 

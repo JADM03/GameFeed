@@ -1,8 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { RegionCode } from '@shared/regions';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SUPPORTED_REGIONS } from '@shared/regions';
-import { createFileStore, migrateFromAsyncStorage } from './fileStore';
+import { createFileStore } from './fileStore';
 import { fetchLatest, loadCached, type CatalogData, type KeyValueStore } from './catalogClient';
 
 export type CatalogState =
@@ -11,14 +9,13 @@ export type CatalogState =
   | { status: 'error'; error: Error };
 
 const LOADING: CatalogState = { status: 'loading' };
-const LEGACY_KEYS = ['catalog:v1', ...SUPPORTED_REGIONS.map((r) => `prices:v1:${r}`)];
 // Built lazily: the file store touches the native module, which tests that inject a store never need.
 let defaultStore: KeyValueStore | undefined;
 const fileStore = () => (defaultStore ??= createFileStore());
 
 export function useCatalogData(
   region: RegionCode,
-  deps: { fetchFn?: typeof fetch; store?: KeyValueStore; legacyStore?: KeyValueStore } = {},
+  deps: { fetchFn?: typeof fetch; store?: KeyValueStore } = {},
 ): CatalogState & { retry(): void; refresh(): void; refreshFailed: boolean } {
   const depsRef = useRef(deps);
   depsRef.current = deps;
@@ -40,8 +37,6 @@ export function useCatalogData(
     set(LOADING);
     setFailedFor(null);
     (async () => {
-      // The cache used to live in AsyncStorage: move it over once, then the old keys are gone.
-      await migrateFromAsyncStorage(depsRef.current.legacyStore ?? AsyncStorage, store, LEGACY_KEYS);
       try {
         cached = await loadCached(store, region);
         if (cached) set({ status: 'ready', data: cached });

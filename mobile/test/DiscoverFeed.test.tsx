@@ -197,12 +197,6 @@ test('switching tabs keeps the position in both feeds and plays only the shown o
   expect(playingIn('discover')).toBe(0);
 });
 
-test('an old discover:v1 entry is removed at startup', async () => {
-  const store = memoryStore({ 'genres:v1': '1', 'discover:v1': JSON.stringify({ appids: [1], index: 0, interested: 0 }) });
-  await openDiscover(5, store);
-  expect(await store.getItem('discover:v1')).toBeNull();
-});
-
 test('the feed waits for a profile that loads after the catalog, so Discover shows no hidden or liked game', async () => {
   const stored = { ...emptyProfile(), weights: { Action: 5 }, hidden: [2, 4], signalCount: 1 };
   let release!: () => void;

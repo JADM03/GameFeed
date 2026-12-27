@@ -19,7 +19,7 @@ test('offline with cache opens from cache and stays ready after the fetch fails'
   await waitFor(() => expect(fetchFn).toHaveBeenCalled());
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(result.current.status).toBe('ready');
-  expect(result.current.status === 'ready' && result.current.data.fromCache).toBe(true);
+  expect(result.current.status === 'ready' && result.current.data.catalog).toEqual(catalog);
 });
 test('region change resets to loading and loads the new region', async () => {
   const base = fakeFetch({ '/catalog.json': catalog, '/prices/es.json': pricesEs, '/prices/us.json': pricesUs });
@@ -52,25 +52,6 @@ test('a first launch whose request never answers ends in the error state after t
     jest.useRealTimers();
   }
 });
-test('migrates the AsyncStorage cache to the file store', async () => {
-  const old = memoryStore({ 'catalog:v1': JSON.stringify(catalog), 'prices:v1:es': JSON.stringify(pricesEs), 'prices:v1:us': JSON.stringify(pricesUs) });
-  const store = memoryStore();
-  let release: () => void = () => {};
-  const gate = new Promise<void>((r) => { release = r; });
-  const base = fakeFetch({ '/catalog.json': catalog, '/prices/es.json': pricesEs, '/prices/us.json': pricesUs });
-  const fetchFn = jest.fn(async (...a: Parameters<typeof fetch>) => { await gate; return base(...a); });
-  const { result } = await renderHook(() => useCatalogData('es', { fetchFn: fetchFn as unknown as typeof fetch, store, legacyStore: old }));
-  await waitFor(() => expect(result.current.status).toBe('ready'));
-  expect(result.current.status === 'ready' && result.current.data.fromCache).toBe(true);
-  await act(async () => { release(); });
-  await waitFor(() => expect(result.current.status === 'ready' && !result.current.data.fromCache).toBe(true));
-  expect(fetchFn.mock.calls.filter(([u]) => String(u).endsWith('/catalog.json'))).toHaveLength(1);
-  expect(await old.getItem('catalog:v1')).toBeNull();
-  expect(await old.getItem('prices:v1:es')).toBeNull();
-  expect(await old.getItem('prices:v1:us')).toBeNull();
-  expect(await store.getItem('catalog:v1')).not.toBeNull();
-});
-
 test('a start with an up-to-date cache downloads only the version and shows the cached data once', async () => {
   const store = memoryStore({ 'catalog:v1': JSON.stringify(catalog), 'prices:v1:es': JSON.stringify(pricesEs) });
   const version = { version: 1, catalog: catalog.generatedAt, prices: { es: pricesEs.generatedAt } };

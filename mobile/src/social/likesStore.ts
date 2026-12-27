@@ -12,13 +12,11 @@ function times(raw: unknown): Record<string, number> {
   return out;
 }
 
-// An old tombstone was a bare number (the like date): it becomes an empty interval, which counts for nothing.
 function tombstones(raw: unknown): Record<string, Tombstone> {
   const out: Record<string, Tombstone> = {};
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
   for (const [k, v] of Object.entries(raw)) {
     if (!/^\d+$/.test(k)) continue;
-    if (typeof v === 'number' && Number.isFinite(v)) { out[k] = { likedAt: v, unlikedAt: v }; continue; }
     const t = v as Partial<Tombstone> | null;
     if (t && typeof t.likedAt === 'number' && Number.isFinite(t.likedAt) && typeof t.unlikedAt === 'number' && Number.isFinite(t.unlikedAt)) {
       out[k] = { likedAt: t.likedAt, unlikedAt: t.unlikedAt };

@@ -25,15 +25,3 @@ export function createFileStore(dirName = 'catalog-cache'): KeyValueStore {
     },
   };
 }
-
-/** Copies each present key from `from` to `to`, then removes it from `from`. A key that fails to copy stays where it was. */
-export async function migrateFromAsyncStorage(from: KeyValueStore, to: KeyValueStore, keys: string[]): Promise<void> {
-  for (const key of keys) {
-    try {
-      const value = await from.getItem(key);
-      if (value === null) continue;
-      await to.setItem(key, value);
-      await from.removeItem(key);
-    } catch { /* leave the key in place; the next start tries again */ }
-  }
-}

@@ -1,5 +1,6 @@
 import NetInfo from '@react-native-community/netinfo';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { createFileStore } from '../src/data/fileStore';
 import { __reset } from '../__mocks__/expo-file-system';
 import * as SplashScreen from 'expo-splash-screen';
 import { act, fireEvent, screen } from '@testing-library/react-native';
@@ -44,8 +45,9 @@ beforeEach(async () => {
 afterEach(() => { jest.useRealTimers(); globalThis.fetch = realFetch; });
 
 test('starting offline with a cached catalog shows the overlay, not the feed', async () => {
-  await AsyncStorage.setItem('catalog:v1', JSON.stringify({ ...catalog, games: [game({ appid: 77, name: 'Cached Quest', isFree: true })] }));
-  await AsyncStorage.setItem('prices:v1:us', JSON.stringify(pricesUs));
+  const store = createFileStore();
+  await store.setItem('catalog:v1', JSON.stringify({ ...catalog, games: [game({ appid: 77, name: 'Cached Quest', isFree: true })] }));
+  await store.setItem('prices:v1:us', JSON.stringify(pricesUs));
   network(OFF);
   serve(() => false);
   await mount();
