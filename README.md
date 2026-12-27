@@ -16,7 +16,7 @@
 
 ## Why
 
-Steam has a huge number of games, but to discover one I nearly always have to go looking for it. I wanted the opposite: games that come to me, on video and in seconds, while buying them still happens in the official store. I built it as a mobile development portfolio project, and the idea behind it is to show it to Valve one day as a proposal.
+Steam has a huge number of games, but to discover one I nearly always have to go looking for it. I wanted the opposite: games that come to me, on video and in seconds, while buying them still happens in the official store. I built it as a mobile development portfolio project.
 
 Three decisions that define it:
 

@@ -16,7 +16,7 @@
 
 ## Por qué
 
-En Steam hay muchísimos juegos, pero para descubrir uno casi siempre tengo que entrar a buscarlo. Quería lo contrario: que los juegos vinieran a mí, en vídeo y en segundos, y que comprarlos siguiera pasando en la tienda oficial. La hice como proyecto de portfolio de desarrollo móvil, y la idea de fondo es enseñársela algún día a Valve como propuesta.
+En Steam hay muchísimos juegos, pero para descubrir uno casi siempre tengo que entrar a buscarlo. Quería lo contrario: que los juegos vinieran a mí, en vídeo y en segundos, y que comprarlos siguiera pasando en la tienda oficial. La hice como proyecto de portfolio de desarrollo móvil.
 
 Tres decisiones que la definen:
 
