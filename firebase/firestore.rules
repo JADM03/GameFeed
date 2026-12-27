@@ -28,6 +28,14 @@ service cloud.firestore {
       return /databases/$(database)/documents/usernames/$(name);
     }
 
+    // ---- Deleting the account ----
+    // The profile and the name go first, in one batch. A registered account without a
+    // profile is closing: only then can it erase what is otherwise permanent (its name
+    // on comments, its messages and its comment control documents).
+    function isClosing() {
+      return isRegistered() && !exists(profilePath(request.auth.uid));
+    }
+
     function likePath(uid, appid) {
       return /databases/$(database)/documents/users/$(uid)/likes/$(appid);
     }
@@ -152,21 +160,33 @@ service cloud.firestore {
         && commentCountMoves(appid, 1);
     }
 
-    // The author's soft delete: only deleted (false -> true) and text (-> '') change,
-    // the control document notes it and commentCounts goes down by exactly 1.
+    // The author's soft delete: only deleted (false -> true) and text (-> '') change
+    // (and username -> '' when the account is closing), the control document notes it
+    // and commentCounts goes down by exactly 1.
     function isSoftDelete(appid, id, parent) {
       let seq = seqAfter(appid);
       return isRegistered()
         && resource.data.uid == request.auth.uid
         && resource.data.deleted == false
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deleted', 'text', 'username'])
         && request.resource.data.deleted == true
         && request.resource.data.text == ''
+        && (request.resource.data.username == resource.data.username
+          || (request.resource.data.username == '' && isClosing()))
         && seqWrittenNow(seq)
         && seq.lastOp == 'delete'
         && seq.lastId == id
         && seq.lastParent == parent
         && commentCountMoves(appid, -1);
+    }
+
+    // A closing account takes its name off a post that was already deleted.
+    function isNameErased() {
+      return resource.data.uid == request.auth.uid
+        && resource.data.deleted == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['username'])
+        && request.resource.data.username == ''
+        && isClosing();
     }
 
     // likes moves by exactly 1 together with the caller's commentLikes/{key}:
@@ -383,7 +403,8 @@ service cloud.firestore {
     }
 
     // usernames/{name} = { uid }. A name is created only together with the
-    // profile pointing at it, and deleted only when the profile stops pointing at it.
+    // profile pointing at it, and deleted only when the profile stops pointing at it
+    // or goes in the same batch (deleting the account).
     // Read one by one: nobody can list every user.
     match /usernames/{name} {
       allow get: if true;
@@ -396,8 +417,8 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isRegistered()
         && resource.data.uid == request.auth.uid
-        && existsAfter(profilePath(request.auth.uid))
-        && getAfter(profilePath(request.auth.uid)).data.username != name;
+        && (!existsAfter(profilePath(request.auth.uid))
+          || getAfter(profilePath(request.auth.uid)).data.username != name);
     }
 
     // profiles/{uid} = { username, createdAt }. The username must be reserved by
@@ -418,7 +439,9 @@ service cloud.firestore {
         && getAfter(usernamePath(request.resource.data.username)).data.uid == uid
         && (request.resource.data.username == resource.data.username
             || !existsAfter(usernamePath(resource.data.username)));
-      allow delete: if false;
+      // Only when the account is deleted, together with its name.
+      allow delete: if isOwner(uid) && isRegistered()
+        && !existsAfter(usernamePath(resource.data.username));
     }
 
     // likeCounts/{appid} = { count }. +1 only when the caller's like goes from
@@ -457,6 +480,7 @@ service cloud.firestore {
         || isReportMove(appid + '_' + cid)
         || isRepliesMove(appid, cid)
         || isSoftDelete(appid, cid, '')
+        || isNameErased()
         || isModeration(appid)
         // The other half of a moderator deleting a reply.
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies'])
@@ -474,10 +498,18 @@ service cloud.firestore {
         allow update: if isLikeMove(appid + '_' + cid + '_' + rid)
           || isReportMove(appid + '_' + cid + '_' + rid)
           || (isSoftDelete(appid, rid, cid) && parentRepliesMoves(appid, cid, -1))
+          || isNameErased()
           || (isModeration(appid)
             && (request.resource.data.deleted == false || parentRepliesMoves(appid, cid, -1)));
         allow delete: if false;
       }
+    }
+
+    // The author's own replies in every game, to erase them when the account is deleted.
+    match /{path=**}/replies/{rid} {
+      allow list: if request.auth != null
+        && resource.data.uid == request.auth.uid
+        && request.query.limit <= 50;
     }
 
     // commentCounts/{appid} = { count }: visible comments plus replies. +1 only when
@@ -527,8 +559,8 @@ service cloud.firestore {
 
     // A chat is created only together with its first message, between two different
     // uids in order, and the other one must have a profile. After that it changes
-    // only with a send (seq, sentAt and the preview) or when a member marks it read.
-    // Never deleted.
+    // only with a send (seq, sentAt and the preview), when a member marks it read or
+    // when a closing account clears the preview of its own message. Never deleted.
     match /chats/{chatId} {
       allow get: if isChatMember(chatId);
       allow list: if request.auth != null && request.auth.uid in resource.data.members;
@@ -557,13 +589,18 @@ service cloud.firestore {
           || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
             && onlyOwnEntry(request.resource.data.readAt, resource.data.get('readAt', {}),
               resource.data.members)
-            && request.resource.data.readAt[request.auth.uid] == request.time));
+            && request.resource.data.readAt[request.auth.uid] == request.time)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastText'])
+            && request.resource.data.lastText == ''
+            && resource.data.lastFrom == request.auth.uid
+            && isClosing()));
       allow delete: if false;
 
       // { from, kind, text, game, createdAt }: text 1-1000 with game null, or a game
       // with text ''. Created only by a member, in the batch that moves the chat to
-      // it, while neither member has blocked the other. Never edited or deleted; a
-      // retry of the same id is rejected because the document already exists.
+      // it, while neither member has blocked the other and the other one still has an
+      // account. Never edited, and deleted only by its author when closing the account;
+      // a retry of the same id is rejected because the document already exists.
       match /messages/{mid} {
         allow read: if isChatMember(chatId);
         allow create: if isRegistered()
@@ -581,9 +618,11 @@ service cloud.firestore {
           && getAfter(chatPath(chatId)).data.lastMid == mid
           && getAfter(chatPath(chatId)).data.lastAt == request.time
           && mid == request.auth.uid + '_' + string(getAfter(chatPath(chatId)).data.seq[request.auth.uid])
+          && exists(profilePath(chatPeer(chatId)))
           && !exists(blockPath(chatPeer(chatId), request.auth.uid))
           && !exists(blockPath(request.auth.uid, chatPeer(chatId)));
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if resource.data.from == request.auth.uid && isClosing();
       }
     }
 
@@ -677,7 +716,7 @@ service cloud.firestore {
                 && request.resource.data.n == resource.data.n
                 && request.resource.data.lastCreateAt == resource.data.lastCreateAt
                 && seqTargetDeleted(appid, request.resource.data)));
-        allow delete: if false;
+        allow delete: if isOwner(uid) && isClosing();
       }
 
       // commentLikes/{key} = { appid, cid, rid, likedAt }, key = {appid}_{cid} for a
