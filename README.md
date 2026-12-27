@@ -2,9 +2,15 @@
 
 # GameFeed
 
+[![Tests](https://github.com/JADM03/GameFeed/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/JADM03/GameFeed/actions/workflows/test.yml)
+[![Version](https://img.shields.io/github/v/release/JADM03/GameFeed?label=version&color=8bc53f)](https://github.com/JADM03/GameFeed/releases/latest)
+![Android 7+](https://img.shields.io/badge/Android-7%2B-3ddc84?logo=android&logoColor=white)
+
 **English** · [Español](README.es.md)
 
 **A TikTok-style app that only shows Steam trailers.** You swipe, you see a new game and, if you like it, you save it or drop it into a cart to buy it on Steam.
+
+**[⬇ Download the APK for Android](https://github.com/JADM03/GameFeed/releases/latest)** · [how to install it](#install-it-on-android)
 
 <p align="center"><img src="docs/demo.webp" alt="Swiping through trailers, posting a comment, liking a game, adding it to the cart and opening the cart" width="300"></p>
 
@@ -16,7 +22,7 @@ Three decisions that define it:
 
 - **The feed needs no server.** It is a static file that GitHub Actions builds every 6 hours, and the phone itself works out the order.
 - **It costs 0.** GitHub and Firebase's free plan are enough, because the app asks whether anything has changed before reading it again.
-- **More than 1,300 tests** across the app, the Firestore rules and the catalog, passing on every push.
+- **More than 1,400 tests** across the app, the Firestore rules and the catalog, passing on every push.
 
 Built with React Native, Expo, TypeScript and Firebase.
 
@@ -55,11 +61,11 @@ Some decisions worth explaining:
 - **No erotic games.** The catalog leaves out games with Steam's sexual content warnings and those the community tags that way, and live search makes the same check. It is not perfect: players vote the tags, sometimes as a joke.
 - **The APK builds itself.** Pushing a version tag makes GitHub Actions run the tests, sign the app and publish it in Releases.
 
-More detailed notes, in Spanish: [design](docs/diseno.md), [Firebase setup](docs/firebase-setup.md) and [Android releases](docs/android-release.md).
+More detailed notes, in Spanish: [design](docs/diseno.md), [the catalog](docs/catalogo.md), [installing and trying it](docs/instalar.md), [Firebase setup](docs/firebase-setup.md) and [Android releases](docs/android-release.md).
 
 ## Install it on Android
 
-1. From your phone, download the latest `GameFeed-x.y.z.apk` from [Releases](https://github.com/JADM03/GameFeed/releases). It needs Android 7 or later.
+1. From your phone, download `GameFeed-x.y.z.apk` from the [latest release](https://github.com/JADM03/GameFeed/releases/latest). It needs Android 7 or later.
 2. Open it and allow the app you opened it from to install unknown apps.
 3. If Play Protect does not recognise it, tap "More details" → "Install anyway". That is because it does not come from Google Play.
 

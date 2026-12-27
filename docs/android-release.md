@@ -58,8 +58,15 @@ Si la app se cierra nada más abrirla, el primer sospechoso es la reducción de 
 
 ## 5. Publicar una versión
 
-1. Subo `expo.version` en `mobile/app.json` (por ejemplo de `1.0.0` a `1.0.1`) y hago commit en `main`.
-2. Creo la etiqueta con la misma versión y la subo:
+1. Subo `expo.version` en `mobile/app.json` (por ejemplo de `1.0.0` a `1.0.1`).
+2. Pongo la misma versión en `mobile/package.json` y `mobile/package-lock.json`. Este comando cambia los dos, sin crear commit ni etiqueta:
+
+```powershell
+npm version 1.0.1 --no-git-tag-version --prefix mobile
+```
+
+3. Hago commit de los tres archivos en `main`.
+4. Creo la etiqueta con la misma versión y la subo:
 
 ```powershell
 git tag v1.0.1
