@@ -68,7 +68,9 @@ function applyOp(s: SavedState, op: Op): { next: SavedState; added: CatalogGame 
       const withFolder = savedReducer(s, { type: 'ensureInterested', now: op.now });
       const existing = withFolder.games[String(op.game.appid)];
       const next = existing && !existing.deleted
-        ? savedReducer(withFolder, { type: 'setFolders', appid: op.game.appid, folders: [...new Set([...existing.folders, INTERESTED])], now: op.now })
+        ? savedReducer(withFolder, {
+          type: 'setFolders', appid: op.game.appid, folders: [...new Set([...existing.folders, INTERESTED])], now: op.now,
+        })
         : savedReducer(withFolder, { type: 'save', game: brief(op.game), folders: [INTERESTED], now: op.now });
       return { next, added: null };
     }
@@ -136,7 +138,9 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
     ready: () => pending.current === null,
     read: () => stateRef.current,
     write: (next) => { stateRef.current = next; setState(next); },
-    sync: (u, local, isCurrent) => (remoteRef.current === null ? null : syncSaved(u, local, { remote: remoteRef.current, known, isCurrent })),
+    sync: (u, local, isCurrent) => (
+      remoteRef.current === null ? null : syncSaved(u, local, { remote: remoteRef.current, known, isCurrent })
+    ),
     merge: (local, merged) => mergeSaved(local, merged).merged,
     same: sameSaved,
   });
@@ -223,7 +227,9 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
   const save = useCallback((game: CatalogGame, folders?: string[]) => { run({ kind: 'save', game, folders, now: now() }); }, [run, now]);
   const unsave = useCallback((appid: number) => { act({ type: 'unsave', appid, now: now() }); }, [act, now]);
   const restore = useCallback((game: SavedGame) => { act({ type: 'restore', game, now: now() }); }, [act, now]);
-  const setFolders = useCallback((appid: number, folders: string[]) => { act({ type: 'setFolders', appid, folders, now: now() }); }, [act, now]);
+  const setFolders = useCallback((appid: number, folders: string[]) => {
+    act({ type: 'setFolders', appid, folders, now: now() });
+  }, [act, now]);
   const createFolder = useCallback((name: string): string | null => {
     const clean = normalizeFolderName(name);
     if (clean === null) return null;
@@ -251,7 +257,10 @@ export function SavedProvider({ children, store, now = Date.now, remote, newId =
     loaded,
     isSaved: (appid) => isSaved(state, appid),
     toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested, unsaveInterested,
-  }), [state, loaded, toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder, saveInterested, unsaveInterested]);
+  }), [
+    state, loaded, toggle, save, unsave, restore, setFolders, createFolder, renameFolder, deleteFolder, emptyFolder,
+    saveInterested, unsaveInterested,
+  ]);
 
   return <SavedContext.Provider value={value}>{children}</SavedContext.Provider>;
 }

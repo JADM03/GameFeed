@@ -33,7 +33,13 @@ export function SettingsSelect<T extends string>({ label, value, options, onChan
       </Pressable>
       <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
         {/* Not an element of its own: a screen reader would not reach the options. */}
-        <Pressable style={styles.backdrop} accessible={false} onAccessibilityEscape={() => setOpen(false)} onPress={() => setOpen(false)} testID={testID ? `${testID}-backdrop` : undefined}>
+        <Pressable
+          style={styles.backdrop}
+          accessible={false}
+          onAccessibilityEscape={() => setOpen(false)}
+          onPress={() => setOpen(false)}
+          testID={testID ? `${testID}-backdrop` : undefined}
+        >
           <View style={styles.sheet}>
             <ScrollView>
               {options.map((o) => {

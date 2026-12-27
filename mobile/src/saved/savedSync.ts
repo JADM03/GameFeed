@@ -17,8 +17,14 @@ interface SavedSyncDeps {
 export async function syncSaved(uid: string, local: SavedState, deps: SavedSyncDeps): Promise<SavedState> {
   const { remote, known, timeoutMs, isCurrent } = deps;
   const [games, folders] = await Promise.all([
-    reconcile(uid, local.games, { check: remote.checkGames, pull: remote.pullGames }, { same: sameGame, known: known?.games, timeoutMs, isCurrent }),
-    reconcile(uid, local.folders, { check: remote.checkFolders, pull: remote.pullFolders }, { same: sameFolder, known: known?.folders, timeoutMs, isCurrent }),
+    reconcile(
+      uid, local.games, { check: remote.checkGames, pull: remote.pullGames },
+      { same: sameGame, known: known?.games, timeoutMs, isCurrent },
+    ),
+    reconcile(
+      uid, local.folders, { check: remote.checkFolders, pull: remote.pullFolders },
+      { same: sameFolder, known: known?.folders, timeoutMs, isCurrent },
+    ),
   ]);
   if (isCurrent && !isCurrent()) throw new Error('session changed during sync');
   if (games.toPush.length > 0 || folders.toPush.length > 0) {

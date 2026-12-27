@@ -29,9 +29,13 @@ const MAX_GENRES = 3;
 /** Clear of the timeline band that sits on the safe area (28 pt tall), plus a little air. */
 const INFO_LIFT = 32;
 
-/** Price line shared by the feed overlay and the details screen. */
-/** `pending`: a price may still arrive, so a missing one shows nothing instead of the not-in-region note. */
-export function PriceLine({ game, price, currency, size = 'md', pending = false }: { game: CatalogGame; price?: PriceEntry; currency: string; size?: 'md' | 'lg'; pending?: boolean }) {
+/**
+ * Price line shared by the feed overlay and the details screen. `pending`: a price may still arrive, so a missing one
+ * shows nothing instead of the not-in-region note.
+ */
+export function PriceLine({
+  game, price, currency, size = 'md', pending = false,
+}: { game: CatalogGame; price?: PriceEntry; currency: string; size?: 'md' | 'lg'; pending?: boolean }) {
   const copy = useCopy();
   const big = size === 'lg' ? styles.big : null;
   if (game.comingSoon) return <Text style={[styles.price, big]}>{copy.comingSoon}</Text>;
@@ -100,9 +104,15 @@ const styles = StyleSheet.create({
   big: { fontSize: 20 },
   unavailable: { fontWeight: '400', opacity: 0.8 },
   initial: { color: white(0.7), fontSize: 14, textDecorationLine: 'line-through' },
-  badge: { color: colors.black, backgroundColor: colors.accent, fontSize: 13, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  badge: {
+    color: colors.black, backgroundColor: colors.accent, fontSize: 13, fontWeight: '700', paddingHorizontal: 6,
+    paddingVertical: 2, borderRadius: 4, overflow: 'hidden',
+  },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  genre: { color: colors.white, fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: white(0.18), overflow: 'hidden' },
+  genre: {
+    color: colors.white, fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999,
+    backgroundColor: white(0.18), overflow: 'hidden',
+  },
   gem: { color: colors.black, backgroundColor: colors.accent, fontWeight: '700' },
   date: { color: white(0.8), fontSize: 13, ...shadow },
   actions: { pointerEvents: 'box-none', position: 'absolute', right: 12, alignItems: 'center', gap: 18 },

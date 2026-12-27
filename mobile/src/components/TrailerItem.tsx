@@ -51,7 +51,10 @@ export interface TrailerItemProps {
   platform: Platform;
 }
 
-function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested, discover = false, onScrubbingChange, onZoomChange, tracker, platform }: TrailerItemProps) {
+function TrailerItemImpl({
+  game, prices, height, mounted, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested,
+  discover = false, onScrubbingChange, onZoomChange, tracker, platform,
+}: TrailerItemProps) {
   const copy = useCopy();
   const heart = useFeedHeart(game, discover);
   const { settings } = useSettings();
@@ -215,12 +218,16 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
   // Rotating the phone to landscape opens the same full screen as the hold menu, but only while the trailer plays.
   const enterFullscreen = useCallback(() => { void playerRef.current?.enterFullscreen(); }, []);
   const overlayOpen = useAnyOverlayOpen();
-  const { onFullscreenEnter, onFullscreenExit } = useRotateToFullscreen(active && mounted && !failed && !paused && !userPaused && !menuOpen && !zoomed && !overlayOpen && settings.rotateToFullscreen, enterFullscreen, game.appid);
+  const canRotate = active && mounted && !failed && !paused && !userPaused && !menuOpen && !zoomed && !overlayOpen;
+  const { onFullscreenEnter, onFullscreenExit } =
+    useRotateToFullscreen(canRotate && settings.rotateToFullscreen, enterFullscreen, game.appid);
 
   const menu = useMemo<MenuSpec | null>(() => menuOpen ? {
     title: copy.speed,
     actions: [
-      ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s) })),
+      ...SPEEDS.map((s) => ({
+        label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s),
+      })),
       { label: copy.fullScreen, onPress: enterFullscreen, afterDismiss: true },
       ...(onNotInterested ? [{ label: copy.notInterested, destructive: true, onPress: () => onNotInterested(game) }] : []),
     ],
@@ -275,9 +282,18 @@ function TrailerItemImpl({ game, prices, height, mounted, active, muted, paused,
       )}
       {/* Stops above the timeline, which owns the touches in its own band. */}
       <GestureDetector gesture={gestures}>
-        <View testID="long-press-zone" style={[styles.longPressZone, { bottom: insets.bottom + TIMELINE_HEIGHT }]} onLayout={(e) => { const w = e.nativeEvent.layout.width; boxW.value = w; setZoneWidth(w); }} />
+        <View
+          testID="long-press-zone"
+          style={[styles.longPressZone, { bottom: insets.bottom + TIMELINE_HEIGHT }]}
+          onLayout={(e) => { const w = e.nativeEvent.layout.width; boxW.value = w; setZoneWidth(w); }}
+        />
       </GestureDetector>
-      <TrailerAccess name={game.name} onToggle={onTogglePause} onSpeed={canHold ? () => setMenuOpen(true) : undefined} onFullscreen={canHold ? enterFullscreen : undefined} />
+      <TrailerAccess
+        name={game.name}
+        onToggle={onTogglePause}
+        onSpeed={canHold ? () => setMenuOpen(true) : undefined}
+        onFullscreen={canHold ? enterFullscreen : undefined}
+      />
       {!zoomed && <GameOverlay
         game={game}
         price={prices.prices[String(game.appid)]}
@@ -318,9 +334,15 @@ const styles = StyleSheet.create({
   item: { width: '100%', backgroundColor: colors.black, overflow: 'hidden' },
   backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: black(0.35) },
   longPressZone: { position: 'absolute', top: 0, left: 0, right: 0 },
-  holdBadge: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: black(0.6), pointerEvents: 'none' },
+  holdBadge: {
+    position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12,
+    backgroundColor: black(0.6), pointerEvents: 'none',
+  },
   holdText: { color: colors.white, fontSize: 14, fontWeight: '700' },
   timeline: { position: 'absolute', left: 0, right: 0 },
-  unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.45) },
+  unavailable: {
+    position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: black(0.45),
+  },
   unavailableText: { color: colors.white, fontSize: 16, fontWeight: '600' },
 });

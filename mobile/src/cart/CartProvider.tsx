@@ -44,7 +44,9 @@ function applyOp(s: CartState, op: Op): { next: CartState; added: CatalogGame | 
   switch (op.kind) {
     case 'add':
     case 'toggle': {
-      if (op.kind === 'toggle' && isPresent(s, op.game.appid)) return { next: cartReducer(s, { type: 'remove', appid: op.game.appid, now: op.now }), added: null };
+      if (op.kind === 'toggle' && isPresent(s, op.game.appid)) {
+        return { next: cartReducer(s, { type: 'remove', appid: op.game.appid, now: op.now }), added: null };
+      }
       if (isPresent(s, op.game.appid)) return { next: s, added: null };
       return { next: cartReducer(s, { type: 'add', game: op.game, price: op.price, currency: op.currency, now: op.now }), added: op.game };
     }
@@ -109,7 +111,9 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
     ready: () => pending.current === null,
     read: () => stateRef.current,
     write: (next) => { stateRef.current = next; setState(next); },
-    sync: (u, local, isCurrent) => (remoteRef.current === null ? null : syncCart(u, local, { remote: remoteRef.current, known, isCurrent })),
+    sync: (u, local, isCurrent) => (
+      remoteRef.current === null ? null : syncCart(u, local, { remote: remoteRef.current, known, isCurrent })
+    ),
     merge: (local, merged) => mergeCarts(local, merged).merged,
     same: sameCart,
   });
@@ -171,9 +175,13 @@ export function CartProvider({ children, store, now = Date.now, remote }: Props)
     return () => { sub.remove(); flush(); };
   }, [flush, syncNow]);
 
-  const add = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => run({ kind: 'add', game, price, currency, now: now() }), [run, now]);
+  const add = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => {
+    run({ kind: 'add', game, price, currency, now: now() });
+  }, [run, now]);
   const remove = useCallback((appid: number) => run({ kind: 'remove', appid, now: now() }), [run, now]);
-  const toggle = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => run({ kind: 'toggle', game, price, currency, now: now() }), [run, now]);
+  const toggle = useCallback((game: CatalogGame, price: PriceEntry | undefined, currency: string) => {
+    run({ kind: 'toggle', game, price, currency, now: now() });
+  }, [run, now]);
   const markCarried = useCallback((appid: number) => run({ kind: 'markCarried', appid, now: now() }), [run, now]);
 
   const value = useMemo<CartContextValue>(() => ({

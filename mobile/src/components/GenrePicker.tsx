@@ -68,7 +68,10 @@ const styles = StyleSheet.create({
   title: { color: colors.white, fontSize: 28, fontWeight: '700' },
   hint: { color: white(0.7), fontSize: 16, lineHeight: 22 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 16 },
-  chip: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, borderRadius: 24, backgroundColor: white(0.14) },
+  chip: {
+    minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 20, borderRadius: 24,
+    backgroundColor: white(0.14),
+  },
   chipOn: { backgroundColor: colors.accent },
   chipText: { color: colors.white, fontSize: 17, fontWeight: '600' },
   chipTextOn: { color: colors.black },

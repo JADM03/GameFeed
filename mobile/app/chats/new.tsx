@@ -54,7 +54,10 @@ export default function NewChat() {
     setFound(undefined);
     if (name === '' || !allowed) return undefined;
     const timer = setTimeout(() => {
-      chat.findUser(name).then((u) => { if (searchId.current === id) setFound(u); }, () => { if (searchId.current === id) setFound(null); });
+      chat.findUser(name).then(
+        (u) => { if (searchId.current === id) setFound(u); },
+        () => { if (searchId.current === id) setFound(null); },
+      );
     }, SEARCH_DELAY_MS);
     return () => { clearTimeout(timer); searchId.current += 1; };
     // `chat` changes identity with the inbox; the search only depends on what was typed.
@@ -68,7 +71,9 @@ export default function NewChat() {
     const g = catalog.status === 'ready' ? catalog.data.catalog.games.find((x) => x.appid === appid) : undefined;
     if (g && isSteamImage(g.headerImage)) return { game: { appid, name: g.name, image: g.headerImage }, genres: g.genres };
     const s = saved.games[String(appid)];
-    if (s && s.name !== '' && isSteamImage(s.headerImage)) return { game: { appid, name: s.name, image: s.headerImage }, genres: g?.genres ?? [] };
+    if (s && s.name !== '' && isSteamImage(s.headerImage)) {
+      return { game: { appid, name: s.name, image: s.headerImage }, genres: g?.genres ?? [] };
+    }
     return null;
   };
 
@@ -106,7 +111,12 @@ export default function NewChat() {
         autoFocus
       />
       {found && (
-        <Pressable style={styles.row} onPress={() => { choose(found).catch(() => {}); }} accessibilityRole="button" accessibilityLabel={`@${mask(found.username)}`}>
+        <Pressable
+          style={styles.row}
+          onPress={() => { choose(found).catch(() => {}); }}
+          accessibilityRole="button"
+          accessibilityLabel={`@${mask(found.username)}`}
+        >
           <Avatar name={mask(found.username)} size={44} />
           <Text style={styles.name}>{`@${mask(found.username)}`}</Text>
         </Pressable>
@@ -118,7 +128,10 @@ export default function NewChat() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.black },
-  input: { marginHorizontal: 16, marginTop: 8, color: colors.white, fontSize: 16, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: white(0.12) },
+  input: {
+    marginHorizontal: 16, marginTop: 8, color: colors.white, fontSize: 16, paddingVertical: 10, paddingHorizontal: 14,
+    borderRadius: 12, backgroundColor: white(0.12),
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   name: { color: colors.white, fontSize: 16, fontWeight: '700' },
   empty: { color: white(0.7), fontSize: 15, textAlign: 'center', paddingVertical: 32 },

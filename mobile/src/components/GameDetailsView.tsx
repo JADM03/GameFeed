@@ -49,7 +49,10 @@ interface Props {
   onScrubbingChange?(scrubbing: boolean): void;
 }
 
-/** One game's details: trailer on top (tap pauses), price and a row of icon buttons. A game that is not in the catalog is asked to Steam. */
+/**
+ * One game's details: trailer on top (tap pauses), price and a row of icon buttons. A game that is not in the catalog is
+ * asked to Steam.
+ */
 export function GameDetailsView({ appid, active, focused, onScrubbingChange }: Props) {
   const catalog = useCatalog();
   const copy = useCopy();
@@ -63,21 +66,50 @@ export function GameDetailsView({ appid, active, focused, onScrubbingChange }: P
   const { catalog: { games }, prices } = catalog.data;
   const game = games.find((g) => g.appid === appid);
   if (game) {
-    return <CatalogDetails game={game} price={prices.prices[String(appid)]} currency={prices.currency} active={active} focused={focused} onScrubbingChange={onScrubbingChange} />;
+    return (
+      <CatalogDetails
+        game={game}
+        price={prices.prices[String(appid)]}
+        currency={prices.currency}
+        active={active}
+        focused={focused}
+        onScrubbingChange={onScrubbingChange}
+      />
+    );
   }
   // A tombstone (just unsaved from this page) keeps the page up, showing "Save".
   const savedGame = state.games[String(appid)];
   if (!Number.isInteger(appid) || appid <= 0) return <View style={styles.center}><Text style={styles.message}>{copy.notFound}</Text></View>;
-  return <LiveDetails key={appid} appid={appid} saved={savedGame} active={active} focused={focused} onScrubbingChange={onScrubbingChange} />;
+  return (
+    <LiveDetails
+      key={appid}
+      appid={appid}
+      saved={savedGame}
+      active={active}
+      focused={focused}
+      onScrubbingChange={onScrubbingChange}
+    />
+  );
 }
 
-/** A game outside the catalog (shared in a chat, or saved from the search): the same page, with what Steam says. A saved one shows what was stored while Steam answers or when it fails. */
+/**
+ * A game outside the catalog (shared in a chat, or saved from the search): the same page, with what Steam says. A saved
+ * one shows what was stored while Steam answers or when it fails.
+ */
 function LiveDetails({ appid, saved, ...page }: Props & { saved: SavedGame | undefined }) {
   const copy = useCopy();
   const { outcome, retry } = useLiveGame(appid);
   const game = useMemo(() => (outcome?.kind === 'ok' ? toCatalogGame(outcome.game) : null), [outcome]);
   if (outcome?.kind === 'ok' && game) {
-    return <CatalogDetails {...page} game={game} price={outcome.price ?? undefined} currency={outcome.currency ?? ''} sellable={isLiveEligible(outcome.game, outcome.price)} />;
+    return (
+      <CatalogDetails
+        {...page}
+        game={game}
+        price={outcome.price ?? undefined}
+        currency={outcome.currency ?? ''}
+        sellable={isLiveEligible(outcome.game, outcome.price)}
+      />
+    );
   }
   if (saved) return <MissingDetails game={saved} />;
   if (outcome === null) return <View style={styles.center}><ActivityIndicator color={colors.white} size="large" /></View>;
@@ -107,7 +139,9 @@ type CatalogProps = {
   onScrubbingChange?(scrubbing: boolean): void;
 };
 
-function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, sellable = true, active, focused, onScrubbingChange }: CatalogProps) {
+function CatalogDetails({
+  game, price: catalogPrice, currency: catalogCurrency, sellable = true, active, focused, onScrubbingChange,
+}: CatalogProps) {
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const { muted, toggleMute } = useMute();
@@ -148,14 +182,22 @@ function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, 
   const menu = useMemo<MenuSpec | null>(() => menuOpen ? {
     title: copy.speed,
     actions: [
-      ...SPEEDS.map((s) => ({ label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s) })),
+      ...SPEEDS.map((s) => ({
+        label: s === 1 ? copy.normalSpeed : formatSpeed(s, language), checked: s === speed, onPress: () => setSpeed(s),
+      })),
       { label: copy.fullScreen, onPress: () => { void playerRef.current?.enterFullscreen(); }, afterDismiss: true },
     ],
   } : null, [menuOpen, copy, language, speed, setSpeed]);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }} scrollEnabled={!scrubbing}>
-      <Pressable testID="details-trailer" style={[styles.media, { marginTop: insets.top }]} onPress={() => setUserPaused((p) => !p)} onLongPress={failed ? undefined : () => setMenuOpen(true)} accessible={false}>
+      <Pressable
+        testID="details-trailer"
+        style={[styles.media, { marginTop: insets.top }]}
+        onPress={() => setUserPaused((p) => !p)}
+        onLongPress={failed ? undefined : () => setMenuOpen(true)}
+        accessible={false}
+      >
         {!failed ? (
           <TrailerPlayer
             key={source}
@@ -172,9 +214,22 @@ function CatalogDetails({ game, price: catalogPrice, currency: catalogCurrency, 
             onError={() => setFailedId(game.appid)}
           />
         ) : (
-          <Image testID="details-image" source={{ uri: game.headerImage }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
+          <Image
+            testID="details-image"
+            source={{ uri: game.headerImage }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            transition={150}
+          />
         )}
-        {!failed && <TrailerAccess name={game.name} onToggle={() => setUserPaused((p) => !p)} onSpeed={() => setMenuOpen(true)} onFullscreen={() => { void playerRef.current?.enterFullscreen(); }} />}
+        {!failed && (
+          <TrailerAccess
+            name={game.name}
+            onToggle={() => setUserPaused((p) => !p)}
+            onSpeed={() => setMenuOpen(true)}
+            onFullscreen={() => { void playerRef.current?.enterFullscreen(); }}
+          />
+        )}
         {!failed && (
           <View style={styles.timeline}>
             <ProgressTimeline ref={progressRef} playerRef={playerRef} onScrubbingChange={onScrub} />
@@ -231,7 +286,13 @@ function MissingDetails({ game: record }: { game: SavedGame }) {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}>
       {headerImage !== '' && (
-        <Image testID="details-image" source={{ uri: headerImage }} style={[styles.media, { marginTop: insets.top }]} contentFit="cover" transition={150} />
+        <Image
+          testID="details-image"
+          source={{ uri: headerImage }}
+          style={[styles.media, { marginTop: insets.top }]}
+          contentFit="cover"
+          transition={150}
+        />
       )}
       <View style={[styles.body, headerImage === '' && { paddingTop: insets.top + 64 }]}>
         <Text style={styles.name}>{name}</Text>
@@ -274,7 +335,16 @@ function StoreSections({ store }: { store: ReturnType<typeof useStoreDetails> })
       {description !== '' && <Text style={styles.description}>{description}</Text>}
       {screenshots.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.shots}>
-          {screenshots.map((s) => <Image key={s.full} testID="details-shot" source={{ uri: s.thumb }} style={styles.shot} contentFit="cover" transition={150} />)}
+          {screenshots.map((s) => (
+            <Image
+              key={s.full}
+              testID="details-shot"
+              source={{ uri: s.thumb }}
+              style={styles.shot}
+              contentFit="cover"
+              transition={150}
+            />
+          ))}
         </ScrollView>
       )}
       {studio !== '' && <Text style={styles.meta}>{studio}</Text>}
@@ -335,6 +405,9 @@ const styles = StyleSheet.create({
   shot: { width: 240, aspectRatio: 16 / 9, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.placeholder },
   skeleton: { borderRadius: 6, backgroundColor: white(0.1) },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  tag: { color: colors.white, fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: white(0.18), overflow: 'hidden' },
+  tag: {
+    color: colors.white, fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999,
+    backgroundColor: white(0.18), overflow: 'hidden',
+  },
   tagMuted: { color: white(0.8), backgroundColor: white(0.08) },
 });

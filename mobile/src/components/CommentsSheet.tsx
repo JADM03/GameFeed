@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator, Animated, BackHandler, FlatList, Keyboard, KeyboardAvoidingView, PanResponder, Platform, Pressable,
+  StyleSheet, Text, TextInput, useWindowDimensions, View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isFullAccount } from '../auth/account';
 import { useReadySession } from '../auth/AuthProvider';
@@ -78,7 +81,9 @@ export function CommentsSheet() {
       slide.setValue(0);
       Animated.timing(enter, { toValue: 0, duration: SLIDE_MS, useNativeDriver: true }).start();
     } else {
-      Animated.timing(enter, { toValue: 1, duration: SLIDE_MS, useNativeDriver: true }).start(({ finished }) => { if (finished) setMounted(false); });
+      Animated.timing(enter, {
+        toValue: 1, duration: SLIDE_MS, useNativeDriver: true,
+      }).start(({ finished }) => { if (finished) setMounted(false); });
     }
   }, [isOpen, enter, slide]);
 
@@ -155,7 +160,8 @@ export function CommentsSheet() {
   const isShown = (c: CommentItem) => c.uid === me
     || (!reports.hidden(commentKey(appid ?? 0, c.parent ?? c.id, c.parent === null ? '' : c.id)) && !chat.hides(c.uid));
   const rowProps = (item: CommentItem) => ({
-    item, thread, me, onDelete: askDelete, onOptions: askOptions, unfolded: unfolded.includes(item.id), onUnfold: (id: string) => setUnfolded((u) => [...u, id]),
+    item, thread, me, onDelete: askDelete, onOptions: askOptions,
+    unfolded: unfolded.includes(item.id), onUnfold: (id: string) => setUnfolded((u) => [...u, id]),
   });
 
   const renderItem = ({ item }: { item: CommentItem }) => {
@@ -192,7 +198,11 @@ export function CommentsSheet() {
   const translateY = Animated.add(enter.interpolate({ inputRange: [0, 1], outputRange: [0, height] }), slide);
   const dim = enter.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   return (
-    <View style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]} testID="comments-overlay" accessibilityViewIsModal={isOpen}>
+    <View
+      style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]}
+      testID="comments-overlay"
+      accessibilityViewIsModal={isOpen}
+    >
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: dim }]}>
           <Pressable style={styles.fill} onPress={dismiss} accessibilityRole="button" accessibilityLabel={copy.close} />
@@ -276,7 +286,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { backgroundColor: black(0.5) },
   passThrough: { pointerEvents: 'none' },
-  sheet: { height: '70%', backgroundColor: colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingTop: 12 },
+  sheet: {
+    height: '70%', backgroundColor: colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16,
+    paddingHorizontal: 16, paddingTop: 12,
+  },
   handleZone: { alignItems: 'center', paddingVertical: 6, marginTop: -6 },
   handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: white(0.35) },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 8 },
@@ -291,7 +304,10 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
   bannerText: { color: white(0.7), fontSize: 13, flex: 1 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 6 },
-  input: { flex: 1, maxHeight: 96, color: colors.white, fontSize: 15, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: white(0.12) },
+  input: {
+    flex: 1, maxHeight: 96, color: colors.white, fontSize: 15, paddingVertical: 8, paddingHorizontal: 12,
+    borderRadius: 12, backgroundColor: white(0.12),
+  },
   send: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.accent },
   sendOff: { opacity: 0.4 },
   sendText: { color: colors.black, fontSize: 15, fontWeight: '700' },

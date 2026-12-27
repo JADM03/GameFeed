@@ -15,7 +15,8 @@ import { normalizeUsername, usernameProblem } from './username';
 
 const newScope = (key: string): ChatScope => ({
   key, names: new Map(), askedNames: new Set(), seq: new Map(), seqReads: new Map(), lastSent: new Map(),
-  lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(), blockBusy: new Set(), askedAllBlocks: false,
+  lastRead: new Map(), busy: new Set(), recorded: new Set(), blocks: new Map(), askedBlocks: new Set(),
+  blockBusy: new Set(), askedAllBlocks: false,
 });
 // currentState can be 'unknown' (or unset) right at startup. Only 'background' pauses: 'inactive' is the app switcher or
 // Control Center on iOS, with the app still on screen.
@@ -144,7 +145,10 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     if (canChat) return true;
     const { show: toast, copy: c, router: r, identity: id } = live.current;
     if (registered !== null) id.requireUsername().catch(() => {});
-    else toast(accountGate(live.current.session) === 'verify' ? c.chatNeedsVerify : c.chatNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+    else {
+      const notice = accountGate(live.current.session) === 'verify' ? c.chatNeedsVerify : c.chatNeedsAccount;
+      toast(notice, { label: c.settings, onPress: () => r.push('/settings') });
+    }
     return false;
   }, [canChat, registered]);
 
@@ -257,7 +261,10 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     },
     // A new version gives a new value, so consumers read the names and blocks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [canChat, list, inboxReady, inboxError, retryInbox, uid, requireAccount, findUser, sendGame, setBlocked, getScope, getRemote, bump, version]);
+  }), [
+    canChat, list, inboxReady, inboxError, retryInbox, uid, requireAccount, findUser, sendGame, setBlocked, getScope,
+    getRemote, bump, version,
+  ]);
 
   return (
     <InternalContext.Provider value={internal}>

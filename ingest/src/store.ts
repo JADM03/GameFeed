@@ -50,7 +50,9 @@ export async function readState(dataDir: string, regions: string[]): Promise<Ing
   if (typeof catalog?.likesAt === 'string') state.previousLikesAt = catalog.likesAt;
   for (const g of Array.isArray(catalog?.games) ? catalog.games : []) {
     if (typeof g?.appid === 'number' && typeof g.likes === 'number' && g.likes >= 0) state.previousLikes[String(g.appid)] = g.likes;
-    if (typeof g?.appid === 'number' && typeof g.comments === 'number' && g.comments >= 0) state.previousComments[String(g.appid)] = g.comments;
+    if (typeof g?.appid === 'number' && typeof g.comments === 'number' && g.comments >= 0) {
+      state.previousComments[String(g.appid)] = g.comments;
+    }
   }
   for (const cc of regions) {
     const prices = await readJson<RegionPrices>(join(dataDir, 'public/prices', `${cc}.json`));

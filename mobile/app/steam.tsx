@@ -73,7 +73,12 @@ export default function SteamScreen() {
       {isWeb ? (
         <View style={styles.web}>
           <Text style={styles.hint}>{copy.steamHint}</Text>
-          <Pressable style={styles.openButton} onPress={() => openInNewTab(url)} accessibilityRole="button" accessibilityLabel={copy.openOnSteam}>
+          <Pressable
+            style={styles.openButton}
+            onPress={() => openInNewTab(url)}
+            accessibilityRole="button"
+            accessibilityLabel={copy.openOnSteam}
+          >
             <Ionicons name="open-outline" size={20} color={colors.black} />
             <Text style={styles.openText}>{copy.openOnSteam}</Text>
           </Pressable>
@@ -106,6 +111,9 @@ const styles = StyleSheet.create({
   webview: { flex: 1, backgroundColor: '#1b2838' },
   web: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 },
   hint: { color: white(0.8), fontSize: 15, textAlign: 'center' },
-  openButton: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.accent },
+  openButton: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12,
+    backgroundColor: colors.accent,
+  },
   openText: { color: colors.black, fontSize: 16, fontWeight: '700' },
 });

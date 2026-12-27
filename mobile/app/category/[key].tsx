@@ -36,7 +36,9 @@ export default function CategoryScreen() {
   }, [genre, record]);
 
   const goBack = useGoBack();
-  const title = filter === null ? '' : filter.kind === 'genre' ? copy.genre(filter.genre) : filter.kind === 'all' ? copy.chips.all : copy.chips[filter.kind];
+  let title = '';
+  if (filter?.kind === 'genre') title = copy.genre(filter.genre);
+  else if (filter) title = copy.chips[filter.kind];
   const header = <ScreenHeader title={title} onBack={goBack} floatingTop={insets.top} />;
 
   if (catalog.status === 'loading') {
@@ -49,7 +51,14 @@ export default function CategoryScreen() {
     <View style={styles.screen}>
       {filter === null
         ? <EmptyState message={copy.noMatches} />
-        : <FeedView data={catalog.data} filter={filter} focused={focused} emptyMessage={emptyMessage(copy, catalog.data, filter, platform)} />}
+        : (
+          <FeedView
+            data={catalog.data}
+            filter={filter}
+            focused={focused}
+            emptyMessage={emptyMessage(copy, catalog.data, filter, platform)}
+          />
+        )}
       {header}
     </View>
   );

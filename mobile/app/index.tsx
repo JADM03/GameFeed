@@ -27,7 +27,16 @@ export default function Index() {
   if (catalog.status === 'loading' || !loaded) {
     return <View style={styles.center}><ActivityIndicator color={colors.white} size="large" /></View>;
   }
-  if (genres.length > 0) return <GenrePicker genres={genres} doneLabel={copy.genresStart} onDone={chooseGenres} onSkip={() => chooseGenres([])} />;
+  if (genres.length > 0) {
+    return (
+      <GenrePicker
+        genres={genres}
+        doneLabel={copy.genresStart}
+        onDone={chooseGenres}
+        onSkip={() => chooseGenres([])}
+      />
+    );
+  }
   return <Home data={catalog.data} />;
 }
 
@@ -45,11 +54,34 @@ function Home({ data }: { data: CatalogData }) {
   // Both feeds stay mounted so each keeps its position; the hidden one is paused and does not take touches.
   return (
     <View style={styles.container}>
-      <View style={[StyleSheet.absoluteFill, tab !== 'forYou' && styles.hidden]} pointerEvents={tab === 'forYou' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'forYou'} importantForAccessibility={tab === 'forYou' ? 'auto' : 'no-hide-descendants'}>
-        <FeedView data={data} filter={filter} focused={screenFocused && tab === 'forYou'} emptyMessage={emptyMessage(copy, data, filter, platform)} />
+      <View
+        style={[StyleSheet.absoluteFill, tab !== 'forYou' && styles.hidden]}
+        pointerEvents={tab === 'forYou' ? 'auto' : 'none'}
+        accessibilityElementsHidden={tab !== 'forYou'}
+        importantForAccessibility={tab === 'forYou' ? 'auto' : 'no-hide-descendants'}
+      >
+        <FeedView
+          data={data}
+          filter={filter}
+          focused={screenFocused && tab === 'forYou'}
+          emptyMessage={emptyMessage(copy, data, filter, platform)}
+        />
       </View>
-      <View style={[StyleSheet.absoluteFill, tab !== 'discover' && styles.hidden]} pointerEvents={tab === 'discover' ? 'auto' : 'none'} accessibilityElementsHidden={tab !== 'discover'} importantForAccessibility={tab === 'discover' ? 'auto' : 'no-hide-descendants'}>
-        {discoverShown && <FeedView source="discover" data={data} filter={filter} focused={screenFocused && tab === 'discover'} emptyMessage={copy.nothingToDiscover} />}
+      <View
+        style={[StyleSheet.absoluteFill, tab !== 'discover' && styles.hidden]}
+        pointerEvents={tab === 'discover' ? 'auto' : 'none'}
+        accessibilityElementsHidden={tab !== 'discover'}
+        importantForAccessibility={tab === 'discover' ? 'auto' : 'no-hide-descendants'}
+      >
+        {discoverShown && (
+          <FeedView
+            source="discover"
+            data={data}
+            filter={filter}
+            focused={screenFocused && tab === 'discover'}
+            emptyMessage={copy.nothingToDiscover}
+          />
+        )}
       </View>
       <TopBar tab={tab} onTab={setTab} />
     </View>

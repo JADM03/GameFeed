@@ -18,7 +18,9 @@ const lockPortrait = () => ScreenOrientation.lockAsync(ScreenOrientation.Orienta
  * the accelerometer decides when the phone is sideways. Leaving full screen while still sideways holds until the sensor
  * reads upright.
  */
-export function useRotateToFullscreen(enabled: boolean, enterFullscreen: () => void, itemKey?: string | number): { onFullscreenEnter(): void; onFullscreenExit(): void } {
+export function useRotateToFullscreen(
+  enabled: boolean, enterFullscreen: () => void, itemKey?: string | number,
+): { onFullscreenEnter(): void; onFullscreenExit(): void } {
   const enterRef = useRef(enterFullscreen);
   enterRef.current = enterFullscreen;
   const enabledRef = useRef(enabled);

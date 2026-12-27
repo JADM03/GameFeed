@@ -47,17 +47,8 @@ export function parseFilterKey(key: string): FeedFilter | null {
   return null;
 }
 
-/** Search/category menu entries: the same list the chips used, without 'all'. */
+/** The categories of the search menu: the fixed ones, then Indie, then the most common genres. */
 export function buildCategories(games: CatalogGame[], maxGenres = 8): FeedFilter[] {
-  return buildChips(games, maxGenres).filter((f) => f.kind !== 'all');
-}
-
-/** The genres of the menu, to choose the favourite ones. */
-export function menuGenres(games: CatalogGame[]): string[] {
-  return buildCategories(games).flatMap((f) => (f.kind === 'genre' ? [f.genre] : []));
-}
-
-export function buildChips(games: CatalogGame[], maxGenres = 8): FeedFilter[] {
   const counts = new Map<string, number>();
   for (const g of games) {
     for (const genre of g.genres) {
@@ -70,10 +61,14 @@ export function buildChips(games: CatalogGame[], maxGenres = 8): FeedFilter[] {
     .sort((a, b) => (counts.get(b)! - counts.get(a)!) || a.localeCompare(b));
   const genres = (counts.has('Indie') ? ['Indie', ...ranked] : ranked).slice(0, maxGenres);
   return [
-    { kind: 'all' },
     // A catalog saved before the review data existed has none to show.
     ...(games.some((g) => isGem(g)) ? [{ kind: 'gems' } as const] : []),
     { kind: 'sale' }, { kind: 'new' }, { kind: 'upcoming' }, { kind: 'popular' },
     ...genres.map((genre): FeedFilter => ({ kind: 'genre', genre })),
   ];
+}
+
+/** The genres of the menu, to choose the favourite ones. */
+export function menuGenres(games: CatalogGame[]): string[] {
+  return buildCategories(games).flatMap((f) => (f.kind === 'genre' ? [f.genre] : []));
 }

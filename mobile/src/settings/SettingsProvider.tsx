@@ -94,7 +94,10 @@ export function SettingsProvider({ children, store, initial, remote }: {
     const remoteChanged = next.region !== previous.region || next.language !== previous.language
       || next.regionChosen !== previous.regionChosen || next.languageChosen !== previous.languageChosen;
     if (remoteChanged && remote !== null && uid !== null && syncedUid.current === uid) {
-      remote.save(uid, { region: next.region, language: next.language, regionChosen: next.regionChosen, languageChosen: next.languageChosen }).catch(() => {});
+      remote.save(uid, {
+        region: next.region, language: next.language, regionChosen: next.regionChosen,
+        languageChosen: next.languageChosen,
+      }).catch(() => {});
     }
   }, [uid]);
   const setRegion = useCallback((region: RegionCode) => apply({ region, regionChosen: true }), [apply]);

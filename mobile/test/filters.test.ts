@@ -1,4 +1,4 @@
-import { isGem, matchesFilter, filterKey, buildChips, buildCategories, parseFilterKey, isNewRelease } from '../src/feed/filters';
+import { isGem, matchesFilter, filterKey, buildCategories, parseFilterKey, isNewRelease } from '../src/feed/filters';
 import { game, prices } from './helpers';
 
 const p = prices({});
@@ -11,12 +11,12 @@ test('matchesFilter by kind', () => {
   expect(matchesFilter(g, { kind: 'upcoming' }, p)).toBe(false);
   expect(matchesFilter(g, { kind: 'all' }, p)).toBe(true);
 });
-test('buildChips: fixed chips, then Indie, then top genres by frequency', () => {
+test('buildCategories: the fixed ones, then Indie, then top genres by frequency', () => {
   const games = [
     ...Array.from({ length: 5 }, (_, i) => game({ appid: i, genres: ['Action', 'Indie'] })),
     ...Array.from({ length: 3 }, (_, i) => game({ appid: 10 + i, genres: ['RPG', 'Early Access', 'Free To Play'] })),
   ];
-  expect(buildChips(games).map(filterKey)).toEqual(['all', 'sale', 'new', 'upcoming', 'popular', 'genre:Indie', 'genre:Action', 'genre:RPG']);
+  expect(buildCategories(games).map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'popular', 'genre:Indie', 'genre:Action', 'genre:RPG']);
 });
 test('"new" means released: a stale "new" group with comingSoon does not count', () => {
   const released = game({ appid: 1, groups: ['new'] });

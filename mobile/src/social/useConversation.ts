@@ -132,7 +132,8 @@ export function useConversation(chatId: string | null): ConversationApi {
 
   useEffect(() => {
     const epoch: Epoch = {
-      chatId: id, uid, seen: new Set(), delivered: false, olderLoaded: false, loadingOlder: false, readTimer: null, readNow: null, readOwed: false, pending: 0,
+      chatId: id, uid, seen: new Set(), delivered: false, olderLoaded: false, loadingOlder: false,
+      readTimer: null, readNow: null, readOwed: false, pending: 0,
     };
     epochRef.current = epoch;
     stateRef.current = emptyConversation(id, sessionKey);
@@ -231,7 +232,9 @@ export function useConversation(chatId: string | null): ConversationApi {
         if (epochRef.current !== epoch) return;
         epoch.loadingOlder = false;
         epoch.olderLoaded = true;
-        commit(epoch, (cur) => settleFailed({ ...cur, server: mergeMessages(page, cur.server), hasOlder: page.length >= CHAT_PAGE }, epoch));
+        commit(epoch, (cur) => settleFailed({
+          ...cur, server: mergeMessages(page, cur.server), hasOlder: page.length >= CHAT_PAGE,
+        }, epoch));
       },
       () => { epoch.loadingOlder = false; },
     );
@@ -242,7 +245,9 @@ export function useConversation(chatId: string | null): ConversationApi {
    * next one. A retry reads the chat's number first: the server may already have this message (an answer lost after the
    * write), otherwise it goes out with the next number.
    */
-  const deliver = useCallback(async (epoch: Epoch, scope: ChatScope, msg: ChatMessage, plan: { n: number | null; retry: boolean }): Promise<'sent' | 'failed'> => {
+  const deliver = useCallback(async (
+    epoch: Epoch, scope: ChatScope, msg: ChatMessage, plan: { n: number | null; retry: boolean },
+  ): Promise<'sent' | 'failed'> => {
     const inn = live.current.internal;
     const c = epoch.chatId as string;
     const me = epoch.uid as string;
@@ -302,7 +307,9 @@ export function useConversation(chatId: string | null): ConversationApi {
     const n = inn.takeN(scope, epoch.chatId);
     epoch.pending += 1;
     const temp = `${PENDING}${epoch.pending}`;
-    const msg: ChatMessage = { id: temp, from: epoch.uid, kind: 'text', text: text.trim(), game: null, createdAt: inn.now(), status: 'sending' };
+    const msg: ChatMessage = {
+      id: temp, from: epoch.uid, kind: 'text', text: text.trim(), game: null, createdAt: inn.now(), status: 'sending',
+    };
     const mid = n !== null ? `${epoch.uid}_${n}` : temp;
     commit(epoch, (s) => renameLocal({ ...s, local: [...s.local, msg] }, epoch, temp, mid));
     onAccepted?.();

@@ -28,7 +28,10 @@ export function WideButton({ label, onPress, icon, disabled, style }: Props) {
 }
 
 const styles = StyleSheet.create({
-  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: colors.accent },
+  button: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12,
+    backgroundColor: colors.accent,
+  },
   disabled: { opacity: 0.4 },
   label: { color: colors.black, fontSize: 17, fontWeight: '700' },
 });

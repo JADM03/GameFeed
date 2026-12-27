@@ -35,7 +35,14 @@ export default function SavedIndex() {
         {rows.map((r) => {
           const label = `${r.label} (${gamesIn(state, r.id).length})`;
           return (
-            <Pressable key={r.id} style={styles.row} onPress={() => router.push(`/saved/${r.id}`)} onLongPress={() => openFolderMenu(r.id)} accessibilityRole="button" accessibilityLabel={label}>
+            <Pressable
+              key={r.id}
+              style={styles.row}
+              onPress={() => router.push(`/saved/${r.id}`)}
+              onLongPress={() => openFolderMenu(r.id)}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+            >
               <Text style={styles.rowText}>{label}</Text>
               <Ionicons name="chevron-forward" size={20} color={white(0.6)} />
             </Pressable>
@@ -59,7 +66,10 @@ export default function SavedIndex() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.black },
   list: { paddingHorizontal: 12, gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderRadius: 12, backgroundColor: white(0.06) },
+  row: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderRadius: 12,
+    backgroundColor: white(0.06),
+  },
   rowText: { color: colors.white, fontSize: 16, fontWeight: '600' },
   newText: { color: colors.accent, fontSize: 16, fontWeight: '600' },
 });

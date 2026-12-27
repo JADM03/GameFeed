@@ -83,7 +83,10 @@ export function Timeline({ current, duration, onSeek, onScrubbingChange }: Props
 const styles = StyleSheet.create({
   // A tall hit area around a thin bar: easy to grab with a thumb.
   hit: { width: '100%', height: TIMELINE_HEIGHT, justifyContent: 'flex-end' },
-  label: { position: 'absolute', alignSelf: 'center', bottom: 14, color: colors.white, fontSize: 13, fontWeight: '600', textShadowColor: black(0.7), textShadowRadius: 3 },
+  label: {
+    position: 'absolute', alignSelf: 'center', bottom: 14, color: colors.white, fontSize: 13, fontWeight: '600',
+    textShadowColor: black(0.7), textShadowRadius: 3,
+  },
   track: { height: 3, backgroundColor: white(0.3) },
   trackActive: { height: 8 },
   fill: { height: '100%', backgroundColor: colors.accent },

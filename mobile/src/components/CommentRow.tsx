@@ -63,7 +63,12 @@ export function CommentRow({ item, thread, me, onReply, onDelete, onOptions, unf
         {!pending && (
           <View style={styles.actions}>
             {onReply && (
-              <Pressable onPress={() => onReply({ id: item.id, name })} accessibilityRole="button" accessibilityLabel={copy.reply} hitSlop={8}>
+              <Pressable
+                onPress={() => onReply({ id: item.id, name })}
+                accessibilityRole="button"
+                accessibilityLabel={copy.reply}
+                hitSlop={8}
+              >
                 <Text style={styles.action}>{copy.reply}</Text>
               </Pressable>
             )}
@@ -74,7 +79,14 @@ export function CommentRow({ item, thread, me, onReply, onDelete, onOptions, unf
         )}
       </View>
       {!pending && (
-        <Pressable style={styles.heart} onPress={() => thread.toggleLike(item.id, item.parent)} accessibilityRole="button" accessibilityLabel={liked ? copy.unlike : copy.like} accessibilityState={{ selected: liked }} hitSlop={8}>
+        <Pressable
+          style={styles.heart}
+          onPress={() => thread.toggleLike(item.id, item.parent)}
+          accessibilityRole="button"
+          accessibilityLabel={liked ? copy.unlike : copy.like}
+          accessibilityState={{ selected: liked }}
+          hitSlop={8}
+        >
           <Ionicons name={liked ? 'heart' : 'heart-outline'} size={18} color={liked ? colors.heart : colors.white} />
           {item.likes > 0 && <Text style={styles.likes}>{formatCount(item.likes, settings.language)}</Text>}
         </Pressable>

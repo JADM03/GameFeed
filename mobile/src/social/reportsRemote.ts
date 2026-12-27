@@ -1,6 +1,9 @@
 import { getFirebase } from '../firebase/app';
 import { firestore } from '../firebase/firestore';
-import { groupReports, reportFromDoc, targetKey, type CommentReport, type Report, type ReportGroup, type ReportReason, type ReportTarget } from './reports';
+import {
+  groupReports, reportFromDoc, targetKey, type CommentReport, type Report, type ReportGroup, type ReportReason,
+  type ReportTarget,
+} from './reports';
 
 /** Reports a moderator reads at once. */
 const REPORTS_PAGE = 50;

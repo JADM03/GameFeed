@@ -26,13 +26,23 @@ export function useFolderMenu(): { open(folderId: string): void; element: ReactE
     const confirm = (message: string, label: string, action: () => void) =>
       setMenu({ title, message, actions: [{ label, destructive: true, onPress: action }] });
     if (system) {
-      setMenu({ title, actions: [{ label: copy.emptyFolder, onPress: () => confirm(copy.confirmEmptyFolder, copy.emptyFolder, () => saved.emptyFolder(id)) }] });
+      setMenu({
+        title,
+        actions: [{
+          label: copy.emptyFolder,
+          onPress: () => confirm(copy.confirmEmptyFolder, copy.emptyFolder, () => saved.emptyFolder(id)),
+        }],
+      });
     } else {
       setMenu({
         title,
         actions: [
           { label: copy.rename, onPress: () => setRenaming({ id, name: meta!.name }) },
-          { label: copy.deleteFolder, destructive: true, onPress: () => confirm(copy.confirmDeleteFolder, copy.deleteFolder, () => saved.deleteFolder(id)) },
+          {
+            label: copy.deleteFolder,
+            destructive: true,
+            onPress: () => confirm(copy.confirmDeleteFolder, copy.deleteFolder, () => saved.deleteFolder(id)),
+          },
         ],
       });
     }

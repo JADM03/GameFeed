@@ -40,7 +40,8 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
   const isPristine = useCallback(() => activeRef.current === 0, []);
   // The overload for a source known only at run time returns catalog games, which is what every source but 'search' yields;
   // widening it to entries keeps the search stubs that the list may hold.
-  const { items: built, loadMore }: { items: FeedEntry[]; loadMore(): boolean } = useFeed({ data, profile, filter, platform, source, search, loaded, isPristine });
+  const { items: built, loadMore }: { items: FeedEntry[]; loadMore(): boolean } =
+    useFeed({ data, profile, filter, platform, source, search, loaded, isPristine });
   // Games hidden elsewhere leave the list as it is shown while they are still ahead; the one on screen and the ones
   // already passed stay, so the feed never moves. Older hidden ones never show.
   const hiddenNow = useRef(new Set<number>());
@@ -69,7 +70,9 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
   const paused = usePlaybackPaused(focused);
   // A tap pauses the trailer; it stays paused when the system pause ends, and a new item starts playing.
   const [userPaused, setUserPaused] = useState(false);
-  const { active, onActiveChange: changeActive } = useViewSession({ tracker, items, paused: paused || userPaused, record, markSeen, genresOf });
+  const { active, onActiveChange: changeActive } = useViewSession({
+    tracker, items, paused: paused || userPaused, record, markSeen, genresOf,
+  });
   activeRef.current = active;
   // Same update as the index change, so the pause icon never shows for a render on the new item.
   const onActiveChange = useCallback((index: number) => {

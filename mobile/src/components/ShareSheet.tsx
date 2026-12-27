@@ -56,7 +56,9 @@ export function ShareSheet() {
       slide.setValue(0);
       Animated.timing(enter, { toValue: 0, duration: SLIDE_MS, useNativeDriver: true }).start();
     } else {
-      Animated.timing(enter, { toValue: 1, duration: SLIDE_MS, useNativeDriver: true }).start(({ finished }) => { if (finished) setMounted(false); });
+      Animated.timing(enter, {
+        toValue: 1, duration: SLIDE_MS, useNativeDriver: true,
+      }).start(({ finished }) => { if (finished) setMounted(false); });
     }
   }, [target, enter, slide]);
 
@@ -82,7 +84,8 @@ export function ShareSheet() {
   if (!mounted || !shown) return null;
   const game = shown;
   // The server only takes images from Steam: the game's own, else the one kept in Saved.
-  const image = isSteamImage(game.headerImage) ? game.headerImage : (() => { const s = saved.games[String(game.appid)]?.headerImage; return isSteamImage(s) ? s : null; })();
+  const savedImage = saved.games[String(game.appid)]?.headerImage;
+  const image = [game.headerImage, savedImage].find((url) => isSteamImage(url)) ?? null;
   const canSend = chat.canChat && me !== '' && image !== null;
   const recent = canSend ? chat.inbox.slice(0, RECENT) : [];
 
@@ -100,7 +103,11 @@ export function ShareSheet() {
   const translateY = Animated.add(enter.interpolate({ inputRange: [0, 1], outputRange: [0, height] }), slide);
   const dim = enter.interpolate({ inputRange: [0, 1], outputRange: [1, 0] });
   return (
-    <View style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]} testID="share-overlay" accessibilityViewIsModal={isOpen}>
+    <View
+      style={[styles.overlay, { pointerEvents: isOpen ? 'box-none' : 'none' }]}
+      testID="share-overlay"
+      accessibilityViewIsModal={isOpen}
+    >
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: dim }]}>
         <Pressable style={styles.fill} onPress={close} accessibilityRole="button" accessibilityLabel={copy.close} />
       </Animated.View>
@@ -121,7 +128,14 @@ export function ShareSheet() {
             {recent.map((c) => {
               const name = mask(chat.nameOf(c.other) ?? '');
               return (
-                <Pressable key={c.id} style={[styles.row, sending === c.other && styles.rowBusy]} onPress={() => { void send(c.other); }} disabled={sending !== null} accessibilityRole="button" accessibilityState={{ disabled: sending !== null }}>
+                <Pressable
+                  key={c.id}
+                  style={[styles.row, sending === c.other && styles.rowBusy]}
+                  onPress={() => { void send(c.other); }}
+                  disabled={sending !== null}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: sending !== null }}
+                >
                   <Avatar name={name || '?'} size={36} />
                   <Text style={styles.rowText} numberOfLines={1}>{name ? `@${name}` : '…'}</Text>
                 </Pressable>
@@ -133,7 +147,11 @@ export function ShareSheet() {
             </Pressable>
           </>
         )}
-        {!chat.canChat && <Text style={styles.note}>{accountGate(session) === 'verify' ? copy.shareNeedsVerify : copy.shareNeedsAccount}</Text>}
+        {!chat.canChat && (
+          <Text style={styles.note}>
+            {accountGate(session) === 'verify' ? copy.shareNeedsVerify : copy.shareNeedsAccount}
+          </Text>
+        )}
         <Pressable style={styles.row} onPress={more} accessibilityRole="button">
           <Ionicons name="share-outline" size={22} color={colors.white} />
           <Text style={styles.rowText}>{copy.shareMore}</Text>

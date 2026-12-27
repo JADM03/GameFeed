@@ -17,11 +17,17 @@ export interface Identity {
   username: string | null;
   /** The name chosen at registration that this device holds until the account's email is verified; null otherwise. */
   pendingUsername: string | null;
-  /** The current name, or opens the username dialog and resolves the chosen one (null if cancelled or not registered). While the profile loads it says so and resolves null; if the read had failed, it is tried again. */
+  /**
+   * The current name, or opens the username dialog and resolves the chosen one (null if cancelled or not registered).
+   * While the profile loads it says so and resolves null; if the read had failed, it is tried again.
+   */
   requireUsername(): Promise<string | null>;
   /** Reserves the first name or renames; rejects with UsernameTakenError / UsernameFormatError. */
   rename(name: string): Promise<void>;
-  /** Links the anonymous account to the email. The name is held on this device until the email is verified (see `pendingUsername`). Rejects before linking when the name is unusable. */
+  /**
+   * Links the anonymous account to the email. The name is held on this device until the email is verified (see
+   * `pendingUsername`). Rejects before linking when the name is unusable.
+   */
   register(email: string, password: string, username: string): Promise<void>;
   isAvailable(name: string): Promise<boolean>;
 }
@@ -116,7 +122,8 @@ export function IdentityProvider({ remote, store, children }: { remote?: Identit
     };
     getRemote().loadProfile(uid).then(settle).then(
       (username) => { if (live && epoch.current === started) setState({ status: 'ready', username }); },
-      () => { if (live && epoch.current === started) loadFailed.current = true; }, // stays 'loading' until retried: better than claiming the account has no name
+      // Stays 'loading' until retried: better than claiming the account has no name.
+      () => { if (live && epoch.current === started) loadFailed.current = true; },
     );
     return () => { live = false; };
   }, [uid, attempt, getRemote, closePrompt]);

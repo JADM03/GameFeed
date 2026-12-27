@@ -41,7 +41,10 @@ export function FolderSheet({ game, onClose }: Props) {
 
   if (game === null) return <Modal visible={false} transparent animationType="slide" />;
 
-  const toggle = (id: string) => setSelection((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length < MAX_GAME_FOLDERS ? [...s, id] : s));
+  const toggle = (id: string) => setSelection((s) => {
+    if (s.includes(id)) return s.filter((x) => x !== id);
+    return s.length < MAX_GAME_FOLDERS ? [...s, id] : s;
+  });
   const submitNew = () => {
     const id = saved.createFolder(draft);
     if (id !== null) {
@@ -57,8 +60,7 @@ export function FolderSheet({ game, onClose }: Props) {
       const current = saved.state.games[String(game.appid)].folders;
       const same = current.length === selection.length && selection.every((id) => current.includes(id));
       if (!same) saved.setFolders(game.appid, selection);
-    }
-    else if (!dismiss || selection.length > 0) saved.save(game, selection);
+    } else if (!dismiss || selection.length > 0) saved.save(game, selection);
     onClose();
   };
   const done = () => apply(false);

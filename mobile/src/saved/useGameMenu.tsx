@@ -20,7 +20,8 @@ export function useGameMenu(folder: string | 'all'): { openGameMenu(item: SavedG
   const [menu, setMenu] = useState<MenuSpec | null>(null);
 
   const openGameMenu = (item: SavedGame) => {
-    const game: CatalogGame | undefined = catalog.status === 'ready' ? catalog.data.catalog.games.find((g) => g.appid === item.appid) : undefined;
+    const game: CatalogGame | undefined =
+      catalog.status === 'ready' ? catalog.data.catalog.games.find((g) => g.appid === item.appid) : undefined;
     const remove = folder === 'all'
       ? { label: copy.removeFromSaved, onPress: () => saved.unsave(item.appid) }
       : { label: copy.removeFromFolder, onPress: () => saved.setFolders(item.appid, item.folders.filter((id) => id !== folder)) };

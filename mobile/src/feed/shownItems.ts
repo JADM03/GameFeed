@@ -28,7 +28,9 @@ export function decide(
 }
 
 /** The entries of `built` to show. `onMove` must be told every change of the active index (of the shown list). */
-export function useShownItems(built: FeedEntry[], gone: (appid: number) => GoneReason, active: RefObject<number>): { items: FeedEntry[]; onMove(index: number): void } {
+export function useShownItems(
+  built: FeedEntry[], gone: (appid: number) => GoneReason, active: RefObject<number>,
+): { items: FeedEntry[]; onMove(index: number): void } {
   const list = useRef(built);
   const decided = useRef(UNDECIDED);
   // Furthest entry reached, as an index of `built`.

@@ -40,7 +40,10 @@ export default function SettingsScreen() {
         <SettingsSelect
           label={copy.region}
           value={settings.region}
-          options={SUPPORTED_REGIONS.map((code) => ({ value: code, label: `${REGION_INFO[code].name[settings.language]} (${REGION_INFO[code].currency})` }))}
+          options={SUPPORTED_REGIONS.map((code) => ({
+            value: code,
+            label: `${REGION_INFO[code].name[settings.language]} (${REGION_INFO[code].currency})`,
+          }))}
           onChange={setRegion}
           testID="settings-region"
         />
@@ -66,7 +69,13 @@ export default function SettingsScreen() {
         </View>
         <Text style={styles.settingHint}>{copy.rotateSettingHint}</Text>
 
-        <Pressable style={styles.switchRow} onPress={() => router.push('/genres')} accessibilityRole="button" accessibilityLabel={copy.genresSetting} hitSlop={8}>
+        <Pressable
+          style={styles.switchRow}
+          onPress={() => router.push('/genres')}
+          accessibilityRole="button"
+          accessibilityLabel={copy.genresSetting}
+          hitSlop={8}
+        >
           <Text style={styles.switchLabel}>{copy.genresSetting}</Text>
           <Ionicons name="chevron-forward" size={20} color={white(0.6)} />
         </Pressable>
@@ -85,7 +94,13 @@ export default function SettingsScreen() {
         <Text style={styles.settingHint}>{copy.offensiveSettingHint}</Text>
 
         {moderator && (
-          <Pressable style={styles.switchRow} onPress={() => router.push('/reports')} accessibilityRole="button" accessibilityLabel={copy.reportsTitle} hitSlop={8}>
+          <Pressable
+            style={styles.switchRow}
+            onPress={() => router.push('/reports')}
+            accessibilityRole="button"
+            accessibilityLabel={copy.reportsTitle}
+            hitSlop={8}
+          >
             <Text style={styles.switchLabel}>{copy.reportsTitle}</Text>
             <Ionicons name="chevron-forward" size={20} color={white(0.6)} />
           </Pressable>

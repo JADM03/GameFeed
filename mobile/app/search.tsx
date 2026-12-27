@@ -38,7 +38,9 @@ export default function SearchScreen() {
     const platform = currentPlatform();
     // A genre is found by the name on screen and by its English one.
     const label = (f: FeedFilter) => (f.kind === 'genre' ? `${copy.genre(f.genre)} ${f.genre}` : copy.chips[f.kind]);
-    return search(query, { games: data.catalog.games, prices: data.prices, platform, categories: buildCategories(data.catalog.games), label });
+    return search(query, {
+      games: data.catalog.games, prices: data.prices, platform, categories: buildCategories(data.catalog.games), label,
+    });
   }, [data, query, copy]);
 
   const catalogIds = useMemo(() => new Set(data?.catalog.games.map((g) => g.appid) ?? []), [data]);
@@ -63,13 +65,25 @@ export default function SearchScreen() {
         {result.categories.map((f) => {
           const label = f.kind === 'genre' ? copy.genre(f.genre) : copy.chips[f.kind];
           return (
-            <Pressable key={filterKey(f)} style={styles.row} onPress={() => router.push(categoryHref(f))} accessibilityRole="button" accessibilityLabel={label}>
+            <Pressable
+              key={filterKey(f)}
+              style={styles.row}
+              onPress={() => router.push(categoryHref(f))}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+            >
               <Text style={styles.rowText}>{label}</Text>
             </Pressable>
           );
         })}
         {data && result.games.map((g) => (
-          <Pressable key={g.appid} style={styles.game} onPress={() => openGame(g.appid)} accessibilityRole="button" accessibilityLabel={g.name}>
+          <Pressable
+            key={g.appid}
+            style={styles.game}
+            onPress={() => openGame(g.appid)}
+            accessibilityRole="button"
+            accessibilityLabel={g.name}
+          >
             <Image source={{ uri: g.trailer.thumbnail || g.headerImage }} style={styles.thumb} contentFit="cover" />
             <View style={styles.gameInfo}>
               <Text style={styles.gameName} numberOfLines={2}>{g.name}</Text>
@@ -79,7 +93,13 @@ export default function SearchScreen() {
         ))}
         {store.hits.length > 0 && <Text style={styles.section}>{copy.onSteam}</Text>}
         {store.hits.map((h) => (
-          <Pressable key={h.appid} style={styles.game} onPress={() => openGame(h.appid)} accessibilityRole="button" accessibilityLabel={h.name}>
+          <Pressable
+            key={h.appid}
+            style={styles.game}
+            onPress={() => openGame(h.appid)}
+            accessibilityRole="button"
+            accessibilityLabel={h.name}
+          >
             <Image source={{ uri: h.image }} style={styles.thumb} contentFit="cover" />
             <View style={styles.gameInfo}>
               <Text style={styles.gameName} numberOfLines={2}>{h.name}</Text>

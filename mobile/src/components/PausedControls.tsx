@@ -36,5 +36,8 @@ const BUTTON_GAP = 32 + 16;
 
 const styles = StyleSheet.create({
   wrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' },
-  button: { position: 'absolute', bottom: '50%', marginBottom: BUTTON_GAP, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.5) },
+  button: {
+    position: 'absolute', bottom: '50%', marginBottom: BUTTON_GAP, width: 48, height: 48, borderRadius: 24,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.5),
+  },
 });

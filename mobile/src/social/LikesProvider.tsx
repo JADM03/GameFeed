@@ -159,7 +159,8 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
     const { session: s, identity: id, show: toast, router: r, copy: c } = live.current;
     if (!epoch) return;
     if (accountGate(s) !== 'ok' || id.status === 'none') {
-      toast(accountGate(s) === 'verify' ? c.likeNeedsVerify : c.likeNeedsAccount, { label: c.settings, onPress: () => r.push('/settings') });
+      const notice = accountGate(s) === 'verify' ? c.likeNeedsVerify : c.likeNeedsAccount;
+      toast(notice, { label: c.settings, onPress: () => r.push('/settings') });
       return;
     }
     const apply = () => {

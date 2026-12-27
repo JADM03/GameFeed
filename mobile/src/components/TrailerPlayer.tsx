@@ -35,7 +35,10 @@ const FULLSCREEN_OPTIONS = { enable: true, orientation: 'landscape', autoExitOnR
  * One player per mounted item (active ± 1). Neighbours load and render their first frame while
  * paused, so swiping to them starts almost instantly; unmounting releases the native player.
  */
-export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function TrailerPlayer({ appid, source, thumbnail, active, paused, muted, rate, tracker, onError, onProgress, onFullscreenLeft, onFullscreenEntered }, ref) {
+export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function TrailerPlayer({
+  appid, source, thumbnail, active, paused, muted, rate, tracker, onError, onProgress, onFullscreenLeft,
+  onFullscreenEntered,
+}, ref) {
   const player = useVideoPlayer(source, (p) => {
     p.loop = true;
     p.muted = muted;

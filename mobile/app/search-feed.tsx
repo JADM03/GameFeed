@@ -28,12 +28,16 @@ function parseParams(mode: string | undefined, appid: string | undefined, q: str
   return null;
 }
 
-function SearchFeedBody({ params, data, header }: { params: SearchFeedParams; data: CatalogData; header: (title: string) => React.ReactNode }) {
+function SearchFeedBody({ params, data, header }: {
+  params: SearchFeedParams; data: CatalogData; header: (title: string) => React.ReactNode;
+}) {
   const copy = useCopy();
   const focused = useIsFocused();
   const platform = currentPlatform();
   const { leading, origins, ready } = useSearchFeed(params, data, platform);
-  const title = params.mode === 'query' ? params.q : leading.find((e) => e.appid === params.appid)?.name ?? (origins.length > 0 ? copy.similarGames : '');
+  const title = params.mode === 'query'
+    ? params.q
+    : leading.find((e) => e.appid === params.appid)?.name ?? (origins.length > 0 ? copy.similarGames : '');
 
   if (!ready) return <View style={styles.center}><ActivityIndicator color={colors.white} size="large" />{header(title)}</View>;
   return (
@@ -62,7 +66,9 @@ export default function SearchFeedScreen() {
   const goBack = useGoBack();
   const header = (title: string) => <ScreenHeader title={title} onBack={goBack} floatingTop={insets.top} />;
 
-  if (catalog.status === 'loading') return <View style={styles.center}><ActivityIndicator color={colors.white} size="large" />{header('')}</View>;
+  if (catalog.status === 'loading') {
+    return <View style={styles.center}><ActivityIndicator color={colors.white} size="large" />{header('')}</View>;
+  }
   if (catalog.status === 'error') return <View style={styles.screen}><ErrorState onRetry={catalog.retry} />{header('')}</View>;
   if (params === null) return <View style={styles.screen}><EmptyState message={copy.noMatches} />{header('')}</View>;
   return <SearchFeedBody params={params} data={catalog.data} header={header} />;

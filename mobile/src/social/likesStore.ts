@@ -12,13 +12,15 @@ function times(raw: unknown): Record<string, number> {
   return out;
 }
 
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
 function tombstones(raw: unknown): Record<string, Tombstone> {
   const out: Record<string, Tombstone> = {};
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return out;
   for (const [k, v] of Object.entries(raw)) {
     if (!/^\d+$/.test(k)) continue;
     const t = v as Partial<Tombstone> | null;
-    if (t && typeof t.likedAt === 'number' && Number.isFinite(t.likedAt) && typeof t.unlikedAt === 'number' && Number.isFinite(t.unlikedAt)) {
+    if (isTime(t?.likedAt) && isTime(t?.unlikedAt)) {
       out[k] = { likedAt: t.likedAt, unlikedAt: t.unlikedAt };
     }
   }

@@ -37,7 +37,9 @@ const SPLASH_CAP_MS = 5000;
  * The saved-games viewer is a normal stack screen (not a modal sheet, which would cover the toast and the offline
  * screen): it slides up from below and closes with a downward swipe.
  */
-export const VIEWER_SCREEN_OPTIONS = { animation: 'slide_from_bottom', gestureDirection: 'vertical', fullScreenGestureEnabled: true } as const;
+export const VIEWER_SCREEN_OPTIONS = {
+  animation: 'slide_from_bottom', gestureDirection: 'vertical', fullScreenGestureEnabled: true,
+} as const;
 
 /** Reports once the catalog has answered, with data or with an error. */
 function CatalogAnswered({ onAnswered }: { onAnswered(): void }) {

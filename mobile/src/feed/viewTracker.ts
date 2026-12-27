@@ -1,6 +1,9 @@
 import type { ViewStats } from './signals';
 
-interface ActiveView { appid: number; accumulatedMs: number; segmentStart: number | null; maxProgress: number; endedCount: number; errored: boolean }
+interface ActiveView {
+  appid: number; accumulatedMs: number; segmentStart: number | null; maxProgress: number; endedCount: number;
+  errored: boolean;
+}
 
 /** Measures one trailer view at a time. Time spent paused (app in background, screen unfocused) is not dwell time. */
 export class ViewTracker {

@@ -1,11 +1,17 @@
 import type { PriceEntry } from '@shared/catalog';
 import type { RegionCode } from '@shared/regions';
-import { ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, extrasOf, hasAdultTags, isAdult, ITEM_EXTRAS_REQUEST, itemDeck, itemReviews, normalizeSteamApp } from '@shared/steam';
+import {
+  ADULT_DESCRIPTOR_IDS, ADULT_TAG_IDS, extrasOf, hasAdultTags, isAdult, ITEM_EXTRAS_REQUEST, itemDeck, itemReviews,
+  normalizeSteamApp,
+} from '@shared/steam';
 import type { ItemExtras, LiveGame, SteamAppData } from '@shared/steam';
 import { formatMoney } from '../format';
 import type { Language } from '../i18n/strings';
 
-export interface StoreHit { appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[]; free: boolean }
+export interface StoreHit {
+  appid: number; name: string; image: string; price: PriceEntry | null; currency: string | null; tags: string[];
+  free: boolean;
+}
 export type StoreLang = 'english' | 'spanish';
 export const storeLang = (language: Language): StoreLang => (language === 'es' ? 'spanish' : 'english');
 export interface StoreOpts { fetchFn?: typeof fetch; signal?: AbortSignal }
@@ -195,7 +201,10 @@ async function loadLive(
       const named = names ? namesOf(info, names) : [];
       if (named.length > 0) tags = named;
     }
-    return { kind: 'ok', game: { ...game, ...info?.extras, tags }, price: priceFromOverview(data.price_overview), currency: data.price_overview?.currency ?? null };
+    return {
+      kind: 'ok', game: { ...game, ...info?.extras, tags }, price: priceFromOverview(data.price_overview),
+      currency: data.price_overview?.currency ?? null,
+    };
   } catch {
     return { kind: 'failed' };
   }

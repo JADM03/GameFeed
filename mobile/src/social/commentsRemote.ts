@@ -57,7 +57,10 @@ export function firestoreCommentsRemote(): CommentsRemote {
     async comments(appid, cursor) {
       const { collection, getDocs, limit, orderBy, query, startAfter } = firestore();
       const col = collection(getFirebase().db, 'games', String(appid), 'comments');
-      const parts = [orderBy('likes', 'desc'), orderBy('createdAt', 'desc'), ...(cursor ? [startAfter(cursor as never)] : []), limit(COMMENTS_PAGE)];
+      const parts = [
+        orderBy('likes', 'desc'), orderBy('createdAt', 'desc'), ...(cursor ? [startAfter(cursor as never)] : []),
+        limit(COMMENTS_PAGE),
+      ];
       const snap = await getDocs(query(col, ...parts));
       const last = snap.docs.length === COMMENTS_PAGE ? snap.docs[snap.docs.length - 1] : null;
       return { items: commentsFromDocs(snap.docs.map((d) => ({ id: d.id, data: d.data() })), null), cursor: last };

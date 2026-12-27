@@ -33,7 +33,10 @@ export function firestoreSettingsRemote(): SettingsRemote {
       const { doc, serverTimestamp, setDoc } = firestore();
       await setDoc(
         doc(getFirebase().db, 'users', uid),
-        { region: s.region, language: s.language, regionChosen: s.regionChosen, languageChosen: s.languageChosen, updatedAt: serverTimestamp() },
+        {
+          region: s.region, language: s.language, regionChosen: s.regionChosen, languageChosen: s.languageChosen,
+          updatedAt: serverTimestamp(),
+        },
         { merge: true },
       );
     },

@@ -6,7 +6,10 @@ interface StoreDetailsState { status: 'loading' | 'ready' | 'failed'; details: S
 
 const LOADING: StoreDetailsState = { status: 'loading', details: null };
 
-/** Steam's live description, screenshots, studio and price for a game; asks again when the game, region or language changes and drops answers to an earlier ask. */
+/**
+ * Steam's live description, screenshots, studio and price for a game; asks again when the game, region or language
+ * changes and drops answers to an earlier ask.
+ */
 export function useStoreDetails(appid: number): StoreDetailsState {
   const { region, language } = useSettings().settings;
   const [state, setState] = useState<StoreDetailsState>(LOADING);

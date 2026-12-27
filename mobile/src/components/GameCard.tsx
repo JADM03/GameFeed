@@ -13,7 +13,12 @@ export function GameCard({ game }: { game: SharedGame }) {
   const prices = catalog.status === 'ready' ? catalog.data.prices : null;
   const price = prices?.prices[String(game.appid)];
   return (
-    <Pressable style={styles.card} onPress={() => router.push(`/game/${game.appid}`)} accessibilityRole="button" accessibilityLabel={game.name}>
+    <Pressable
+      style={styles.card}
+      onPress={() => router.push(`/game/${game.appid}`)}
+      accessibilityRole="button"
+      accessibilityLabel={game.name}
+    >
       <Image source={isSteamImage(game.image) ? { uri: game.image } : null} style={styles.image} contentFit="cover" />
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={2}>{game.name}</Text>

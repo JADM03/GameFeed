@@ -2,7 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import type { KeyValueStore } from '../data/catalogClient';
-import { applySignal, emptyProfile, hide as hideIn, isBlank, markSeen as markSeenIn, pickGenres, type Profile, type SignalKind } from './profile';
+import {
+  applySignal, emptyProfile, hide as hideIn, isBlank, markSeen as markSeenIn, pickGenres, type Profile, type SignalKind,
+} from './profile';
 import { loadProfile, saveAskedGenres, saveProfile, wasAskedGenres } from './profileStore';
 
 const SAVE_DEBOUNCE_MS = 1000;

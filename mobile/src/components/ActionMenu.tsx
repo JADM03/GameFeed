@@ -3,9 +3,15 @@ import { Modal, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
 import { black, colors, white } from '../theme';
 
-interface MenuAction { label: string; onPress(): void; destructive?: boolean; checked?: boolean;
+interface MenuAction {
+  label: string;
+  onPress(): void;
+  destructive?: boolean;
+  checked?: boolean;
   /** Presents a native screen of its own (full screen video): on iOS it waits until this dialog is gone. */
-  afterDismiss?: boolean }
+  afterDismiss?: boolean;
+}
+
 export interface MenuSpec { title: string; message?: string; actions: MenuAction[] }
 
 /** Small dialog with a list of actions and a Cancel row; the same on every platform (Alert.alert does nothing on web). */
@@ -33,8 +39,17 @@ export function ActionMenu({ menu, onClose }: { menu: MenuSpec | null; onClose()
             <Text style={styles.title} numberOfLines={2}>{menu.title}</Text>
             {menu.message !== undefined && <Text style={styles.message}>{menu.message}</Text>}
             {menu.actions.map((a) => (
-              <Pressable key={a.label} style={styles.row} onPress={() => choose(a)} accessibilityRole="button" accessibilityLabel={a.label} accessibilityState={a.checked === undefined ? undefined : { checked: a.checked }}>
-                <Text style={[styles.rowText, a.destructive && styles.destructive, a.checked && styles.checked]}>{a.checked ? `✓ ${a.label}` : a.label}</Text>
+              <Pressable
+                key={a.label}
+                style={styles.row}
+                onPress={() => choose(a)}
+                accessibilityRole="button"
+                accessibilityLabel={a.label}
+                accessibilityState={a.checked === undefined ? undefined : { checked: a.checked }}
+              >
+                <Text style={[styles.rowText, a.destructive && styles.destructive, a.checked && styles.checked]}>
+                  {a.checked ? `✓ ${a.label}` : a.label}
+                </Text>
               </Pressable>
             ))}
             <Pressable style={styles.row} onPress={onClose} accessibilityRole="button">

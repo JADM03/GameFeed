@@ -49,7 +49,10 @@ const STALE_SCROLL_MS = 300;
 const PREFETCH_AHEAD = 6;
 
 /** Full-screen vertical pager. Only the active item and its neighbours hold a video player. */
-export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, listKey }, ref) {
+export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({
+  items, prices, platform, active, muted, paused, userPaused, tracker, onActiveChange, onToggleMute, onTogglePause,
+  onInfo, onNotInterested, discover, onResolved, onDrop, listKey,
+}, ref) {
   const [height, setHeight] = useState(0);
   const [scrubbing, setScrubbing] = useState(false);
   const [zoomed, setZoomed] = useState(false);
@@ -230,11 +233,17 @@ export const FeedList = forwardRef<FeedListHandle, Props>(function FeedList({ it
       tracker={tracker}
       platform={platform}
     />
-  ), [prices, height, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested, discover, onResolved, onDrop, tracker, platform]);
+  ), [
+    prices, height, active, muted, paused, userPaused, onToggleMute, onTogglePause, onInfo, onNotInterested, discover,
+    onResolved, onDrop, tracker, platform,
+  ]);
 
   // A screen reader only reads the page on screen, not the neighbours that are ready above and below.
   const renderItem = useCallback((info: ListRenderItemInfo<FeedEntry>) => (
-    <View accessibilityElementsHidden={info.index !== active} importantForAccessibility={info.index === active ? 'auto' : 'no-hide-descendants'}>
+    <View
+      accessibilityElementsHidden={info.index !== active}
+      importantForAccessibility={info.index === active ? 'auto' : 'no-hide-descendants'}
+    >
       {renderPage(info)}
     </View>
   ), [renderPage, active]);

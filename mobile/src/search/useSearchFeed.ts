@@ -74,7 +74,10 @@ export function useSearchFeed(
           const known = hitFor(params.appid);
           return { entries: [], origins: known ? [{ appid: known.appid, tags: known.tags, genres: [] }] : undefined };
         }
-        return { entries: [{ kind: 'store', appid: params.appid, name: live.game.name, headerImage: live.game.headerImage, tags: live.game.tags, tapped: true }] };
+        return { entries: [{
+          kind: 'store', appid: params.appid, name: live.game.name, headerImage: live.game.headerImage,
+          tags: live.game.tags, tapped: true,
+        }] };
       }
       const hits = await searchStoreMemo(params.q, settings.region, lang, { signal: ctrl.signal });
       rememberHits(hits);

@@ -95,7 +95,12 @@ export default function FolderViewer() {
           onMomentumScrollEnd={onSettle}
           renderItem={({ item }) => (
             <View style={{ width, flex: 1 }}>
-              <GameDetailsView appid={item.appid} active={item.appid === current.appid} focused={focused} onScrubbingChange={item.appid === current.appid ? setScrubbing : undefined} />
+              <GameDetailsView
+                appid={item.appid}
+                active={item.appid === current.appid}
+                focused={focused}
+                onScrubbingChange={item.appid === current.appid ? setScrubbing : undefined}
+              />
             </View>
           )}
         />

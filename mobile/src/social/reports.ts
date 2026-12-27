@@ -40,7 +40,8 @@ export function reportFromDoc(id: string, data: unknown): Report | null {
   const createdAt = millis(d.createdAt);
   const reason = REPORT_REASONS.find((r) => r === d.reason);
   const { author, username, text } = d;
-  if (createdAt === null || reason === undefined || typeof author !== 'string' || typeof username !== 'string' || typeof text !== 'string') return null;
+  if (createdAt === null || reason === undefined) return null;
+  if (typeof author !== 'string' || typeof username !== 'string' || typeof text !== 'string') return null;
   if (d.kind === 'comment' && typeof d.appid === 'number' && typeof d.cid === 'string' && typeof d.rid === 'string') {
     return { id, target: { kind: 'comment', appid: d.appid, cid: d.cid, rid: d.rid, author, username, text }, reason, createdAt };
   }

@@ -20,7 +20,10 @@ export function OfflineOverlay() {
 }
 
 const styles = StyleSheet.create({
-  container: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, elevation: 1000, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.black, padding: 24 },
+  container: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, elevation: 1000, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: colors.black, padding: 24,
+  },
   title: { color: colors.white, fontSize: 20, fontWeight: '700', marginBottom: 8, textAlign: 'center' },
   hint: { color: '#bbb', fontSize: 15, textAlign: 'center', marginBottom: 20 },
   button: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.white },

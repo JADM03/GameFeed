@@ -50,7 +50,13 @@ export default function ReportsScreen() {
   });
 
   const button = (label: string, onPress: () => void, destructive = false) => (
-    <Pressable style={styles.button} onPress={onPress} disabled={busy !== null} accessibilityRole="button" accessibilityState={{ disabled: busy !== null }}>
+    <Pressable
+      style={styles.button}
+      onPress={onPress}
+      disabled={busy !== null}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: busy !== null }}
+    >
       <Text style={[styles.buttonText, destructive && styles.destructive]}>{label}</Text>
     </Pressable>
   );
@@ -67,7 +73,9 @@ export default function ReportsScreen() {
         <Text style={styles.text}>{target.text}</Text>
         <View style={styles.reasons}>
           {item.reasons.map(({ reason, count }) => (
-            <Text key={reason} style={styles.reason}>{count > 1 ? `${copy.reportReasons[reason]} × ${count}` : copy.reportReasons[reason]}</Text>
+            <Text key={reason} style={styles.reason}>
+              {count > 1 ? `${copy.reportReasons[reason]} × ${count}` : copy.reportReasons[reason]}
+            </Text>
           ))}
         </View>
         {/* To disable the account in Firebase: hold it to copy it. */}
@@ -117,7 +125,10 @@ const styles = StyleSheet.create({
   soft: { color: white(0.6), fontSize: 13 },
   text: { color: colors.white, fontSize: 16 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reason: { color: colors.white, fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: white(0.14) },
+  reason: {
+    color: colors.white, fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden',
+    backgroundColor: white(0.14),
+  },
   id: { color: white(0.8), fontSize: 13 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
   button: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: white(0.14) },

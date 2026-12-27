@@ -36,7 +36,9 @@ interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted'> 
 
 type Loaded = { appid: number; result: LiveOutcome };
 
-function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, onNotInterested, prices, height, active, tracker, platform, ...rest }: StoreGameItemProps) {
+function StoreGameItemImpl({
+  stub, near, onResolved, onDrop, onInfo: _onInfo, onNotInterested, prices, height, active, tracker, platform, ...rest
+}: StoreGameItemProps) {
   const copy = useCopy();
   const { settings } = useSettings();
   const insets = useSafeAreaInsets();
@@ -85,7 +87,20 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
   }, [prices, result, stub.appid]);
 
   if (playable && game) {
-    return <TrailerItem {...rest} game={game} onInfo={openStorePage} onNotInterested={onNotInterested} prices={merged} height={height} mounted={near || active} active={active} tracker={tracker} platform={platform as Platform} />;
+    return (
+      <TrailerItem
+        {...rest}
+        game={game}
+        onInfo={openStorePage}
+        onNotInterested={onNotInterested}
+        prices={merged}
+        height={height}
+        mounted={near || active}
+        active={active}
+        tracker={tracker}
+        platform={platform as Platform}
+      />
+    );
   }
 
   const price: PriceEntry | undefined = result?.price ?? undefined;
@@ -148,7 +163,10 @@ const styles = StyleSheet.create({
   info: { position: 'absolute', left: 16, right: 80, bottom: 0, gap: 8 },
   name: { color: colors.white, fontSize: 22, fontWeight: '700' },
   status: { color: colors.white, fontSize: 16, fontWeight: '600' },
-  steam: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.accent },
+  steam: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 14,
+    paddingVertical: 10, borderRadius: 20, backgroundColor: colors.accent,
+  },
   steamText: { color: colors.black, fontSize: 15, fontWeight: '700' },
   actions: { position: 'absolute', right: 12, alignItems: 'center', gap: 18 },
 });

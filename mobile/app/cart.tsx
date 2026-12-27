@@ -55,7 +55,12 @@ export default function CartScreen() {
             keyExtractor={(i) => String(i.appid)}
             contentContainerStyle={styles.list}
             renderItem={({ item }) => (
-              <CartRow item={item} game={gamesById.get(item.appid)} prices={data?.prices ?? null} onRemove={() => cart.remove(item.appid)} />
+              <CartRow
+                item={item}
+                game={gamesById.get(item.appid)}
+                prices={data?.prices ?? null}
+                onRemove={() => cart.remove(item.appid)}
+              />
             )}
           />
           <View style={[styles.footer, { paddingBottom: insets.bottom + 16 }]}>

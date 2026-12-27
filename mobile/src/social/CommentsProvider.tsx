@@ -65,7 +65,6 @@ interface Internal {
 export const CommentsContext = createContext<CommentsApi | null>(null);
 const InternalContext = createContext<Internal | null>(null);
 
-
 interface Props {
   children: ReactNode;
   /** Defaults to Firestore, created the first time a thread needs it. */
@@ -302,7 +301,8 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
     const { session: s, identity: id, show: toast, router: r, copy: c, internal: inn } = live.current;
     if (accountGate(s) !== 'ok' || id.status === 'none') {
       // Settings opens below the sheet, so the sheet goes first.
-      toast(accountGate(s) === 'verify' ? c.commentNeedsVerify : c.commentNeedsAccount, { label: c.settings, onPress: () => { inn.close(); r.push('/settings'); } });
+      const notice = accountGate(s) === 'verify' ? c.commentNeedsVerify : c.commentNeedsAccount;
+      toast(notice, { label: c.settings, onPress: () => { inn.close(); r.push('/settings'); } });
       denied?.();
       return;
     }
@@ -368,7 +368,9 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
     if (stateRef.current.status === 'error') setReload((n) => n + 1);
   }, []);
 
-  const post = useCallback((text: string, parent: string | null, onAccepted?: () => void) => new Promise<'posted' | 'failed' | 'skipped'>((resolve) => {
+  const post = useCallback((
+    text: string, parent: string | null, onAccepted?: () => void,
+  ) => new Promise<'posted' | 'failed' | 'skipped'>((resolve) => {
     const epoch = epochRef.current;
     if (!epoch || epoch.posting) { resolve('skipped'); return; }
     gate((username) => {
@@ -386,7 +388,8 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
       epoch.posting = true;
       epoch.seq += 1;
       const temp: CommentItem = {
-        id: `${PENDING}${epoch.seq}`, parent, uid: epoch.uid, username, text: text.trim(), createdAt: at, likes: 0, replies: 0, deleted: false,
+        id: `${PENDING}${epoch.seq}`, parent, uid: epoch.uid, username, text: text.trim(), createdAt: at,
+        likes: 0, replies: 0, deleted: false,
       };
       const place = (s: ThreadState, item: CommentItem): ThreadState => {
         if (parent === null) return { ...s, mine: [item, ...s.mine] };
@@ -455,7 +458,9 @@ export function useCommentThread(target: CommentTarget | null, remote?: Comments
     if (want === epoch.server.has(key)) { epoch.want.delete(key); return; }
     epoch.busy.add(key);
     const r = getRemote();
-    const write = want ? r.like(epoch.uid, epoch.appid, id, parent, live.current.internal.now()) : r.unlike(epoch.uid, epoch.appid, id, parent);
+    const write = want
+      ? r.like(epoch.uid, epoch.appid, id, parent, live.current.internal.now())
+      : r.unlike(epoch.uid, epoch.appid, id, parent);
     write.then(
       () => {
         if (epochRef.current !== epoch) return;

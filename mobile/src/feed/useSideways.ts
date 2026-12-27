@@ -12,7 +12,8 @@ const UPRIGHT_Y = 0.75;
 /**
  * While `enabled`, reads the accelerometer and reports `'sideways'` once the phone has been on its side
  * (|x| ≥ 0.75 and |y| ≤ 0.5) for 500 ms without a break, and `'upright'` as soon as |y| ≥ 0.75. Only changes are
- * reported; the state starts unknown each time it is enabled, so the first qualifying reading is always reported. Disabling stops listening and drops a pending timer.
+ * reported; the state starts unknown each time it is enabled, so the first qualifying reading is always reported.
+ * Disabling stops listening and drops a pending timer.
  */
 export function useSideways(enabled: boolean, onChange: (state: SidewaysState) => void): void {
   const changeRef = useRef(onChange);

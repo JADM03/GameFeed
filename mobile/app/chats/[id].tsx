@@ -47,7 +47,9 @@ export default function Conversation() {
   const toast = useToast();
   const { report } = useReporting(setMenu);
   const reports = useReports();
-  const reportMessage = (m: ChatMessage) => report({ kind: 'message', chatId, mid: m.id, author: m.from, username: username ?? '', text: m.text });
+  const reportMessage = (m: ChatMessage) => report({
+    kind: 'message', chatId, mid: m.id, author: m.from, username: username ?? '', text: m.text,
+  });
   const inFlight = useRef(false);
   // Shown as a disabled Send while a message is on its way (the ref guards a double tap before the next render).
   const [sending, setSending] = useState(false);
@@ -101,7 +103,12 @@ export default function Conversation() {
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <ScreenHeader title={copy.chatTitle} onBack={() => router.replace('/chats')} />
         <Text style={[styles.stateText, styles.state]}>{copy.chatNotFound}</Text>
-        <Pressable style={[styles.unblock, { alignSelf: 'center' }]} onPress={() => router.replace('/chats')} accessibilityRole="button" accessibilityLabel={copy.chatTitle}>
+        <Pressable
+          style={[styles.unblock, { alignSelf: 'center' }]}
+          onPress={() => router.replace('/chats')}
+          accessibilityRole="button"
+          accessibilityLabel={copy.chatTitle}
+        >
           <Text style={styles.unblockText}>{copy.chatTitle}</Text>
         </Pressable>
       </View>
@@ -125,13 +132,20 @@ export default function Conversation() {
           onEndReached={() => { if (conv.hasOlder) conv.loadOlder(); }}
           onEndReachedThreshold={0.5}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={<Text style={[styles.stateText, styles.state, { transform: [{ scaleY: -1 }] }]}>{copy.chatStart(name ?? '…')}</Text>}
+          ListEmptyComponent={(
+            <Text style={[styles.stateText, styles.state, { transform: [{ scaleY: -1 }] }]}>{copy.chatStart(name ?? '…')}</Text>
+          )}
         />
       )}
       {blocked ? (
         <View style={[styles.blocked, { paddingBottom: insets.bottom + 8 }]}>
           <Text style={styles.blockedText}>{copy.chatYouBlocked(name ?? '…')}</Text>
-          <Pressable style={styles.unblock} onPress={() => { chat.setBlocked(chatId, false).catch(() => {}); }} accessibilityRole="button" accessibilityLabel={copy.chatUnblock}>
+          <Pressable
+            style={styles.unblock}
+            onPress={() => { chat.setBlocked(chatId, false).catch(() => {}); }}
+            accessibilityRole="button"
+            accessibilityLabel={copy.chatUnblock}
+          >
             <Text style={styles.unblockText}>{copy.chatUnblock}</Text>
           </Pressable>
         </View>
@@ -174,7 +188,10 @@ const styles = StyleSheet.create({
   state: { paddingVertical: 32, alignItems: 'center' },
   stateText: { color: white(0.7), fontSize: 15, textAlign: 'center' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 6 },
-  input: { flex: 1, maxHeight: 96, color: colors.white, fontSize: 15, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: white(0.12) },
+  input: {
+    flex: 1, maxHeight: 96, color: colors.white, fontSize: 15, paddingVertical: 8, paddingHorizontal: 12,
+    borderRadius: 12, backgroundColor: white(0.12),
+  },
   send: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.accent },
   sendOff: { opacity: 0.4 },
   sendText: { color: colors.black, fontSize: 15, fontWeight: '700' },

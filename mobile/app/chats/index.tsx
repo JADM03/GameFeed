@@ -26,7 +26,9 @@ export default function ChatInbox() {
   const chat = useChat();
   const me = session?.uid ?? '';
   // Nothing until the first load; an error (shown above the list) never claims there are no conversations.
-  const empty = !chat.canChat ? (accountGate(session) === 'verify' ? copy.chatNeedsVerify : copy.chatNeedsAccount) : chat.inboxReady && !chat.inboxError ? copy.chatEmpty : null;
+  let empty: string | null = null;
+  if (!chat.canChat) empty = accountGate(session) === 'verify' ? copy.chatNeedsVerify : copy.chatNeedsAccount;
+  else if (chat.inboxReady && !chat.inboxError) empty = copy.chatEmpty;
   const goBack = useGoBack();
 
   const renderItem = ({ item }: { item: ChatSummary }) => {
@@ -35,7 +37,12 @@ export default function ChatInbox() {
     const unread = isUnread(item, me);
     const preview = item.lastKind === 'game' ? copy.chatGamePreview(item.lastText) : mask(item.lastText);
     return (
-      <Pressable style={styles.row} onPress={() => router.push(`/chats/${item.id}`)} accessibilityRole="button" accessibilityLabel={unread ? `${label}, ${copy.chatUnreadLabel}` : label}>
+      <Pressable
+        style={styles.row}
+        onPress={() => router.push(`/chats/${item.id}`)}
+        accessibilityRole="button"
+        accessibilityLabel={unread ? `${label}, ${copy.chatUnreadLabel}` : label}
+      >
         <Avatar name={name || '?'} size={44} />
         <View style={styles.body}>
           <View style={styles.meta}>
@@ -53,7 +60,12 @@ export default function ChatInbox() {
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScreenHeader title={copy.chatTitle} onBack={goBack}>
         {chat.canChat && (
-          <Pressable style={styles.newButton} onPress={() => router.push('/chats/new')} accessibilityRole="button" accessibilityLabel={copy.chatNew}>
+          <Pressable
+            style={styles.newButton}
+            onPress={() => router.push('/chats/new')}
+            accessibilityRole="button"
+            accessibilityLabel={copy.chatNew}
+          >
             <Text style={styles.newText}>{copy.chatNew}</Text>
           </Pressable>
         )}

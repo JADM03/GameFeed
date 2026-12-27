@@ -1,7 +1,9 @@
 import { getFirebase } from '../firebase/app';
 
 export interface AuthUser { uid: string; email: string | null; anonymous: boolean; emailVerified: boolean }
-export type AuthErrorCode = 'email-in-use' | 'invalid-email' | 'weak-password' | 'wrong-credentials' | 'network' | 'too-many-requests' | 'unknown';
+export type AuthErrorCode =
+  | 'email-in-use' | 'invalid-email' | 'weak-password' | 'wrong-credentials'
+  | 'network' | 'too-many-requests' | 'unknown';
 
 export class AuthError extends Error {
   constructor(public code: AuthErrorCode) {

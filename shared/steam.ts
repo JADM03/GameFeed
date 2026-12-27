@@ -141,7 +141,9 @@ export function itemDeck(item: ItemExtras): DeckRating | undefined {
  * The game fields those extras fill. Steam leaves the review count out of the details of many games, so this one
  * replaces it when there is one.
  */
-export function extrasOf(reviews: ItemReviews | null | undefined, deck: DeckRating | undefined): Pick<Partial<CatalogGame>, 'reviewCount' | 'positive' | 'deck'> {
+export function extrasOf(
+  reviews: ItemReviews | null | undefined, deck: DeckRating | undefined,
+): Pick<Partial<CatalogGame>, 'reviewCount' | 'positive' | 'deck'> {
   return {
     ...(reviews ? { reviewCount: reviews.count, positive: reviews.positive } : {}),
     ...(deck !== undefined ? { deck } : {}),

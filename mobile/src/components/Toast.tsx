@@ -77,7 +77,10 @@ export function useToast(): ToastApi {
 
 const styles = StyleSheet.create({
   wrap: { pointerEvents: 'box-none', position: 'absolute', left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 1000 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.thumbnail },
+  toast: {
+    flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12,
+    backgroundColor: colors.thumbnail,
+  },
   message: { color: colors.white, fontSize: 15 },
   action: { color: colors.accent, fontSize: 15, fontWeight: '700' },
 });

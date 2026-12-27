@@ -21,7 +21,9 @@ export function cartFromDocs(docs: Array<{ id: string; data: unknown }>): CartSt
 function toDoc(i: CartItem): CartItem {
   return {
     appid: i.appid, name: i.name, headerImage: i.headerImage, addedAt: i.addedAt,
-    priceAtAdd: i.priceAtAdd === null ? null : { final: i.priceAtAdd.final, currency: i.priceAtAdd.currency, formatted: i.priceAtAdd.formatted },
+    priceAtAdd: i.priceAtAdd === null ? null : {
+      final: i.priceAtAdd.final, currency: i.priceAtAdd.currency, formatted: i.priceAtAdd.formatted,
+    },
     carriedAt: i.carriedAt, updatedAt: i.updatedAt, deleted: i.deleted,
   };
 }

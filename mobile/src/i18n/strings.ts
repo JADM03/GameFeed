@@ -212,7 +212,10 @@ export const en = {
   commentReported: 'Reported comment · View',
   report: 'Report',
   reportTitle: 'Why are you reporting it?',
-  reportReasons: { spam: 'Spam', abuse: 'Insults or harassment', sexual: 'Sexual content', name: 'Offensive name', other: 'Something else' },
+  reportReasons: {
+    spam: 'Spam', abuse: 'Insults or harassment', sexual: 'Sexual content', name: 'Offensive name',
+    other: 'Something else',
+  },
   reportThanks: 'Thanks, we will review it',
   reportFailed: "Couldn't send the report",
   reportNeedsAccount: 'Create an account to report or block',
@@ -279,7 +282,8 @@ export const es: Strings = {
   share: 'Compartir',
   soundOn: 'Sonido activado',
   soundOff: 'Sonido desactivado',
-  reviews: (n: number, positive?: number) => `${positive === undefined ? '' : `${positive}\u00a0% positivas · `}${n.toLocaleString('es')} reseñas`,
+  reviews: (n: number, positive?: number) =>
+    `${positive === undefined ? '' : `${positive}\u00a0% positivas · `}${n.toLocaleString('es')} reseñas`,
   hiddenGem: 'Joya oculta',
   wishlist: 'Añadir a deseados en Steam',
   genresTitle: '¿A qué te gusta jugar?',

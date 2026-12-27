@@ -93,14 +93,19 @@ export async function saveSettings(store: KeyValueStore, s: Settings): Promise<v
 export function reconcileSettings(local: Settings, remote: RemoteSettings | null): { next: Settings; push: RemoteSettings | null } {
   const region = pick(local.region, local.regionChosen, remote?.region, remote?.regionChosen === true);
   const language = pick(local.language, local.languageChosen, remote?.language, remote?.languageChosen === true);
-  const next: Settings = { version: 1, region: region.value, regionChosen: region.chosen, language: language.value, languageChosen: language.chosen, rotateToFullscreen: local.rotateToFullscreen, hideOffensive: local.hideOffensive };
+  const next: Settings = {
+    version: 1, region: region.value, regionChosen: region.chosen, language: language.value,
+    languageChosen: language.chosen, rotateToFullscreen: local.rotateToFullscreen, hideOffensive: local.hideOffensive,
+  };
   const push = region.write || language.write
     ? { region: next.region, language: next.language, regionChosen: next.regionChosen, languageChosen: next.languageChosen }
     : null;
   return { next, push };
 }
 
-function pick<T>(local: T, localChosen: boolean, cloud: T | undefined, cloudChosen: boolean): { value: T; chosen: boolean; write: boolean } {
+function pick<T>(
+  local: T, localChosen: boolean, cloud: T | undefined, cloudChosen: boolean,
+): { value: T; chosen: boolean; write: boolean } {
   if (localChosen) return { value: local, chosen: true, write: cloud !== local || !cloudChosen };
   if (cloudChosen && cloud !== undefined) return { value: cloud, chosen: true, write: false };
   return { value: local, chosen: false, write: cloud === undefined };

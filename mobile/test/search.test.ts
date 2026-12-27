@@ -60,6 +60,6 @@ test('parseFilterKey inverts filterKey for every kind; unknown keys give null', 
   expect(parseFilterKey('')).toBeNull();
 });
 
-test('buildCategories is buildChips without "all"', () => {
+test('a genre follows the fixed categories', () => {
   expect(buildCategories([game({ genres: ['RPG'] })]).map(filterKey)).toEqual(['sale', 'new', 'upcoming', 'popular', 'genre:RPG']);
 });
