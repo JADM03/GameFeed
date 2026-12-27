@@ -4,6 +4,7 @@ import type { ChatMessage } from '../social/chat';
 import { relativeTime } from '../social/comments';
 import { useMask } from '../social/useMask';
 import { GameCard } from './GameCard';
+import { colors, white } from '../theme';
 
 interface Props {
   message: ChatMessage;
@@ -52,10 +53,10 @@ const styles = StyleSheet.create({
   rowTheirs: { alignItems: 'flex-start' },
   bubble: { maxWidth: '80%', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8 },
   gameBubble: { padding: 4 },
-  mine: { backgroundColor: '#a4d007' },
+  mine: { backgroundColor: colors.accent },
   theirs: { backgroundColor: '#2a2a2a' },
-  text: { color: '#fff', fontSize: 15 },
-  textMine: { color: '#000' },
-  meta: { color: 'rgba(255,255,255,0.5)', fontSize: 11, paddingHorizontal: 4 },
-  failed: { color: '#ff5a5f', fontSize: 12, fontWeight: '600', paddingHorizontal: 4 },
+  text: { color: colors.white, fontSize: 15 },
+  textMine: { color: colors.black },
+  meta: { color: white(0.5), fontSize: 11, paddingHorizontal: 4 },
+  failed: { color: colors.danger, fontSize: 12, fontWeight: '600', paddingHorizontal: 4 },
 });

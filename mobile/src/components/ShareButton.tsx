@@ -1,26 +1,22 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
 import { useShareSheet, type ShareTarget } from '../social/ShareSheetProvider';
+import { GameButton, type GameButtonVariant } from './GameButton';
+
+interface Props { game: ShareTarget; variant?: GameButtonVariant; style?: StyleProp<ViewStyle> }
 
 /** Opens the share sheet for a game: send it on GameFeed or use the system share sheet; works for anonymous users too. */
-export function ShareButton({ game, variant = 'rail', style }: { game: ShareTarget; variant?: 'rail' | 'tile'; style?: StyleProp<ViewStyle> }) {
+export function ShareButton({ game, variant = 'rail', style }: Props) {
   const copy = useCopy();
   const sheet = useShareSheet();
   return (
-    <Pressable
-      style={[variant === 'rail' ? styles.rail : styles.tile, style]}
+    <GameButton
+      variant={variant}
+      style={style}
+      icon="share-outline"
+      size={variant === 'rail' ? 26 : 24}
+      label={copy.share}
       onPress={() => sheet.open({ appid: game.appid, name: game.name, headerImage: game.headerImage, genres: game.genres })}
-      accessibilityRole="button"
-      accessibilityLabel={copy.share}
-      hitSlop={8}
-    >
-      <Ionicons name="share-outline" size={variant === 'rail' ? 26 : 24} color="#fff" />
-    </Pressable>
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  rail: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
-  tile: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
-});

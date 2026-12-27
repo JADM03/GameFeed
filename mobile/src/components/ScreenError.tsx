@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { stringsFor, type Strings } from '../i18n/strings';
 import { useCopy } from '../settings/SettingsProvider';
+import { colors, white } from '../theme';
 
 function Notice({ copy, error, onRetry, onHome }: { copy: Strings; error: Error; onRetry(): void; onHome?(): void }) {
   useEffect(() => { console.error(error); }, [error]);
@@ -40,10 +41,10 @@ export function RootErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: '#000' },
-  title: { color: '#fff', fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
-  button: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, backgroundColor: '#fff' },
-  buttonText: { color: '#000', fontSize: 15, fontWeight: '600' },
-  secondary: { backgroundColor: 'rgba(255,255,255,0.18)' },
-  secondaryText: { color: '#fff' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24, backgroundColor: colors.black },
+  title: { color: colors.white, fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: 8 },
+  button: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.white },
+  buttonText: { color: colors.black, fontSize: 15, fontWeight: '600' },
+  secondary: { backgroundColor: white(0.18) },
+  secondaryText: { color: colors.white },
 });

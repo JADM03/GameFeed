@@ -1,27 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
 import { openStorePage } from '../steam/storePage';
+import { GameButton } from './GameButton';
+import { WideButton } from './WideButton';
 
-/** Opens the game's official Steam store page. `icon` is the square button of the details row; `row` is the labelled button. */
-export function SteamButton({ appid, variant = 'icon' }: { appid: number; variant?: 'icon' | 'row' }) {
+/** Opens the game's official Steam store page. `tile` is the square button of the details page; `wide` is the labelled one. */
+export function SteamButton({ appid, variant = 'tile' }: { appid: number; variant?: 'tile' | 'wide' }) {
   const copy = useCopy();
-  return (
-    <Pressable
-      style={variant === 'icon' ? styles.icon : styles.row}
-      onPress={() => openStorePage(appid)}
-      accessibilityRole="button"
-      accessibilityLabel={copy.openInSteam}
-      hitSlop={8}
-    >
-      <Ionicons name="logo-steam" size={variant === 'icon' ? 24 : 22} color={variant === 'icon' ? '#fff' : '#000'} />
-      {variant === 'row' && <Text style={styles.rowText}>{copy.openInSteam}</Text>}
-    </Pressable>
-  );
+  const open = () => openStorePage(appid);
+  if (variant === 'wide') return <WideButton icon="logo-steam" label={copy.openInSteam} onPress={open} />;
+  return <GameButton variant="tile" icon="logo-steam" size={24} label={copy.openInSteam} onPress={open} />;
 }
-
-const styles = StyleSheet.create({
-  icon: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007' },
-  rowText: { color: '#000', fontSize: 17, fontWeight: '700' },
-});

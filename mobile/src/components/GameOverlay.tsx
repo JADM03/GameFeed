@@ -1,17 +1,18 @@
-import { Ionicons } from '@expo/vector-icons';
 import type { CatalogGame, PriceEntry } from '@shared/catalog';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isGem } from '../feed/filters';
 import { formatMoney } from '../format';
 import { useCopy } from '../settings/SettingsProvider';
 import { CartButton } from './CartButton';
 import { CommentButton } from './CommentButton';
+import { GameButton } from './GameButton';
 import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
 import { WishlistButton } from './WishlistButton';
+import { black, colors, white } from '../theme';
 
 interface Props {
   game: CatalogGame;
@@ -59,7 +60,7 @@ export function GameOverlay({ game, price, currency, onInfo, answers, heart }: P
   const gem = isGem(game);
   return (
     <View style={[StyleSheet.absoluteFill, styles.passThrough]}>
-      <LinearGradient colors={['transparent', 'rgba(0,0,0,0.85)']} style={styles.gradient} />
+      <LinearGradient colors={['transparent', black(0.85)]} style={styles.gradient} />
       <View style={[styles.info, { paddingBottom: insets.bottom + INFO_LIFT }]}>
         <Text style={styles.name} numberOfLines={2}>{game.name}</Text>
         <PriceLine game={game} price={price} currency={currency} />
@@ -73,41 +74,36 @@ export function GameOverlay({ game, price, currency, onInfo, answers, heart }: P
       </View>
       <View style={[styles.actions, { bottom: insets.bottom + INFO_LIFT }]}>
         {answers && (
-          <Pressable style={styles.action} onPress={answers.onNotInterested} accessibilityRole="button" accessibilityLabel={copy.notInterested} hitSlop={8}>
-            <Ionicons name="close-circle-outline" size={30} color="#fff" />
-          </Pressable>
+          <GameButton icon="close-circle-outline" size={30} label={copy.notInterested} onPress={answers.onNotInterested} />
         )}
         <LikeButton game={game} filled={heart?.filled} onPress={heart?.toggle} />
         <CommentButton game={game} />
         <SaveButton game={game} />
         {game.comingSoon ? <WishlistButton game={game} /> : <CartButton game={game} price={price} currency={currency} />}
         <ShareButton game={game} />
-        <Pressable style={styles.action} onPress={onInfo} accessibilityRole="button" accessibilityLabel={copy.gameDetails} hitSlop={8}>
-          <Ionicons name="information-circle-outline" size={28} color="#fff" />
-        </Pressable>
+        <GameButton icon="information-circle-outline" size={28} label={copy.gameDetails} onPress={onInfo} />
       </View>
     </View>
   );
 }
 
-const shadow = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 };
+const shadow = { textShadowColor: black(0.6), textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 };
 
 const styles = StyleSheet.create({
   passThrough: { pointerEvents: 'box-none' },
   gradient: { pointerEvents: 'none', position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%' },
   info: { pointerEvents: 'none', position: 'absolute', left: 16, right: 80, bottom: 0, gap: 6 },
-  name: { color: '#fff', fontSize: 22, fontWeight: '700', ...shadow },
+  name: { color: colors.white, fontSize: 22, fontWeight: '700', ...shadow },
   // Wraps in narrow rows such as the cart's, so the price never runs under the buttons next to it.
   priceRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },
-  price: { color: '#fff', fontSize: 17, fontWeight: '600', ...shadow },
+  price: { color: colors.white, fontSize: 17, fontWeight: '600', ...shadow },
   big: { fontSize: 20 },
   unavailable: { fontWeight: '400', opacity: 0.8 },
-  initial: { color: 'rgba(255,255,255,0.7)', fontSize: 14, textDecorationLine: 'line-through' },
-  badge: { color: '#000', backgroundColor: '#a4d007', fontSize: 13, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
+  initial: { color: white(0.7), fontSize: 14, textDecorationLine: 'line-through' },
+  badge: { color: colors.black, backgroundColor: colors.accent, fontSize: 13, fontWeight: '700', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' },
   genres: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  genre: { color: '#fff', fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)', overflow: 'hidden' },
-  gem: { color: '#000', backgroundColor: '#a4d007', fontWeight: '700' },
-  date: { color: 'rgba(255,255,255,0.8)', fontSize: 13, ...shadow },
+  genre: { color: colors.white, fontSize: 12, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: white(0.18), overflow: 'hidden' },
+  gem: { color: colors.black, backgroundColor: colors.accent, fontWeight: '700' },
+  date: { color: white(0.8), fontSize: 13, ...shadow },
   actions: { pointerEvents: 'box-none', position: 'absolute', right: 12, alignItems: 'center', gap: 18 },
-  action: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
 });

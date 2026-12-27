@@ -6,6 +6,7 @@ import { useCart } from '../cart/CartProvider';
 import { useChat } from '../social/ChatProvider';
 import { useCopy } from '../settings/SettingsProvider';
 import { HeaderActions } from './HeaderActions';
+import { black, colors, white } from '../theme';
 
 export type Tab = 'forYou' | 'discover';
 
@@ -25,7 +26,7 @@ export function TopBar({ tab, onTab }: { tab: Tab; onTab(t: Tab): void }) {
     <View style={[styles.bar, { paddingTop: insets.top }]} pointerEvents="box-none">
       <View style={styles.row}>
         <Pressable style={styles.search} onPress={() => router.push('/search')} accessibilityRole="button" accessibilityLabel={copy.searchPlaceholder}>
-          <Ionicons name="search" size={18} color="#fff" />
+          <Ionicons name="search" size={18} color={colors.white} />
           <Text style={styles.placeholder} numberOfLines={1}>{copy.searchPlaceholder}</Text>
         </Pressable>
         <HeaderActions count={count} onSaved={() => router.push('/saved')} onCart={() => router.push('/cart')} onSettings={() => router.push('/settings')} onChat={() => { if (chat.canChat) router.push('/chats'); else chat.requireAccount(); }} chatUnread={chat.unread} />
@@ -45,11 +46,11 @@ export function TopBar({ tab, onTab }: { tab: Tab; onTab(t: Tab): void }) {
 const styles = StyleSheet.create({
   bar: { position: 'absolute', top: 0, left: 0, right: 0 },
   row: { flexDirection: 'row', alignItems: 'center', height: 48, paddingLeft: 12, gap: 8 },
-  search: { flex: 1, height: 40, borderRadius: 20, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(0,0,0,0.45)' },
-  placeholder: { flex: 1, color: 'rgba(255,255,255,0.75)', fontSize: 15 },
+  search: { flex: 1, height: 40, borderRadius: 20, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: black(0.45) },
+  placeholder: { flex: 1, color: white(0.75), fontSize: 15 },
   tabs: { flexDirection: 'row', justifyContent: 'center', gap: 28, height: 44, alignItems: 'center' },
   tab: { alignItems: 'center', paddingVertical: 4 },
-  tabText: { color: 'rgba(255,255,255,0.65)', fontSize: 16, fontWeight: '600', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 4 },
-  tabActive: { color: '#fff', fontWeight: '700' },
-  underline: { marginTop: 3, width: 24, height: 3, borderRadius: 2, backgroundColor: '#a4d007' },
+  tabText: { color: white(0.65), fontSize: 16, fontWeight: '600', textShadowColor: black(0.6), textShadowRadius: 4 },
+  tabActive: { color: colors.white, fontWeight: '700' },
+  underline: { marginTop: 3, width: 24, height: 3, borderRadius: 2, backgroundColor: colors.accent },
 });

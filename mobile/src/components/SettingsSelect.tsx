@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { black, colors, white } from '../theme';
 
 interface Props<T extends string> {
   label: string;
@@ -27,7 +28,7 @@ export function SettingsSelect<T extends string>({ label, value, options, onChan
         <Text style={styles.label}>{label}</Text>
         <View style={styles.valueBox}>
           <Text style={styles.value} numberOfLines={1}>{current?.label ?? ''}</Text>
-          <Ionicons name="chevron-down" size={18} color="rgba(255,255,255,0.6)" />
+          <Ionicons name="chevron-down" size={18} color={white(0.6)} />
         </View>
       </Pressable>
       <Modal transparent visible={open} animationType="fade" onRequestClose={() => setOpen(false)}>
@@ -48,7 +49,7 @@ export function SettingsSelect<T extends string>({ label, value, options, onChan
                     testID={testID ? `${testID}-option-${o.value}` : undefined}
                   >
                     <Text style={styles.optionText}>{o.label}</Text>
-                    {selected && <Ionicons name="checkmark" size={20} color="#4ade80" />}
+                    {selected && <Ionicons name="checkmark" size={20} color={colors.success} />}
                   </Pressable>
                 );
               })}
@@ -63,17 +64,17 @@ export function SettingsSelect<T extends string>({ label, value, options, onChan
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: 14, paddingHorizontal: 12, borderRadius: 10, marginTop: 24, backgroundColor: 'rgba(255,255,255,0.08)',
+    paddingVertical: 14, paddingHorizontal: 12, borderRadius: 10, marginTop: 24, backgroundColor: white(0.08),
   },
-  label: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  label: { color: colors.white, fontSize: 16, fontWeight: '700' },
   valueBox: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1, marginLeft: 12 },
-  value: { color: 'rgba(255,255,255,0.8)', fontSize: 15, flexShrink: 1 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', paddingHorizontal: 24 },
+  value: { color: white(0.8), fontSize: 15, flexShrink: 1 },
+  backdrop: { flex: 1, backgroundColor: black(0.6), justifyContent: 'center', paddingHorizontal: 24 },
   sheet: { maxHeight: '75%', backgroundColor: '#1c1c1e', borderRadius: 14, padding: 8 },
   option: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingVertical: 12, paddingHorizontal: 12, borderRadius: 10, marginBottom: 4,
   },
   optionSelected: { backgroundColor: 'rgba(74,222,128,0.18)' },
-  optionText: { color: '#fff', fontSize: 16 },
+  optionText: { color: colors.white, fontSize: 16 },
 });

@@ -16,8 +16,8 @@ import { useMask } from '../social/useMask';
 import { ActionMenu, type MenuSpec } from './ActionMenu';
 import { Avatar } from './Avatar';
 import { useReporting } from './useReporting';
+import { black, colors, white } from '../theme';
 
-const RED = '#ff3b5c';
 const COUNTER_FROM = 450;
 const PENDING = 'pending:';
 const CLOSE_DRAG = 80;
@@ -87,14 +87,14 @@ function Row({ item, thread, me, onReply, onDelete, onOptions, unfolded, onUnfol
               </Pressable>
             )}
             <Pressable onPress={options} accessibilityRole="button" accessibilityLabel={copy.commentOptions} hitSlop={8}>
-              <Ionicons name="ellipsis-horizontal" size={18} color="rgba(255,255,255,0.6)" />
+              <Ionicons name="ellipsis-horizontal" size={18} color={white(0.6)} />
             </Pressable>
           </View>
         )}
       </View>
       {!pending && (
         <Pressable style={styles.heart} onPress={() => thread.toggleLike(item.id, item.parent)} accessibilityRole="button" accessibilityLabel={liked ? copy.unlike : copy.like} accessibilityState={{ selected: liked }} hitSlop={8}>
-          <Ionicons name={liked ? 'heart' : 'heart-outline'} size={18} color={liked ? RED : '#fff'} />
+          <Ionicons name={liked ? 'heart' : 'heart-outline'} size={18} color={liked ? colors.heart : colors.white} />
           {item.likes > 0 && <Text style={styles.likes}>{formatCount(item.likes, settings.language)}</Text>}
         </Pressable>
       )}
@@ -280,10 +280,10 @@ export function CommentsSheet() {
           <View style={styles.header}>
             <Text style={styles.title}>{copy.commentsTitle(count)}</Text>
             <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel={copy.close} hitSlop={8}>
-              <Ionicons name="close" size={24} color="#fff" />
+              <Ionicons name="close" size={24} color={colors.white} />
             </Pressable>
           </View>
-          {thread.status === 'loading' && <ActivityIndicator style={styles.state} color="#fff" />}
+          {thread.status === 'loading' && <ActivityIndicator style={styles.state} color={colors.white} />}
           {thread.status === 'error' && (
             <View style={styles.state}>
               <Text style={styles.stateText}>{copy.commentsError}</Text>
@@ -309,7 +309,7 @@ export function CommentsSheet() {
             <View style={styles.banner}>
               <Text style={styles.bannerText} numberOfLines={1}>{copy.replyingTo(replying.name)}</Text>
               <Pressable onPress={() => setReplying(null)} accessibilityRole="button" accessibilityLabel={copy.cancel} hitSlop={8}>
-                <Ionicons name="close" size={18} color="#fff" />
+                <Ionicons name="close" size={18} color={colors.white} />
               </Pressable>
             </View>
           )}
@@ -319,7 +319,7 @@ export function CommentsSheet() {
               value={draft}
               onChangeText={setDraft}
               placeholder={copy.addComment}
-              placeholderTextColor="rgba(255,255,255,0.5)"
+              placeholderTextColor={white(0.5)}
               multiline
               editable={ready}
               onFocus={onFocus}
@@ -349,38 +349,38 @@ const styles = StyleSheet.create({
   // Above the screens, below the offline screen and the toast (both zIndex 1000).
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 500, elevation: 500 },
   fill: { flex: 1 },
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.5)' },
+  backdrop: { backgroundColor: black(0.5) },
   passThrough: { pointerEvents: 'none' },
-  sheet: { height: '70%', backgroundColor: '#1a1a1a', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingTop: 12 },
+  sheet: { height: '70%', backgroundColor: colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingTop: 12 },
   handleZone: { alignItems: 'center', paddingVertical: 6, marginTop: -6 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: white(0.35) },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 8 },
-  title: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  title: { color: colors.white, fontSize: 17, fontWeight: '700' },
   list: { flex: 1 },
   state: { paddingVertical: 32, alignItems: 'center', gap: 12 },
-  stateText: { color: 'rgba(255,255,255,0.7)', fontSize: 15, textAlign: 'center' },
-  retry: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.18)' },
-  retryText: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  stateText: { color: white(0.7), fontSize: 15, textAlign: 'center' },
+  retry: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: white(0.18) },
+  retryText: { color: colors.white, fontSize: 14, fontWeight: '600' },
   row: { flexDirection: 'row', gap: 12, paddingVertical: 10 },
   reply: { paddingLeft: 28 },
   body: { flex: 1, gap: 4 },
   content: { gap: 4 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   meta: { flexDirection: 'row', gap: 8, alignItems: 'baseline' },
-  name: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  time: { color: 'rgba(255,255,255,0.5)', fontSize: 12 },
-  text: { color: '#fff', fontSize: 15 },
-  action: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', paddingVertical: 4 },
-  deleted: { color: 'rgba(255,255,255,0.5)', fontSize: 14, fontStyle: 'italic', paddingVertical: 10 },
+  name: { color: colors.white, fontSize: 13, fontWeight: '700' },
+  time: { color: white(0.5), fontSize: 12 },
+  text: { color: colors.white, fontSize: 15 },
+  action: { color: white(0.6), fontSize: 13, fontWeight: '600', paddingVertical: 4 },
+  deleted: { color: white(0.5), fontSize: 14, fontStyle: 'italic', paddingVertical: 10 },
   heart: { alignItems: 'center', minWidth: 28, gap: 2 },
-  likes: { color: '#fff', fontSize: 11 },
+  likes: { color: colors.white, fontSize: 11 },
   banner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 6 },
-  bannerText: { color: 'rgba(255,255,255,0.7)', fontSize: 13, flex: 1 },
+  bannerText: { color: white(0.7), fontSize: 13, flex: 1 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 6 },
-  input: { flex: 1, maxHeight: 96, color: '#fff', fontSize: 15, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)' },
-  send: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: '#a4d007' },
+  input: { flex: 1, maxHeight: 96, color: colors.white, fontSize: 15, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: white(0.12) },
+  send: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12, backgroundColor: colors.accent },
   sendOff: { opacity: 0.4 },
-  sendText: { color: '#000', fontSize: 15, fontWeight: '700' },
-  counter: { color: 'rgba(255,255,255,0.6)', fontSize: 12, textAlign: 'right', paddingTop: 4 },
-  counterOver: { color: RED },
+  sendText: { color: colors.black, fontSize: 15, fontWeight: '700' },
+  counter: { color: white(0.6), fontSize: 12, textAlign: 'right', paddingTop: 4 },
+  counterOver: { color: colors.heart },
 });

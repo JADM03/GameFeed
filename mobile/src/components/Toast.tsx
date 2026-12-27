@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNetwork } from '../net/NetworkProvider';
+import { colors } from '../theme';
 
 const TOAST_MS = 4000;
 
@@ -76,7 +77,7 @@ export function useToast(): ToastApi {
 
 const styles = StyleSheet.create({
   wrap: { pointerEvents: 'box-none', position: 'absolute', left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 1000 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, backgroundColor: '#222' },
-  message: { color: '#fff', fontSize: 15 },
-  action: { color: '#a4d007', fontSize: 15, fontWeight: '700' },
+  toast: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, backgroundColor: colors.thumbnail },
+  message: { color: colors.white, fontSize: 15 },
+  action: { color: colors.accent, fontSize: 15, fontWeight: '700' },
 });

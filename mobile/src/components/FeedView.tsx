@@ -16,6 +16,7 @@ import { useViewSession } from '../feed/useViewSession';
 import { ViewTracker } from '../feed/viewTracker';
 import { EmptyState } from './EmptyState';
 import { FeedList, type FeedListHandle } from './FeedList';
+import { colors } from '../theme';
 
 interface Props {
   data: CatalogData;
@@ -145,5 +146,5 @@ export function FeedView({ data, filter, focused, emptyMessage, source = 'feed',
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
+  container: { flex: 1, backgroundColor: colors.black },
 });

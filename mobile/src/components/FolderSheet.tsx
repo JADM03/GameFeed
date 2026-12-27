@@ -8,6 +8,8 @@ import { INTERESTED, liveFolders, MAX_FOLDER_NAME, MAX_GAME_FOLDERS } from '../s
 import { useOverlayOpen } from '../feed/overlays';
 import { useCopy } from '../settings/SettingsProvider';
 import { useToast } from './Toast';
+import { WideButton } from './WideButton';
+import { black, colors, white } from '../theme';
 
 interface Props {
   game: CatalogGame | null;
@@ -80,7 +82,7 @@ export function FolderSheet({ game, onClose }: Props) {
                 accessibilityLabel={label}
                 accessibilityState={{ checked: on }}
               >
-                <Ionicons name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? '#a4d007' : '#fff'} />
+                <Ionicons name={on ? 'checkbox' : 'square-outline'} size={24} color={on ? colors.accent : colors.white} />
                 <Text style={styles.rowText}>{label}</Text>
               </Pressable>
             );
@@ -92,7 +94,7 @@ export function FolderSheet({ game, onClose }: Props) {
               onChangeText={setDraft}
               onSubmitEditing={submitNew}
               placeholder={copy.folderName}
-              placeholderTextColor="rgba(255,255,255,0.5)"
+              placeholderTextColor={white(0.5)}
               maxLength={MAX_FOLDER_NAME}
               autoFocus
               returnKeyType="done"
@@ -103,9 +105,7 @@ export function FolderSheet({ game, onClose }: Props) {
             </Pressable>
           )}
         </ScrollView>
-        <Pressable style={styles.done} onPress={done} accessibilityRole="button">
-          <Text style={styles.doneText}>{copy.done}</Text>
-        </Pressable>
+        <WideButton label={copy.done} onPress={done} />
       </View>
     </Modal>
   );
@@ -151,14 +151,12 @@ export function useSaveAction(): (game: CatalogGame) => void {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' },
-  sheet: { backgroundColor: '#1a1a1a', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, gap: 12, maxHeight: '70%' },
-  title: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  backdrop: { flex: 1, backgroundColor: black(0.5) },
+  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 16, gap: 12, maxHeight: '70%' },
+  title: { color: colors.white, fontSize: 18, fontWeight: '700' },
   list: { flexGrow: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  rowText: { color: '#fff', fontSize: 16 },
-  newText: { color: '#a4d007', fontSize: 16, fontWeight: '600' },
-  input: { color: '#fff', fontSize: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)' },
-  done: { alignItems: 'center', paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007' },
-  doneText: { color: '#000', fontSize: 17, fontWeight: '700' },
+  rowText: { color: colors.white, fontSize: 16 },
+  newText: { color: colors.accent, fontSize: 16, fontWeight: '600' },
+  input: { color: colors.white, fontSize: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: white(0.12) },
 });

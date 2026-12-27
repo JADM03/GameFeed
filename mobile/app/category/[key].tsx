@@ -1,7 +1,9 @@
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { useGoBack } from '../../src/navigation/useGoBack';
 import { EmptyState } from '../../src/components/EmptyState';
 import { ErrorState } from '../../src/components/ErrorState';
 import { FeedView } from '../../src/components/FeedView';
@@ -11,12 +13,12 @@ import { emptyMessage } from '../../src/feed/emptyMessage';
 import { parseFilterKey } from '../../src/feed/filters';
 import { useProfile } from '../../src/feed/ProfileProvider';
 import { useCopy } from '../../src/settings/SettingsProvider';
+import { colors } from '../../src/theme';
 
 export { ErrorBoundary } from '../../src/components/ScreenError';
 
 export default function CategoryScreen() {
   const { key } = useLocalSearchParams<{ key: string }>();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const catalog = useCatalog();
@@ -33,19 +35,12 @@ export default function CategoryScreen() {
     record('filter', [genre]);
   }, [genre, record]);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const goBack = useGoBack();
   const title = filter === null ? '' : filter.kind === 'genre' ? copy.genre(filter.genre) : filter.kind === 'all' ? copy.chips.all : copy.chips[filter.kind];
-  const header = (
-    <View style={[styles.header, { top: insets.top }]}>
-      <Pressable style={styles.back} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-        <Text style={styles.arrow}>←</Text>
-      </Pressable>
-      <Text style={styles.title} numberOfLines={1}>{title}</Text>
-    </View>
-  );
+  const header = <ScreenHeader title={title} onBack={goBack} floatingTop={insets.top} />;
 
   if (catalog.status === 'loading') {
-    return <View style={styles.center}><ActivityIndicator color="#fff" size="large" />{header}</View>;
+    return <View style={styles.center}><ActivityIndicator color={colors.white} size="large" />{header}</View>;
   }
   if (catalog.status === 'error') return <View style={styles.screen}><ErrorState onRetry={catalog.retry} />{header}</View>;
 
@@ -61,10 +56,6 @@ export default function CategoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
-  header: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
-  arrow: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  title: { flex: 1, color: '#fff', fontSize: 20, fontWeight: '700' },
+  screen: { flex: 1, backgroundColor: colors.black },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.black },
 });

@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenHeader } from '../src/components/ScreenHeader';
+import { useGoBack } from '../src/navigation/useGoBack';
 import { PendingChangesError, useAuth } from '../src/auth/AuthProvider';
 import { AuthError, type AuthErrorCode } from '../src/auth/authService';
 import type { Language } from '../src/i18n/strings';
@@ -17,6 +19,7 @@ import { useIdentity } from '../src/social/IdentityProvider';
 import { useReports } from '../src/social/ReportsProvider';
 import { UsernameTakenError, type UsernameProblem } from '../src/social/username';
 import { useUsernameCheck } from '../src/social/useUsernameCheck';
+import { colors, white } from '../src/theme';
 
 export { ErrorBoundary } from '../src/components/ScreenError';
 
@@ -71,7 +74,7 @@ function AccountSection() {
   });
 
   if (auth.status === 'starting') {
-    return <ActivityIndicator color="#fff" accessibilityLabel={copy.accountStarting} />;
+    return <ActivityIndicator color={colors.white} accessibilityLabel={copy.accountStarting} />;
   }
   if (auth.status === 'offline') {
     return (
@@ -198,7 +201,7 @@ function AccountSection() {
         value={email}
         onChangeText={setEmail}
         placeholder={copy.email}
-        placeholderTextColor="rgba(255,255,255,0.4)"
+        placeholderTextColor={white(0.4)}
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="email-address"
@@ -209,7 +212,7 @@ function AccountSection() {
         value={password}
         onChangeText={setPassword}
         placeholder={copy.password}
-        placeholderTextColor="rgba(255,255,255,0.4)"
+        placeholderTextColor={white(0.4)}
         secureTextEntry
         autoCapitalize="none"
         autoCorrect={false}
@@ -220,7 +223,7 @@ function AccountSection() {
         value={username}
         onChangeText={(t) => { setUsername(t); setNameProblem(null); }}
         placeholder={copy.usernamePlaceholder}
-        placeholderTextColor="rgba(255,255,255,0.4)"
+        placeholderTextColor={white(0.4)}
         autoCapitalize="none"
         autoCorrect={false}
         textContentType="username"
@@ -252,16 +255,11 @@ export default function SettingsScreen() {
   const { settings, setRegion, setLanguage, setRotateToFullscreen, setHideOffensive } = useSettings();
   const { moderator, checkModerator } = useReports();
   useEffect(checkModerator, [checkModerator]);
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const goBack = useGoBack();
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable style={styles.iconButton} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </Pressable>
-        <Text style={styles.title}>{copy.settings}</Text>
-      </View>
+      <ScreenHeader title={copy.settings} onBack={goBack} />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
         <Text style={styles.section}>{copy.account}</Text>
         <AccountSection />
@@ -297,7 +295,7 @@ export default function SettingsScreen() {
 
         <Pressable style={styles.switchRow} onPress={() => router.push('/genres')} accessibilityRole="button" accessibilityLabel={copy.genresSetting} hitSlop={8}>
           <Text style={styles.switchLabel}>{copy.genresSetting}</Text>
-          <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
+          <Ionicons name="chevron-forward" size={20} color={white(0.6)} />
         </Pressable>
         <Text style={styles.regionHint}>{copy.genresSettingHint}</Text>
 
@@ -316,7 +314,7 @@ export default function SettingsScreen() {
         {moderator && (
           <Pressable style={styles.switchRow} onPress={() => router.push('/reports')} accessibilityRole="button" accessibilityLabel={copy.reportsTitle} hitSlop={8}>
             <Text style={styles.switchLabel}>{copy.reportsTitle}</Text>
-            <Ionicons name="chevron-forward" size={20} color="rgba(255,255,255,0.6)" />
+            <Ionicons name="chevron-forward" size={20} color={white(0.6)} />
           </Pressable>
         )}
 
@@ -328,28 +326,25 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
-  iconButton: { padding: 6 },
-  title: { color: '#fff', fontSize: 20, fontWeight: '700', marginLeft: 8 },
+  screen: { flex: 1, backgroundColor: colors.black },
   content: { paddingHorizontal: 16 },
-  section: { color: '#fff', fontSize: 18, fontWeight: '700', marginTop: 24, marginBottom: 8 },
-  hint: { color: 'rgba(255,255,255,0.6)', fontSize: 14, marginBottom: 8 },
+  section: { color: colors.white, fontSize: 18, fontWeight: '700', marginTop: 24, marginBottom: 8 },
+  hint: { color: white(0.6), fontSize: 14, marginBottom: 8 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 },
-  switchLabel: { color: '#fff', fontSize: 16, flex: 1, marginRight: 12 },
-  regionHint: { color: 'rgba(255,255,255,0.6)', fontSize: 14, marginTop: 6 },
+  switchLabel: { color: colors.white, fontSize: 16, flex: 1, marginRight: 12 },
+  regionHint: { color: white(0.6), fontSize: 14, marginTop: 6 },
   block: { gap: 10 },
-  input: { color: '#fff', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 16 },
+  input: { color: colors.white, backgroundColor: white(0.08), borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontSize: 16 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   profileText: { gap: 2 },
-  username: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  link: { color: '#a4d007', fontSize: 15, fontWeight: '600' },
-  email: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  error: { color: '#f87171', fontSize: 14 },
-  notice: { color: '#4ade80', fontSize: 14 },
-  primary: { backgroundColor: '#fff', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  primaryText: { color: '#000', fontSize: 16, fontWeight: '700' },
-  secondary: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)', borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  secondaryText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  username: { color: colors.white, fontSize: 18, fontWeight: '700' },
+  link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
+  email: { color: colors.white, fontSize: 16, fontWeight: '600' },
+  error: { color: colors.error, fontSize: 14 },
+  notice: { color: colors.success, fontSize: 14 },
+  primary: { backgroundColor: colors.white, borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  primaryText: { color: colors.black, fontSize: 16, fontWeight: '700' },
+  secondary: { borderWidth: 1, borderColor: white(0.4), borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  secondaryText: { color: colors.white, fontSize: 16, fontWeight: '600' },
   disabled: { opacity: 0.5 },
 });

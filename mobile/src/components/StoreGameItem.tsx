@@ -13,11 +13,13 @@ import { openStorePage } from '../steam/storePage';
 import { CartButton } from './CartButton';
 import { PriceLine } from './GameOverlay';
 import { CommentButton } from './CommentButton';
+import { GameButton } from './GameButton';
 import { LikeButton } from './LikeButton';
 import { SaveButton } from './SaveButton';
 import { ShareButton } from './ShareButton';
 import { TrailerItem, type TrailerItemProps } from './TrailerItem';
 import { WishlistButton } from './WishlistButton';
+import { black, colors } from '../theme';
 
 interface StoreGameItemProps extends Omit<TrailerItemProps, 'game' | 'mounted'> {
   stub: StoreStub;
@@ -114,16 +116,14 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
           accessibilityRole="button"
           accessibilityLabel={copy.viewOnSteam}
         >
-          <Ionicons name="open-outline" size={20} color="#000" />
+          <Ionicons name="open-outline" size={20} color={colors.black} />
           <Text style={styles.steamText}>{copy.viewOnSteam}</Text>
         </Pressable>
       </View>
       {game && (
         <View style={[styles.actions, { bottom: insets.bottom + 32 }]}>
           {onNotInterested && (
-            <Pressable style={styles.action} onPress={() => onNotInterested(game)} accessibilityRole="button" accessibilityLabel={copy.notInterested} hitSlop={8}>
-              <Ionicons name="close-circle-outline" size={30} color="#fff" />
-            </Pressable>
+            <GameButton icon="close-circle-outline" size={30} label={copy.notInterested} onPress={() => onNotInterested(game)} />
           )}
           {eligible && <LikeButton game={game} />}
           {eligible && <CommentButton game={{ appid: game.appid, name: game.name, genres: game.genres, offCatalog: true }} />}
@@ -141,15 +141,14 @@ function StoreGameItemImpl({ stub, near, onResolved, onDrop, onInfo: _onInfo, on
 export const StoreGameItem = memo(StoreGameItemImpl);
 
 const styles = StyleSheet.create({
-  item: { width: '100%', backgroundColor: '#000', overflow: 'hidden', justifyContent: 'center' },
+  item: { width: '100%', backgroundColor: colors.black, overflow: 'hidden', justifyContent: 'center' },
   dropped: { alignItems: 'center' },
-  shade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
-  cover: { width: '100%', height: 220, backgroundColor: '#111' },
+  shade: { ...StyleSheet.absoluteFill, backgroundColor: black(0.55) },
+  cover: { width: '100%', height: 220, backgroundColor: colors.placeholder },
   info: { position: 'absolute', left: 16, right: 80, bottom: 0, gap: 8 },
-  name: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  status: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  steam: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, backgroundColor: '#a4d007' },
-  steamText: { color: '#000', fontSize: 15, fontWeight: '700' },
+  name: { color: colors.white, fontSize: 22, fontWeight: '700' },
+  status: { color: colors.white, fontSize: 16, fontWeight: '600' },
+  steam: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20, backgroundColor: colors.accent },
+  steamText: { color: colors.black, fontSize: 15, fontWeight: '700' },
   actions: { position: 'absolute', right: 12, alignItems: 'center', gap: 18 },
-  action: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.35)' },
 });

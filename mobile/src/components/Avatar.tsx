@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { colors } from '../theme';
 
 /** Round avatar with the uppercase first letter of a username; decorative, so screen readers skip it. */
 export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
@@ -14,6 +15,6 @@ export function Avatar({ name, size = 48 }: { name: string; size?: number }) {
 }
 
 const styles = StyleSheet.create({
-  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#a4d007' },
-  text: { color: '#000', fontWeight: '700' },
+  avatar: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+  text: { color: colors.black, fontWeight: '700' },
 });

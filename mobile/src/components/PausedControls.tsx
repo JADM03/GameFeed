@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
+import { black, colors, white } from '../theme';
 
 interface Props {
   muted: boolean;
@@ -14,7 +15,7 @@ export function PausedControls({ muted, onToggleMute, size = 64 }: Props) {
   return (
     <View style={styles.wrap}>
       <View testID="play-icon">
-        <Ionicons name="play" size={size} color="rgba(255,255,255,0.8)" />
+        <Ionicons name="play" size={size} color={white(0.8)} />
       </View>
       <Pressable
         testID="paused-mute"
@@ -24,7 +25,7 @@ export function PausedControls({ muted, onToggleMute, size = 64 }: Props) {
         accessibilityLabel={muted ? copy.soundOff : copy.soundOn}
         hitSlop={8}
       >
-        <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={24} color="#fff" />
+        <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={24} color={colors.white} />
       </Pressable>
     </View>
   );
@@ -35,5 +36,5 @@ const BUTTON_GAP = 32 + 16;
 
 const styles = StyleSheet.create({
   wrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' },
-  button: { position: 'absolute', bottom: '50%', marginBottom: BUTTON_GAP, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
+  button: { position: 'absolute', bottom: '50%', marginBottom: BUTTON_GAP, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.5) },
 });

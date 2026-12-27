@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet } from 'react-native';
+import { colors } from '../theme';
 
 /** A red heart that grows and fades out each time `trigger` increases. Never takes touches. */
 export function HeartBurst({ trigger }: { trigger: number }) {
@@ -18,7 +19,7 @@ export function HeartBurst({ trigger }: { trigger: number }) {
   const opacity = progress.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0, 1, 0] });
   return (
     <Animated.View testID="heart-burst" style={[styles.burst, { opacity, transform: [{ scale }] }]}>
-      <Ionicons name="heart" size={96} color="#ff3b5c" />
+      <Ionicons name="heart" size={96} color={colors.heart} />
     </Animated.View>
   );
 }

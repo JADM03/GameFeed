@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
+import { colors } from '../theme';
 
 export function ErrorState({ onRetry }: { onRetry(): void }) {
   const copy = useCopy();
@@ -14,8 +15,8 @@ export function ErrorState({ onRetry }: { onRetry(): void }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', padding: 24 },
-  message: { color: '#fff', fontSize: 16, textAlign: 'center', marginBottom: 16 },
-  button: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, backgroundColor: '#fff' },
-  buttonText: { color: '#000', fontSize: 15, fontWeight: '600' },
+  container: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.black, padding: 24 },
+  message: { color: colors.white, fontSize: 16, textAlign: 'center', marginBottom: 16 },
+  button: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, backgroundColor: colors.white },
+  buttonText: { color: colors.black, fontSize: 15, fontWeight: '600' },
 });

@@ -3,6 +3,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import type { ViewTracker } from '../feed/viewTracker';
+import { colors } from '../theme';
 
 interface Props {
   appid: number;
@@ -148,7 +149,7 @@ export const TrailerPlayer = forwardRef<TrailerPlayerHandle, Props>(function Tra
       )}
       {waiting && slow && (
         <View testID="trailer-loading" style={styles.loading}>
-          <ActivityIndicator color="#fff" />
+          <ActivityIndicator color={colors.white} />
         </View>
       )}
     </>

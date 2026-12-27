@@ -1,10 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
 import type { CatalogGame } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HeaderButton } from '../../../src/components/HeaderButton';
+import { ScreenHeader } from '../../../src/components/ScreenHeader';
+import { useGoBack } from '../../../src/navigation/useGoBack';
 import { PriceLine } from '../../../src/components/GameOverlay';
 import { useCatalog } from '../../../src/data/CatalogDataProvider';
 import { useSaved } from '../../../src/saved/SavedProvider';
@@ -13,6 +15,7 @@ import { useFolderGames } from '../../../src/saved/useFolderGames';
 import { useFolderMenu } from '../../../src/saved/useFolderMenu';
 import { useGameMenu } from '../../../src/saved/useGameMenu';
 import { useCopy } from '../../../src/settings/SettingsProvider';
+import { colors, white } from '../../../src/theme';
 
 export { ErrorBoundary } from '../../../src/components/ScreenError';
 
@@ -23,7 +26,7 @@ export default function SavedFolder() {
   const copy = useCopy();
   const saved = useSaved();
   const catalog = useCatalog();
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const goBack = useGoBack();
 
   const data = catalog.status === 'ready' ? catalog.data : null;
   const gamesById = new Map<number, CatalogGame>((data?.catalog.games ?? []).map((g) => [g.appid, g]));
@@ -42,17 +45,9 @@ export default function SavedFolder() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable style={styles.iconButton} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </Pressable>
-        <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        {folder !== 'all' && (
-          <Pressable style={styles.iconButton} onPress={() => openFolderMenu(folder)} accessibilityRole="button" accessibilityLabel={copy.folderMenu} hitSlop={8}>
-            <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
-          </Pressable>
-        )}
-      </View>
+      <ScreenHeader title={title} onBack={goBack}>
+        {folder !== 'all' && <HeaderButton icon="ellipsis-horizontal" label={copy.folderMenu} onPress={() => openFolderMenu(folder)} />}
+      </ScreenHeader>
 
       {items.length === 0 ? (
         <View style={styles.empty}>
@@ -90,15 +85,12 @@ export default function SavedFolder() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  title: { flex: 1, color: '#fff', fontSize: 22, fontWeight: '700' },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  screen: { flex: 1, backgroundColor: colors.black },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
-  emptyTitle: { color: 'rgba(255,255,255,0.8)', fontSize: 16, textAlign: 'center' },
+  emptyTitle: { color: white(0.8), fontSize: 16, textAlign: 'center' },
   grid: { paddingHorizontal: 12, gap: 12 },
   columns: { gap: 12 },
   tile: { flex: 1, maxWidth: '50%', gap: 4 },
-  cover: { width: '100%', aspectRatio: 460 / 215, borderRadius: 8, backgroundColor: '#111' },
-  name: { color: '#fff', fontSize: 14, fontWeight: '600' },
+  cover: { width: '100%', aspectRatio: 460 / 215, borderRadius: 8, backgroundColor: colors.placeholder },
+  name: { color: colors.white, fontSize: 14, fontWeight: '600' },
 });

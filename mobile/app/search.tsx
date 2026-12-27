@@ -3,6 +3,8 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackButton } from '../src/components/HeaderButton';
+import { useGoBack } from '../src/navigation/useGoBack';
 import { ErrorState } from '../src/components/ErrorState';
 import { PriceLine } from '../src/components/GameOverlay';
 import { useCatalog } from '../src/data/CatalogDataProvider';
@@ -12,6 +14,7 @@ import { search } from '../src/feed/search';
 import { formatMoney } from '../src/format';
 import { useStoreSearch } from '../src/search/useStoreSearch';
 import { useCopy, useSettings } from '../src/settings/SettingsProvider';
+import { colors, white } from '../src/theme';
 
 export { ErrorBoundary } from '../src/components/ScreenError';
 
@@ -27,7 +30,7 @@ export default function SearchScreen() {
   const { settings } = useSettings();
   const catalog = useCatalog();
   const [query, setQuery] = useState('');
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const goBack = useGoBack();
 
   const data = catalog.status === 'ready' ? catalog.data : null;
   const result = useMemo(() => {
@@ -50,7 +53,7 @@ export default function SearchScreen() {
   const empty = !blank && result.categories.length === 0 && result.games.length === 0 && store.hits.length === 0 && !store.loading;
 
   let body;
-  if (catalog.status === 'loading') body = <ActivityIndicator color="#fff" size="large" style={styles.spinner} />;
+  if (catalog.status === 'loading') body = <ActivityIndicator color={colors.white} size="large" style={styles.spinner} />;
   else if (catalog.status === 'error') body = <ErrorState onRetry={catalog.retry} />;
   else {
     body = (
@@ -92,20 +95,18 @@ export default function SearchScreen() {
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <View style={styles.bar}>
-        <Pressable style={styles.back} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-          <Text style={styles.arrow}>←</Text>
-        </Pressable>
+        <BackButton onPress={goBack} />
         <TextInput
           style={styles.input}
           value={query}
           onChangeText={setQuery}
           placeholder={copy.searchPlaceholder}
-          placeholderTextColor="rgba(255,255,255,0.5)"
+          placeholderTextColor={white(0.5)}
           autoFocus
           autoCorrect={false}
           returnKeyType="search"
           onSubmitEditing={submit}
-          selectionColor="#a4d007"
+          selectionColor={colors.accent}
         />
       </View>
       {body}
@@ -114,20 +115,18 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
+  screen: { flex: 1, backgroundColor: colors.black },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  back: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
-  arrow: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  input: { flex: 1, height: 40, paddingHorizontal: 14, borderRadius: 20, color: '#fff', fontSize: 16, backgroundColor: 'rgba(255,255,255,0.1)' },
+  input: { flex: 1, height: 40, paddingHorizontal: 14, borderRadius: 20, color: colors.white, fontSize: 16, backgroundColor: white(0.1) },
   spinner: { marginTop: 32 },
   list: { paddingHorizontal: 12, paddingTop: 8, gap: 10 },
-  section: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', textTransform: 'uppercase' },
-  empty: { color: '#fff', fontSize: 16, textAlign: 'center', marginTop: 24 },
-  row: { padding: 16, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)' },
-  rowText: { color: '#fff', fontSize: 16, fontWeight: '600' },
-  game: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)' },
-  thumb: { width: 96, height: 54, borderRadius: 6, backgroundColor: '#222' },
+  section: { color: white(0.6), fontSize: 13, fontWeight: '600', textTransform: 'uppercase' },
+  empty: { color: colors.white, fontSize: 16, textAlign: 'center', marginTop: 24 },
+  row: { padding: 16, borderRadius: 12, backgroundColor: white(0.06) },
+  rowText: { color: colors.white, fontSize: 16, fontWeight: '600' },
+  game: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 12, backgroundColor: white(0.06) },
+  thumb: { width: 96, height: 54, borderRadius: 6, backgroundColor: colors.thumbnail },
   gameInfo: { flex: 1, gap: 4 },
-  hitPrice: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  gameName: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  hitPrice: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  gameName: { color: colors.white, fontSize: 15, fontWeight: '600' },
 });

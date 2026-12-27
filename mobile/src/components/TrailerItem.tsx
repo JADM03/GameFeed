@@ -25,6 +25,7 @@ import { TrailerPlayer, type TrailerPlayerHandle } from './TrailerPlayer';
 import { ProgressTimeline, type ProgressTimelineHandle } from './ProgressTimeline';
 import { TIMELINE_HEIGHT } from './Timeline';
 import { TOP_BAR_HEIGHT } from './TopBar';
+import { black, colors } from '../theme';
 
 export interface TrailerItemProps {
   game: CatalogGame;
@@ -314,12 +315,12 @@ const LONG_PRESS_MS = 400;
 const LONG_PRESS_SLOP = 10;
 
 const styles = StyleSheet.create({
-  item: { width: '100%', backgroundColor: '#000', overflow: 'hidden' },
-  backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.35)' },
+  item: { width: '100%', backgroundColor: colors.black, overflow: 'hidden' },
+  backdropShade: { ...StyleSheet.absoluteFill, backgroundColor: black(0.35) },
   longPressZone: { position: 'absolute', top: 0, left: 0, right: 0 },
-  holdBadge: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.6)', pointerEvents: 'none' },
-  holdText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  holdBadge: { position: 'absolute', alignSelf: 'center', paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: black(0.6), pointerEvents: 'none' },
+  holdText: { color: colors.white, fontSize: 14, fontWeight: '700' },
   timeline: { position: 'absolute', left: 0, right: 0 },
-  unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.45)' },
-  unavailableText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  unavailable: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.45) },
+  unavailableText: { color: colors.white, fontSize: 16, fontWeight: '600' },
 });

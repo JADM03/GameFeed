@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useCatalog } from '../data/CatalogDataProvider';
 import { formatMoney } from '../format';
 import { isSteamImage, type SharedGame } from '../social/chat';
+import { black, colors } from '../theme';
 
 /** A game sent in a chat: image, name and the price in your region when the catalog has it; opens the game page. */
 export function GameCard({ game }: { game: SharedGame }) {
@@ -23,9 +24,9 @@ export function GameCard({ game }: { game: SharedGame }) {
 }
 
 const styles = StyleSheet.create({
-  card: { width: 220, borderRadius: 10, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.35)' },
-  image: { width: '100%', aspectRatio: 460 / 215, backgroundColor: '#222' },
+  card: { width: 220, borderRadius: 10, overflow: 'hidden', backgroundColor: black(0.35) },
+  image: { width: '100%', aspectRatio: 460 / 215, backgroundColor: colors.thumbnail },
   info: { padding: 8, gap: 2 },
-  name: { color: '#fff', fontSize: 14, fontWeight: '700' },
-  price: { color: '#a4d007', fontSize: 13, fontWeight: '600' },
+  name: { color: colors.white, fontSize: 14, fontWeight: '700' },
+  price: { color: colors.accent, fontSize: 13, fontWeight: '600' },
 });

@@ -1,8 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenHeader } from '../../src/components/ScreenHeader';
+import { useGoBack } from '../../src/navigation/useGoBack';
 import { useReadySession } from '../../src/auth/AuthProvider';
 import { Avatar } from '../../src/components/Avatar';
 import { useToast } from '../../src/components/Toast';
@@ -12,6 +13,7 @@ import { useSaved } from '../../src/saved/SavedProvider';
 import { useCopy } from '../../src/settings/SettingsProvider';
 import { chatIdFor, isSteamImage, type SharedGame } from '../../src/social/chat';
 import { useChat } from '../../src/social/ChatProvider';
+import { colors, white } from '../../src/theme';
 
 export { ErrorBoundary } from '../../src/components/ScreenError';
 
@@ -22,6 +24,7 @@ type Found = { uid: string; username: string } | null;
 export default function NewChat() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const goBack = useGoBack();
   const copy = useCopy();
   const toast = useToast();
   const mask = useMask();
@@ -41,7 +44,7 @@ export default function NewChat() {
   useEffect(() => {
     if (allowed) return;
     chat.requireAccount();
-    if (router.canGoBack()) router.back(); else router.replace('/');
+    goBack();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allowed]);
   const name = text.trim().replace(/^@/, '');
@@ -91,18 +94,13 @@ export default function NewChat() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable style={styles.iconButton} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </Pressable>
-        <Text style={styles.title}>{copy.chatNew}</Text>
-      </View>
+      <ScreenHeader title={copy.chatNew} onBack={goBack} />
       <TextInput
         style={styles.input}
         value={text}
         onChangeText={setText}
         placeholder={copy.chatSearchPlaceholder}
-        placeholderTextColor="rgba(255,255,255,0.5)"
+        placeholderTextColor={white(0.5)}
         autoCapitalize="none"
         autoCorrect={false}
         autoFocus
@@ -119,12 +117,9 @@ export default function NewChat() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, height: 56 },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' },
-  title: { flex: 1, color: '#fff', fontSize: 20, fontWeight: '700' },
-  input: { marginHorizontal: 16, marginTop: 8, color: '#fff', fontSize: 16, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.12)' },
+  screen: { flex: 1, backgroundColor: colors.black },
+  input: { marginHorizontal: 16, marginTop: 8, color: colors.white, fontSize: 16, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: white(0.12) },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  name: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  empty: { color: 'rgba(255,255,255,0.7)', fontSize: 15, textAlign: 'center', paddingVertical: 32 },
+  name: { color: colors.white, fontSize: 16, fontWeight: '700' },
+  empty: { color: white(0.7), fontSize: 15, textAlign: 'center', paddingVertical: 32 },
 });

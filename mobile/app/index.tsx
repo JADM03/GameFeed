@@ -12,6 +12,7 @@ import { emptyMessage } from '../src/feed/emptyMessage';
 import { menuGenres, type FeedFilter } from '../src/feed/filters';
 import { useProfile } from '../src/feed/ProfileProvider';
 import { useCopy } from '../src/settings/SettingsProvider';
+import { colors } from '../src/theme';
 
 export { ErrorBoundary } from '../src/components/ScreenError';
 
@@ -24,7 +25,7 @@ export default function Index() {
   if (catalog.status === 'error') return <ErrorState onRetry={catalog.retry} />;
   // The feed waits for the profile, so someone new is asked before its first batch is made.
   if (catalog.status === 'loading' || !loaded) {
-    return <View style={styles.center}><ActivityIndicator color="#fff" size="large" /></View>;
+    return <View style={styles.center}><ActivityIndicator color={colors.white} size="large" /></View>;
   }
   if (genres.length > 0) return <GenrePicker genres={genres} doneLabel={copy.genresStart} onDone={chooseGenres} onSkip={() => chooseGenres([])} />;
   return <Home data={catalog.data} />;
@@ -56,7 +57,7 @@ function Home({ data }: { data: CatalogData }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
+  container: { flex: 1, backgroundColor: colors.black },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.black },
   hidden: { opacity: 0 },
 });

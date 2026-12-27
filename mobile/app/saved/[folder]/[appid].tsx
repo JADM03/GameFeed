@@ -1,20 +1,21 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, StyleSheet, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackButton, HeaderButton } from '../../../src/components/HeaderButton';
+import { useGoBack } from '../../../src/navigation/useGoBack';
 import { GameDetailsView } from '../../../src/components/GameDetailsView';
 import { useSaved } from '../../../src/saved/SavedProvider';
 import { useFolderGames } from '../../../src/saved/useFolderGames';
 import { useGameMenu } from '../../../src/saved/useGameMenu';
 import { useCopy } from '../../../src/settings/SettingsProvider';
+import { black, colors, white } from '../../../src/theme';
 
 export { ErrorBoundary } from '../../../src/components/ScreenError';
 
 /** Full-screen horizontal viewer over the games of a folder: swipe to move between them. */
 export default function FolderViewer() {
   const { folder = 'all', appid } = useLocalSearchParams<{ folder: string; appid: string }>();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const focused = useIsFocused();
@@ -32,7 +33,7 @@ export default function FolderViewer() {
   const scrolledTo = useRef(0);
   const lastIndex = useRef(0);
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace(`/saved/${folder}`));
+  const goBack = useGoBack(`/saved/${folder}`);
 
   let index = -1;
   if (loaded && games.length > 0) {
@@ -100,18 +101,12 @@ export default function FolderViewer() {
         />
       )}
       <View style={[styles.header, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <Pressable style={styles.iconButton} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </Pressable>
+        <BackButton onMedia onPress={goBack} />
         <View style={styles.titles} pointerEvents="none">
           <Text style={styles.name} numberOfLines={1}>{current?.name ?? ''}</Text>
           {current && <Text style={styles.position}>{copy.pagerPosition(index + 1, games.length)}</Text>}
         </View>
-        {current && (
-          <Pressable style={styles.iconButton} onPress={() => openGameMenu(current)} accessibilityRole="button" accessibilityLabel={copy.gameMenu} hitSlop={8}>
-            <Ionicons name="ellipsis-horizontal" size={22} color="#fff" />
-          </Pressable>
-        )}
+        {current && <HeaderButton onMedia icon="ellipsis-horizontal" label={copy.gameMenu} onPress={() => openGameMenu(current)} />}
       </View>
       {menuElement}
     </View>
@@ -119,10 +114,9 @@ export default function FolderViewer() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
+  screen: { flex: 1, backgroundColor: colors.black },
   header: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
   titles: { flex: 1, alignItems: 'center' },
-  name: { color: '#fff', fontSize: 15, fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
-  position: { color: 'rgba(255,255,255,0.8)', fontSize: 12, textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 4 },
+  name: { color: colors.white, fontSize: 15, fontWeight: '700', textShadowColor: black(0.8), textShadowRadius: 4 },
+  position: { color: white(0.8), fontSize: 12, textShadowColor: black(0.8), textShadowRadius: 4 },
 });

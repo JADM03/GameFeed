@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { useCopy } from '../settings/SettingsProvider';
+import { black, colors, white } from '../theme';
 
 interface MenuAction { label: string; onPress(): void; destructive?: boolean; checked?: boolean;
   /** Presents a native screen of its own (full screen video): on iOS it waits until this dialog is gone. */
@@ -47,12 +48,12 @@ export function ActionMenu({ menu, onClose }: { menu: MenuSpec | null; onClose()
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', padding: 24 },
-  dialog: { width: '100%', maxWidth: 360, gap: 4, padding: 16, borderRadius: 16, backgroundColor: '#1a1a1a' },
-  title: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  message: { color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 4 },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.6), padding: 24 },
+  dialog: { width: '100%', maxWidth: 360, gap: 4, padding: 16, borderRadius: 16, backgroundColor: colors.surface },
+  title: { color: colors.white, fontSize: 18, fontWeight: '700' },
+  message: { color: white(0.7), fontSize: 14, marginTop: 4 },
   row: { paddingVertical: 12 },
-  rowText: { color: '#fff', fontSize: 16 },
+  rowText: { color: colors.white, fontSize: 16 },
   checked: { fontWeight: '700' },
-  destructive: { color: '#ff5a5f' },
+  destructive: { color: colors.danger },
 });

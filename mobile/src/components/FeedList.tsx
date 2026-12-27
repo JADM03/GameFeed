@@ -9,6 +9,7 @@ import type { ViewTracker } from '../feed/viewTracker';
 import { isStub, type FeedEntry } from '../feed/entry';
 import { StoreGameItem } from './StoreGameItem';
 import { TrailerItem } from './TrailerItem';
+import { colors } from '../theme';
 
 interface Props {
   items: FeedEntry[];
@@ -271,5 +272,5 @@ const keyFor = (item: FeedEntry, index: number) => `${item.appid}:${index}`;
 const typeOf = (item: FeedEntry) => (isStub(item) ? 'store' : 'trailer');
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000' },
+  container: { flex: 1, backgroundColor: colors.black },
 });

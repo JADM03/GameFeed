@@ -16,6 +16,7 @@ import { useReadySession } from '../auth/AuthProvider';
 import { shouldCloseSheet } from './CommentsSheet';
 import { Avatar } from './Avatar';
 import { useToast } from './Toast';
+import { black, colors, white } from '../theme';
 
 const RECENT = 5;
 const SLIDE_MS = 250;
@@ -111,7 +112,7 @@ export function ShareSheet() {
         <View style={styles.header}>
           <Text style={styles.title} numberOfLines={1}>{game.name}</Text>
           <Pressable onPress={close} accessibilityRole="button" accessibilityLabel={copy.close} hitSlop={8}>
-            <Ionicons name="close" size={24} color="#fff" />
+            <Ionicons name="close" size={24} color={colors.white} />
           </Pressable>
         </View>
         {canSend && (
@@ -127,14 +128,14 @@ export function ShareSheet() {
               );
             })}
             <Pressable style={styles.row} onPress={search} accessibilityRole="button">
-              <Ionicons name="search" size={22} color="#fff" />
+              <Ionicons name="search" size={22} color={colors.white} />
               <Text style={styles.rowText}>{copy.shareSearch}</Text>
             </Pressable>
           </>
         )}
         {!chat.canChat && <Text style={styles.note}>{accountGate(session) === 'verify' ? copy.shareNeedsVerify : copy.shareNeedsAccount}</Text>}
         <Pressable style={styles.row} onPress={more} accessibilityRole="button">
-          <Ionicons name="share-outline" size={22} color="#fff" />
+          <Ionicons name="share-outline" size={22} color={colors.white} />
           <Text style={styles.rowText}>{copy.shareMore}</Text>
         </Pressable>
       </Animated.View>
@@ -146,16 +147,16 @@ const styles = StyleSheet.create({
   // Same layer as the comments sheet: above the screens, below the offline screen and the toast.
   overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 500, elevation: 500 },
   fill: { flex: 1 },
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.5)' },
+  backdrop: { backgroundColor: black(0.5) },
   passThrough: { pointerEvents: 'none' },
-  sheet: { backgroundColor: '#1a1a1a', borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingTop: 12 },
+  sheet: { backgroundColor: colors.surface, borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingHorizontal: 16, paddingTop: 12 },
   handleZone: { alignItems: 'center', paddingVertical: 6, marginTop: -6 },
-  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.35)' },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: white(0.35) },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 8 },
-  title: { color: '#fff', fontSize: 17, fontWeight: '700', flex: 1 },
-  section: { color: 'rgba(255,255,255,0.6)', fontSize: 13, fontWeight: '600', paddingTop: 4, paddingBottom: 4 },
+  title: { color: colors.white, fontSize: 17, fontWeight: '700', flex: 1 },
+  section: { color: white(0.6), fontSize: 13, fontWeight: '600', paddingTop: 4, paddingBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   rowBusy: { opacity: 0.5 },
-  rowText: { color: '#fff', fontSize: 16, flex: 1 },
-  note: { color: 'rgba(255,255,255,0.6)', fontSize: 13, paddingBottom: 4 },
+  rowText: { color: colors.white, fontSize: 16, flex: 1 },
+  note: { color: white(0.6), fontSize: 13, paddingBottom: 4 },
 });

@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 import { MAX_FOLDER_NAME } from '../saved/saved';
 import { useOverlayOpen } from '../feed/overlays';
 import { useCopy } from '../settings/SettingsProvider';
+import { black, colors, white } from '../theme';
 
 interface Props {
   visible: boolean;
@@ -29,7 +30,7 @@ export function TextPrompt({ visible, title, initial = '', onSubmit, onCancel }:
             onChangeText={setText}
             onSubmitEditing={() => onSubmit(text)}
             placeholder={copy.folderName}
-            placeholderTextColor="rgba(255,255,255,0.5)"
+            placeholderTextColor={white(0.5)}
             maxLength={MAX_FOLDER_NAME}
             autoFocus
             returnKeyType="done"
@@ -49,13 +50,13 @@ export function TextPrompt({ visible, title, initial = '', onSubmit, onCancel }:
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.6)', padding: 24 },
-  dialog: { width: '100%', maxWidth: 360, gap: 12, padding: 16, borderRadius: 16, backgroundColor: '#1a1a1a' },
-  title: { color: '#fff', fontSize: 18, fontWeight: '700' },
-  input: { color: '#fff', fontSize: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.12)' },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: black(0.6), padding: 24 },
+  dialog: { width: '100%', maxWidth: 360, gap: 12, padding: 16, borderRadius: 16, backgroundColor: colors.surface },
+  title: { color: colors.white, fontSize: 18, fontWeight: '700' },
+  input: { color: colors.white, fontSize: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 8, backgroundColor: white(0.12) },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
   button: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 10 },
-  primary: { backgroundColor: '#a4d007' },
-  cancelText: { color: '#fff', fontSize: 16 },
-  doneText: { color: '#000', fontSize: 16, fontWeight: '700' },
+  primary: { backgroundColor: colors.accent },
+  cancelText: { color: colors.white, fontSize: 16 },
+  doneText: { color: colors.black, fontSize: 16, fontWeight: '700' },
 });

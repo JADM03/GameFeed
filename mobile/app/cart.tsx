@@ -3,16 +3,21 @@ import type { CatalogGame, RegionPrices } from '@shared/catalog';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { HeaderButton } from '../src/components/HeaderButton';
+import { ScreenHeader } from '../src/components/ScreenHeader';
+import { useGoBack } from '../src/navigation/useGoBack';
 import { estimateTotal, type CartItem } from '../src/cart/cart';
 import { useCart } from '../src/cart/CartProvider';
 import { ActionMenu } from '../src/components/ActionMenu';
 import { PriceLine } from '../src/components/GameOverlay';
 import { SteamButton } from '../src/components/SteamButton';
+import { WideButton } from '../src/components/WideButton';
 import { useCatalog } from '../src/data/CatalogDataProvider';
 import { formatMoney } from '../src/format';
 import { useCopy } from '../src/settings/SettingsProvider';
+import { colors, white } from '../src/theme';
 
 export { ErrorBoundary } from '../src/components/ScreenError';
 
@@ -23,7 +28,7 @@ export default function CartScreen() {
   const cart = useCart();
   const catalog = useCatalog();
   const [notice, setNotice] = useState(false);
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const goBack = useGoBack();
 
   const data = catalog.status === 'ready' ? catalog.data : null;
   const gamesById = new Map<number, CatalogGame>((data?.catalog.games ?? []).map((g) => [g.appid, g]));
@@ -35,16 +40,11 @@ export default function CartScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable style={styles.iconButton} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </Pressable>
-        <Text style={styles.title}>{copy.cart}</Text>
-      </View>
+      <ScreenHeader title={copy.cart} onBack={goBack} />
 
       {items.length === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="cart-outline" size={48} color="rgba(255,255,255,0.5)" />
+          <Ionicons name="cart-outline" size={48} color={white(0.5)} />
           <Text style={styles.emptyTitle}>{copy.cartEmpty}</Text>
           <Text style={styles.emptyHint}>{copy.cartEmptyHint}</Text>
         </View>
@@ -66,15 +66,7 @@ export default function CartScreen() {
               </View>
             )}
             {withoutPrice > 0 && <Text style={styles.note}>{copy.noPriceInRegion(withoutPrice)}</Text>}
-            <Pressable
-              style={styles.steamButton}
-              onPress={() => setNotice(true)}
-              accessibilityRole="button"
-              accessibilityLabel={copy.takeToSteam}
-            >
-              <Ionicons name="logo-steam" size={22} color="#000" />
-              <Text style={styles.steamText}>{copy.takeToSteam}</Text>
-            </Pressable>
+            <WideButton icon="logo-steam" label={copy.takeToSteam} onPress={() => setNotice(true)} style={styles.steamButton} />
           </View>
         </>
       )}
@@ -105,40 +97,34 @@ function CartRow({ item, game, prices, onRemove }: { item: CartItem; game?: Cata
         {cheaperNow && <Text style={styles.was}>{copy.addedAt(formatMoney(was.final, was.currency))}</Text>}
         {item.carriedAt !== null && (
           <View style={styles.carried}>
-            <Ionicons name="checkmark-circle" size={14} color="#a4d007" />
+            <Ionicons name="checkmark-circle" size={14} color={colors.accent} />
             <Text style={styles.carriedText}>{copy.carried}</Text>
           </View>
         )}
       </View>
       <SteamButton appid={item.appid} />
-      <Pressable style={styles.iconButton} onPress={onRemove} accessibilityRole="button" accessibilityLabel={copy.removeFromCart} hitSlop={8}>
-        <Ionicons name="trash-outline" size={20} color="#fff" />
-      </Pressable>
+      <HeaderButton icon="trash-outline" size={20} label={copy.removeFromCart} onPress={onRemove} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  title: { color: '#fff', fontSize: 22, fontWeight: '700' },
-  iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  screen: { flex: 1, backgroundColor: colors.black },
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
-  emptyTitle: { color: '#fff', fontSize: 18, fontWeight: '600' },
-  emptyHint: { color: 'rgba(255,255,255,0.7)', fontSize: 14, textAlign: 'center' },
+  emptyTitle: { color: colors.white, fontSize: 18, fontWeight: '600' },
+  emptyHint: { color: white(0.7), fontSize: 14, textAlign: 'center' },
   list: { paddingHorizontal: 12, paddingBottom: 12, gap: 10 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.06)' },
-  thumb: { width: 92, height: 43, borderRadius: 6, backgroundColor: '#111' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: 12, backgroundColor: white(0.06) },
+  thumb: { width: 92, height: 43, borderRadius: 6, backgroundColor: colors.placeholder },
   rowBody: { flex: 1, gap: 4 },
-  name: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  was: { color: 'rgba(255,255,255,0.7)', fontSize: 12 },
+  name: { color: colors.white, fontSize: 15, fontWeight: '600' },
+  was: { color: white(0.7), fontSize: 12 },
   carried: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  carriedText: { color: '#a4d007', fontSize: 12, fontWeight: '600' },
-  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.2)' },
+  carriedText: { color: colors.accent, fontSize: 12, fontWeight: '600' },
+  footer: { paddingHorizontal: 16, paddingTop: 12, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: white(0.2) },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-  totalLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 15 },
-  totalAmount: { color: '#fff', fontSize: 20, fontWeight: '700' },
-  note: { color: 'rgba(255,255,255,0.6)', fontSize: 13 },
-  steamButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 14, borderRadius: 12, backgroundColor: '#a4d007', marginTop: 4 },
-  steamText: { color: '#000', fontSize: 17, fontWeight: '700' },
+  totalLabel: { color: white(0.8), fontSize: 15 },
+  totalAmount: { color: colors.white, fontSize: 20, fontWeight: '700' },
+  note: { color: white(0.6), fontSize: 13 },
+  steamButton: { marginTop: 4 },
 });

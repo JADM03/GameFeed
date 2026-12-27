@@ -1,20 +1,20 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ScreenHeader } from '../src/components/ScreenHeader';
+import { useGoBack } from '../src/navigation/useGoBack';
 import { ActionMenu, type MenuSpec } from '../src/components/ActionMenu';
 import { useToast } from '../src/components/Toast';
 import { useCopy, useSettings } from '../src/settings/SettingsProvider';
 import { relativeTime } from '../src/social/comments';
 import type { ReportGroup } from '../src/social/reports';
 import { useReports } from '../src/social/ReportsProvider';
+import { colors, white } from '../src/theme';
 
 export { ErrorBoundary } from '../src/components/ScreenError';
 
 /** Settings → Reports, for moderators: what people reported, uncovered, and what to do with it. */
 export default function ReportsScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const copy = useCopy();
   const toast = useToast();
@@ -23,7 +23,7 @@ export default function ReportsScreen() {
   const [groups, setGroups] = useState<ReportGroup[] | 'loading' | 'error'>('loading');
   const [busy, setBusy] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuSpec | null>(null);
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const goBack = useGoBack();
 
   const load = useCallback(() => {
     setGroups('loading');
@@ -83,13 +83,8 @@ export default function ReportsScreen() {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
-        <Pressable style={styles.back} onPress={goBack} accessibilityRole="button" accessibilityLabel={copy.back} hitSlop={8}>
-          <Ionicons name="chevron-back" size={24} color="#fff" />
-        </Pressable>
-        <Text style={styles.title}>{copy.reportsTitle}</Text>
-      </View>
-      {groups === 'loading' && <ActivityIndicator style={styles.state} color="#fff" />}
+      <ScreenHeader title={copy.reportsTitle} onBack={goBack} />
+      {groups === 'loading' && <ActivityIndicator style={styles.state} color={colors.white} />}
       {groups === 'error' && (
         <View style={styles.state}>
           <Text style={styles.stateText}>{copy.reportsError}</Text>
@@ -111,24 +106,21 @@ export default function ReportsScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
-  back: { padding: 6 },
-  title: { color: '#fff', fontSize: 20, fontWeight: '700', marginLeft: 8 },
+  screen: { flex: 1, backgroundColor: colors.black },
   list: { paddingHorizontal: 16, gap: 12 },
   state: { paddingVertical: 32, alignItems: 'center', gap: 12 },
-  stateText: { color: 'rgba(255,255,255,0.7)', fontSize: 15, textAlign: 'center' },
-  card: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: '#1a1a1a' },
+  stateText: { color: white(0.7), fontSize: 15, textAlign: 'center' },
+  card: { gap: 8, padding: 14, borderRadius: 12, backgroundColor: colors.surface },
   dim: { opacity: 0.5 },
   meta: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  name: { color: '#fff', fontSize: 15, fontWeight: '700' },
-  soft: { color: 'rgba(255,255,255,0.6)', fontSize: 13 },
-  text: { color: '#fff', fontSize: 16 },
+  name: { color: colors.white, fontSize: 15, fontWeight: '700' },
+  soft: { color: white(0.6), fontSize: 13 },
+  text: { color: colors.white, fontSize: 16 },
   reasons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  reason: { color: '#fff', fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.14)' },
-  id: { color: 'rgba(255,255,255,0.8)', fontSize: 13 },
+  reason: { color: colors.white, fontSize: 13, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden', backgroundColor: white(0.14) },
+  id: { color: white(0.8), fontSize: 13 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
-  button: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.14)' },
-  buttonText: { color: '#fff', fontSize: 15, fontWeight: '600' },
-  destructive: { color: '#ff5a5f' },
+  button: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, backgroundColor: white(0.14) },
+  buttonText: { color: colors.white, fontSize: 15, fontWeight: '600' },
+  destructive: { color: colors.danger },
 });

@@ -25,6 +25,7 @@ import { CommentsProvider } from '../src/social/CommentsProvider';
 import { ReportsProvider } from '../src/social/ReportsProvider';
 import { ShareSheetProvider } from '../src/social/ShareSheetProvider';
 import { LikesProvider } from '../src/social/LikesProvider';
+import { colors } from '../src/theme';
 
 export { RootErrorBoundary as ErrorBoundary } from '../src/components/ScreenError';
 
@@ -66,7 +67,7 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                            <ShareSheetProvider>
                             <StatusBar style="light" />
                             <View style={{ flex: 1 }}>
-                              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#000' } }}>
+                              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.black } }}>
                                 <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
                               </Stack>
                               <OfflineOverlay />
