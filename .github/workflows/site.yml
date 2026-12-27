@@ -1,0 +1,54 @@
+name: site
+
+# Publishes the web pages (privacy policy, account deletion) next to the catalog, in the branch GitHub Pages serves.
+on:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/site.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# The same group as the ingest: both replace the only commit of the data branch.
+concurrency: ingest
+
+env:
+  # Public address shown on the pages. While it is empty, nothing is published.
+  CONTACT_EMAIL: ''
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the contact address
+        id: contact
+        run: |
+          if [ -n "$CONTACT_EMAIL" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::CONTACT_EMAIL is empty in site.yml, so the pages are not published"; fi
+
+      - name: Checkout main
+        if: steps.contact.outputs.ready
+        uses: actions/checkout@v4
+
+      - name: Checkout data branch
+        if: steps.contact.outputs.ready
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data
+
+      - name: Copy the pages and push
+        if: steps.contact.outputs.ready
+        run: |
+          cp -r site/. data/
+          grep -rl CONTACT_EMAIL data --include=index.html | xargs sed -i "s/CONTACT_EMAIL/$CONTACT_EMAIL/g"
+          cd data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit --amend -m "chore(data): publish the web pages"
+            git push --force origin HEAD:data
+          fi
