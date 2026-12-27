@@ -1,9 +1,10 @@
 import { act, renderHook } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AuthProvider, useAuth } from '../src/auth/AuthProvider';
 import type { KeyValueStore } from '../src/data/catalogClient';
 import { ProfileProvider, useProfile } from '../src/feed/ProfileProvider';
 import { applySignal, emptyProfile } from '../src/feed/profile';
-import { fakeAppState, memoryStore } from './helpers';
+import { fakeAppState, fakeAuthService, memoryStore } from './helpers';
 
 let app: ReturnType<typeof fakeAppState>;
 beforeEach(() => { jest.useFakeTimers(); app = fakeAppState(); });
@@ -107,4 +108,22 @@ describe('asking for genres', () => {
     expect(result.current.profile).toEqual(emptyProfile());
     expect((await mount(store)).current.askGenres).toBe(false);
   });
+});
+
+test('deleting the account starts over: no tastes, and the genres are asked again', async () => {
+  const stored = applySignal(emptyProfile(), 'complete', ['RPG']);
+  const store = memoryStore({ 'profile:v1': JSON.stringify(stored), 'genres:v1': '1' });
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <AuthProvider service={svc} store={memoryStore()} eraser={{ erase: async () => {} }}>
+      <ProfileProvider store={store}>{children}</ProfileProvider>
+    </AuthProvider>
+  );
+  const { result } = await renderHook(() => ({ auth: useAuth(), profile: useProfile() }), { wrapper });
+  await act(async () => { await result.current.auth.signIn('a@b.co', 'secret1'); });
+  expect(result.current.profile.askGenres).toBe(false);
+  await act(async () => { await result.current.auth.deleteAccount('secret1'); });
+  expect(result.current.profile.profile).toEqual(emptyProfile());
+  expect(result.current.profile.askGenres).toBe(true);
+  expect(await store.getItem('genres:v1')).toBeNull();
 });

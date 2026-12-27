@@ -87,7 +87,7 @@ export function ShareSheet() {
   const savedImage = saved.games[String(game.appid)]?.headerImage;
   const image = [game.headerImage, savedImage].find((url) => isSteamImage(url)) ?? null;
   const canSend = chat.canChat && me !== '' && image !== null;
-  const recent = canSend ? chat.inbox.slice(0, RECENT) : [];
+  const recent = canSend ? chat.inbox.filter((c) => !chat.gone(c.other)).slice(0, RECENT) : [];
 
   const send = async (other: string) => {
     if (sending !== null || image === null) return;

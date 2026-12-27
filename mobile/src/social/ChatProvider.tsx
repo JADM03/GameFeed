@@ -201,6 +201,20 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     }
   }, [uid, getScope, getRemote, bump]);
 
+  const nameOf = useCallback((who: string) => {
+    const scope = getScope();
+    if (scope.names.has(who)) return scope.names.get(who) ?? null;
+    if (uid !== null && !scope.askedNames.has(who)) {
+      scope.askedNames.add(who);
+      getRemote().profileName(who).then(
+        (name) => { if (getScope() === scope) { scope.names.set(who, name); bump(); } },
+        // Asked again the next time it is needed.
+        () => { scope.askedNames.delete(who); },
+      );
+    }
+    return null;
+  }, [uid, getScope, getRemote, bump]);
+
   const mine = uid !== null && inbox.key === sessionKey;
   const list = mine ? inbox.list : [];
   const inboxReady = mine && inbox.ready;
@@ -212,19 +226,8 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     inboxError,
     retryInbox,
     unread: uid !== null && list.some((c) => isUnread(c, uid)),
-    nameOf: (who) => {
-      const scope = getScope();
-      if (scope.names.has(who)) return scope.names.get(who) ?? null;
-      if (uid !== null && !scope.askedNames.has(who)) {
-        scope.askedNames.add(who);
-        getRemote().profileName(who).then(
-          (name) => { if (getScope() === scope) { scope.names.set(who, name); bump(); } },
-          // Asked again the next time it is needed.
-          () => { scope.askedNames.delete(who); },
-        );
-      }
-      return null;
-    },
+    nameOf,
+    gone: (who) => nameOf(who) === null && getScope().names.has(who),
     requireAccount,
     findUser,
     sendGame,
@@ -263,7 +266,7 @@ export function ChatProvider({ children, remote, now = Date.now }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
     canChat, list, inboxReady, inboxError, retryInbox, uid, requireAccount, findUser, sendGame, setBlocked, getScope,
-    getRemote, bump, version,
+    getRemote, bump, nameOf, version,
   ]);
 
   return (

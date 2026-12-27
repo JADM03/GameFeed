@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { accountGate, isFullAccount } from '../auth/account';
-import { useReadySession } from '../auth/AuthProvider';
+import { useAccountDeleted, useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import type { KeyValueStore } from '../data/catalogClient';
 import { useCopy } from '../settings/SettingsProvider';
@@ -59,6 +59,11 @@ export function ReportsProvider({ children, remote, store }: Props) {
     loadReported(storeRef.current).then((kept) => { if (live) setReported((now) => [...new Set([...kept, ...now])]); }, () => {});
     return () => { live = false; };
   }, []);
+
+  useAccountDeleted(useCallback(() => {
+    setReported([]);
+    storeRef.current.removeItem(KEY).catch(() => {});
+  }, []));
 
   const canReport = useCallback((leave?: () => void) => {
     const gate = accountGate(session);

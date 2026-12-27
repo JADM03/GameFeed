@@ -41,6 +41,8 @@ export default function Conversation() {
   const mask = useMask();
   const username = valid ? chat.nameOf(otherMember(chatId, me)) : null;
   const name = username === null ? null : mask(username);
+  const gone = valid && chat.gone(otherMember(chatId, me));
+  const label = name ? `@${name}` : gone ? copy.chatAccountDeleted : '…';
   const blocked = chat.blocked(chatId);
   const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState<MenuSpec | null>(null);
@@ -56,7 +58,7 @@ export default function Conversation() {
   // Bumped when the draft stops belonging to this conversation, so a late failure does not bring it back.
   const epoch = useRef(0);
   const length = draft.trim().length;
-  const canSend = valid && conv.ready && !blocked && !sending && validMessageText(draft);
+  const canSend = valid && conv.ready && !blocked && !gone && !sending && validMessageText(draft);
 
   useEffect(() => { epoch.current += 1; setDraft(''); setMenu(null); }, [chatId, me]);
 
@@ -83,7 +85,7 @@ export default function Conversation() {
   };
 
   const openMenu = () => setMenu({
-    title: name ? `@${name}` : '…',
+    title: label,
     actions: [blocked
       ? { label: copy.chatUnblock, onPress: () => { chat.setBlocked(chatId, false).catch(() => {}); } }
       : { label: copy.chatBlock, destructive: true, onPress: () => { chat.setBlocked(chatId, true).catch(() => {}); } },
@@ -116,7 +118,7 @@ export default function Conversation() {
   }
   return (
     <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScreenHeader compact title={name ? `@${name}` : '…'} onBack={goBack} leading={<Avatar name={name ?? '?'} size={32} />}>
+      <ScreenHeader compact title={label} onBack={goBack} leading={<Avatar name={name ?? '?'} size={32} />}>
         <HeaderButton icon="ellipsis-horizontal" label={copy.chatMenu} onPress={openMenu} />
       </ScreenHeader>
       {!conv.ready && !conv.error && <ActivityIndicator style={styles.state} color={colors.white} />}
@@ -132,12 +134,16 @@ export default function Conversation() {
           onEndReached={() => { if (conv.hasOlder) conv.loadOlder(); }}
           onEndReachedThreshold={0.5}
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={(
+          ListEmptyComponent={gone ? undefined : (
             <Text style={[styles.stateText, styles.state, { transform: [{ scaleY: -1 }] }]}>{copy.chatStart(name ?? '…')}</Text>
           )}
         />
       )}
-      {blocked ? (
+      {gone ? (
+        <View style={[styles.blocked, { paddingBottom: insets.bottom + 8 }]}>
+          <Text style={styles.blockedText}>{copy.chatAccountDeletedHint}</Text>
+        </View>
+      ) : blocked ? (
         <View style={[styles.blocked, { paddingBottom: insets.bottom + 8 }]}>
           <Text style={styles.blockedText}>{copy.chatYouBlocked(name ?? '…')}</Text>
           <Pressable

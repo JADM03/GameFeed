@@ -39,6 +39,10 @@ export async function loadLikes(store: KeyValueStore, uid: string): Promise<Like
   }
 }
 
+export async function clearLikes(store: KeyValueStore, uid: string): Promise<void> {
+  await store.removeItem(keyFor(uid));
+}
+
 export async function saveLikes(store: KeyValueStore, uid: string, s: LikesState): Promise<void> {
   await store.setItem(keyFor(uid), JSON.stringify(s));
 }

@@ -25,6 +25,10 @@ export interface AuthService {
   sendVerification(): Promise<void>;
   /** Reloads the current user, forces a new token and emits the updated user through onChange. */
   reloadUser(): Promise<void>;
+  /** Checks the password of the current account; rejects with wrong-credentials. */
+  reauthenticate(password: string): Promise<void>;
+  /** Deletes the sign-in itself. Asks for the password again, because Firebase wants a recent sign-in. */
+  deleteUser(password: string): Promise<void>;
 }
 
 function mapFirebaseError(e: unknown): AuthError {
@@ -66,6 +70,12 @@ const toUser = (u: { uid: string; email: string | null; isAnonymous: boolean; em
 export function firebaseAuthService(): AuthService {
   const fb = () => require('firebase/auth') as typeof import('firebase/auth');
   const extra = new Set<(user: AuthUser | null) => void>();
+  const reauthenticated = async (password: string) => {
+    const user = getFirebase().auth.currentUser;
+    if (!user?.email) throw new AuthError('unknown');
+    await fb().reauthenticateWithCredential(user, fb().EmailAuthProvider.credential(user.email, password));
+    return user;
+  };
   return {
     onChange(cb) {
       extra.add(cb);
@@ -98,5 +108,7 @@ export function firebaseAuthService(): AuthService {
       await user.getIdToken(true);
       extra.forEach((cb) => cb(toUser(user)));
     }),
+    reauthenticate: (password) => wrap(async () => { await reauthenticated(password); }),
+    deleteUser: (password) => wrap(async () => { await fb().deleteUser(await reauthenticated(password)); }),
   };
 }

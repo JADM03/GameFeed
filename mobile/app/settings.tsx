@@ -2,11 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { SUPPORTED_REGIONS } from '@shared/regions';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountSection } from '../src/components/AccountSection';
 import { ScreenHeader } from '../src/components/ScreenHeader';
 import { SettingsSelect } from '../src/components/SettingsSelect';
+import { privacyUrl } from '../src/config';
 import type { Language } from '../src/i18n/strings';
 import { useGoBack } from '../src/navigation/useGoBack';
 import { REGION_INFO } from '../src/settings/settings';
@@ -107,6 +108,16 @@ export default function SettingsScreen() {
         )}
 
         <Text style={styles.section}>{copy.about}</Text>
+        <Pressable
+          style={styles.linkRow}
+          onPress={() => { Linking.openURL(privacyUrl(settings.language)).catch(() => {}); }}
+          accessibilityRole="link"
+          accessibilityLabel={copy.privacyPolicy}
+          hitSlop={8}
+        >
+          <Text style={styles.switchLabel}>{copy.privacyPolicy}</Text>
+          <Ionicons name="open-outline" size={20} color={white(0.6)} />
+        </Pressable>
         <Text style={styles.hint}>{copy.legalNotice}</Text>
       </ScrollView>
     </View>
@@ -119,6 +130,7 @@ const styles = StyleSheet.create({
   section: { color: colors.white, fontSize: 18, fontWeight: '700', marginTop: 24, marginBottom: 8 },
   hint: { color: white(0.6), fontSize: 14, marginBottom: 8 },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   switchLabel: { color: colors.white, fontSize: 16, flex: 1, marginRight: 12 },
   settingHint: { color: white(0.6), fontSize: 14, marginTop: 6 },
 });

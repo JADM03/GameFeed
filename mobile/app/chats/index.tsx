@@ -33,9 +33,11 @@ export default function ChatInbox() {
 
   const renderItem = ({ item }: { item: ChatSummary }) => {
     const name = mask(chat.nameOf(item.other) ?? '');
-    const label = name ? `@${name}` : '…';
+    const label = name ? `@${name}` : chat.gone(item.other) ? copy.chatAccountDeleted : '…';
     const unread = isUnread(item, me);
-    const preview = item.lastKind === 'game' ? copy.chatGamePreview(item.lastText) : mask(item.lastText);
+    const text = item.lastKind === 'game' ? copy.chatGamePreview(item.lastText) : mask(item.lastText);
+    // Emptied when its author deletes the account.
+    const preview = item.lastText === '' ? copy.chatMessageDeleted : text;
     return (
       <Pressable
         style={styles.row}

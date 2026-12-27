@@ -34,6 +34,12 @@ export async function wasAskedGenres(store: KeyValueStore): Promise<boolean> {
   return (await store.getItem(GENRES_KEY)) !== null;
 }
 
+/** Forgets the tastes and that the genres were asked. */
+export async function clearProfile(store: KeyValueStore): Promise<void> {
+  await store.removeItem(PROFILE_KEY);
+  await store.removeItem(GENRES_KEY);
+}
+
 export async function saveAskedGenres(store: KeyValueStore): Promise<void> {
   await store.setItem(GENRES_KEY, '1');
 }

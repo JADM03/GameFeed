@@ -15,7 +15,10 @@ let mockCatalog: { status: 'ready'; data: { catalog: { generatedAt: string; like
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('../src/components/Toast', () => ({ useToast: () => ({ show: mockShow }) }));
-jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession }));
+const mockDeleted: Array<(uid: string) => void> = [];
+jest.mock('../src/auth/AuthProvider', () => ({
+  useReadySession: () => mockSession, useAccountDeleted: (task: (uid: string) => void) => { mockDeleted.push(task); },
+}));
 jest.mock('../src/social/IdentityProvider', () => ({ useIdentity: () => ({ ...mockIdentity, requireUsername: mockRequire }) }));
 jest.mock('../src/data/CatalogDataProvider', () => ({ useCatalog: () => mockCatalog }));
 jest.mock('../src/settings/SettingsProvider', () => ({
@@ -460,4 +463,13 @@ describe('asking before reading the likes', () => {
     await mount(remote, stored({ '5': 50 }));
     expect(remote.calls).toEqual(['pull:u1']);
   });
+});
+
+test('deleting the account forgets its likes on this device, and only its own', async () => {
+  const store = memoryStore({ 'likes:v1:gone': '{}', 'likes:v1:other': '{}' });
+  await renderHook(both, { wrapper: wrapperFor(fakeRemote(), store) });
+  await settle();
+  await act(async () => { mockDeleted.forEach((task) => task('gone')); });
+  expect(await store.getItem('likes:v1:gone')).toBeNull();
+  expect(await store.getItem('likes:v1:other')).toBe('{}');
 });

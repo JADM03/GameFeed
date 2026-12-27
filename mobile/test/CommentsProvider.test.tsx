@@ -14,7 +14,7 @@ let mockIdentity: { status: 'none' | 'loading' | 'ready'; username: string | nul
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('../src/components/Toast', () => ({ useToast: () => ({ show: mockShow }) }));
-jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession }));
+jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession, useAccountDeleted: () => {} }));
 jest.mock('../src/social/IdentityProvider', () => ({ useIdentity: () => ({ ...mockIdentity, requireUsername: mockRequire }) }));
 jest.mock('../src/settings/SettingsProvider', () => ({
   useCopy: () => jest.requireActual('../src/i18n/strings').en,

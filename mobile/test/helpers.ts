@@ -62,6 +62,7 @@ export interface FakeAuthService extends AuthService {
   verificationsSent: number;
   failAnonymous: AuthErrorCode | null;
   failVerification: AuthErrorCode | null;
+  failDelete: AuthErrorCode | null;
   existing: Record<string, string>;
   current(): AuthUser | null;
 }
@@ -78,6 +79,7 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
     failAnonymous: opts.failAnonymous ?? null,
     existing: { ...(opts.existing ?? {}) },
     failVerification: null,
+    failDelete: null,
     verificationsSent: 0,
     verify: (email) => { verifiedEmails.add(email); },
     current: () => user,
@@ -124,6 +126,16 @@ export function fakeAuthService(opts: { existing?: Record<string, string>; failA
     async reloadUser() {
       if (!user) return;
       user = { ...user, emailVerified: user.email !== null && verifiedEmails.has(user.email) };
+      emit();
+    },
+    async reauthenticate(password) {
+      if (!user?.email || svc.existing[user.email] !== password) throw new AuthError('wrong-credentials');
+    },
+    async deleteUser(password) {
+      await svc.reauthenticate(password);
+      if (svc.failDelete) throw new AuthError(svc.failDelete);
+      delete svc.existing[user!.email!];
+      user = null;
       emit();
     },
   };
@@ -530,6 +542,7 @@ export const fakeChat = {
   retryInbox: () => {},
   unread: false,
   nameOf: () => null,
+  gone: () => false,
   requireAccount: () => false,
   findUser: async () => null,
   sendGame: async () => false,

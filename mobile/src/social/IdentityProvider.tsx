@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isFullAccount } from '../auth/account';
-import { useAuth, useReadySession } from '../auth/AuthProvider';
+import { useAccountDeleted, useAuth, useReadySession } from '../auth/AuthProvider';
 import { AuthError } from '../auth/authService';
 import { useToast } from '../components/Toast';
 import { UsernamePrompt } from '../components/UsernamePrompt';
@@ -127,6 +127,8 @@ export function IdentityProvider({ remote, store, children }: { remote?: Identit
     );
     return () => { live = false; };
   }, [uid, attempt, getRemote, closePrompt]);
+
+  useAccountDeleted(useCallback((gone) => { storeRef.current.removeItem(pendingKey(gone)).catch(() => {}); }, []));
 
   const isAvailable = useCallback((name: string) => getRemote().isAvailable(name), [getRemote]);
 

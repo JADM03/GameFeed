@@ -393,3 +393,24 @@ test('GameCard shows an image from Steam', async () => {
   await render(<GameCard game={{ appid: 8, name: 'Celeste', image: IMG }} />);
   expect(JSON.stringify(screen.toJSON())).toContain(IMG);
 });
+
+describe('someone who deleted the account', () => {
+  beforeEach(() => { mockChat.gone = (uid: string) => uid === 'nadie'; });
+
+  test('the inbox says so, and that the last message is gone', async () => {
+    mockChat.inbox = [summary('nadie', { lastText: '' })];
+    await render(<ChatInbox />);
+    expect(screen.getByText(copy.chatAccountDeleted)).toBeTruthy();
+    expect(screen.getByText(copy.chatMessageDeleted)).toBeTruthy();
+  });
+
+  test('the conversation keeps your messages and has no field to write', async () => {
+    mockParams = { id: chatIdFor('me', 'nadie') };
+    mockConv.messages = [msg('me_1', { from: 'me', text: 'lo mío' })];
+    await render(<Conversation />);
+    expect(screen.getByText(copy.chatAccountDeleted)).toBeTruthy();
+    expect(screen.getByText('lo mío')).toBeTruthy();
+    expect(screen.getByText(copy.chatAccountDeletedHint)).toBeTruthy();
+    expect(screen.queryByPlaceholderText(copy.chatInput)).toBeNull();
+  });
+});

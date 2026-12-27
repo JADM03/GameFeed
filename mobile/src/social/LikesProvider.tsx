@@ -3,7 +3,7 @@ import type { CatalogGame } from '@shared/catalog';
 import { useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { accountGate, isFullAccount } from '../auth/account';
-import { useReadySession } from '../auth/AuthProvider';
+import { useAccountDeleted, useReadySession } from '../auth/AuthProvider';
 import { useToast } from '../components/Toast';
 import type { KeyValueStore } from '../data/catalogClient';
 import { useCatalog } from '../data/CatalogDataProvider';
@@ -14,7 +14,7 @@ import { CHECK_TIMEOUT_MS, withTimeout } from '../sync/lww';
 import { useIdentity } from './IdentityProvider';
 import { displayedLikes, emptyLikes, type LikesState, type Tombstone } from './likes';
 import { firestoreLikesRemote, type LikesRemote } from './likesRemote';
-import { loadLikes, saveLikes } from './likesStore';
+import { clearLikes, loadLikes, saveLikes } from './likesStore';
 
 export interface LikesApi {
   isLiked(appid: number): boolean;
@@ -122,6 +122,8 @@ export function LikesProvider({ children, store, now = Date.now, remote }: Props
       .catch(() => {}); // the stored state stays; the next session start pulls again
     return () => { if (epochRef.current === epoch) epochRef.current = null; };
   }, [uid, commit]);
+
+  useAccountDeleted(useCallback((gone) => { clearLikes(storeRef.current, gone).catch(() => {}); }, []));
 
   /** Sends the desired state of one game when it differs from the server's; one write at a time per game. */
   const flush = useCallback(function flush(epoch: Epoch, key: string) {

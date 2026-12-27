@@ -17,6 +17,8 @@ export interface ChatApi {
   unread: boolean;
   /** The cached username, or null while it is read (one read per person and session). */
   nameOf(uid: string): string | null;
+  /** True once it is known that this person has no account any more. */
+  gone(uid: string): boolean;
   /**
    * True when you can chat. Otherwise returns false and, without an account, shows the notice with a Settings action;
    * with an account but no username, asks for one.

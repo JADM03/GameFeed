@@ -1,6 +1,9 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Linking } from 'react-native';
 import SettingsScreen from '../app/settings';
 import { AuthProvider, useBeforeSignOut } from '../src/auth/AuthProvider';
+import { DeleteAccountProvider } from '../src/components/DeleteAccount';
+import { ToastProvider } from '../src/components/Toast';
 import { CatalogDataProvider } from '../src/data/CatalogDataProvider';
 import { en, es } from '../src/i18n/strings';
 import { useSettings } from '../src/settings/SettingsProvider';
@@ -28,7 +31,9 @@ function renderSettings(svc: FakeAuthService = fakeAuthService(), enabled = true
         <Probe />
         {extra}
         <IdentityProvider remote={remote}>
-          <ReportsContext.Provider value={reports}><SettingsScreen /></ReportsContext.Provider>
+          <ReportsContext.Provider value={reports}>
+            <ToastProvider><DeleteAccountProvider><SettingsScreen /></DeleteAccountProvider></ToastProvider>
+          </ReportsContext.Provider>
         </IdentityProvider>
       </CatalogDataProvider>
     </AuthProvider>,
@@ -61,11 +66,11 @@ test('the account section comes first', async () => {
 test('the legal notice closes the screen, in both languages', async () => {
   await renderSettings();
   await screen.findByText(en.createAccount);
-  const last = () => textOrder(screen.toJSON()).slice(-2);
-  expect(last()).toEqual([en.about, en.legalNotice]);
+  const last = () => textOrder(screen.toJSON()).slice(-1);
+  expect(last()).toEqual([en.legalNotice]);
   expect(en.legalNotice).toContain('not affiliated with');
   await chooseLanguage('Español');
-  await waitFor(() => expect(last()).toEqual([es.about, es.legalNotice]));
+  await waitFor(() => expect(last()).toEqual([es.legalNotice]));
   expect(es.legalNotice).toContain('sin afiliación');
 });
 
@@ -407,6 +412,29 @@ test('a verified account does not see the verification block', async () => {
   await renderSettings(svc);
   await signInAs();
   expect(screen.queryByText(en.resendEmail)).toBeNull();
+});
+
+test('Delete account is only there with an account, and opens the dialog', async () => {
+  await renderSettings();
+  await screen.findByText(en.createAccount);
+  expect(screen.queryByText(en.deleteAccount)).toBeNull();
+  await screen.unmount();
+  const svc = fakeAuthService({ existing: { 'a@b.co': 'secret1' } });
+  await svc.signInEmail('a@b.co', 'secret1');
+  await renderSettings(svc);
+  await fireEvent.press(await screen.findByText(en.deleteAccount));
+  expect(screen.getByText(en.deleteAccountWarning)).toBeTruthy();
+});
+
+test('the privacy policy opens in the language of the app', async () => {
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  await renderSettings();
+  await fireEvent.press(await screen.findByLabelText(en.privacyPolicy));
+  expect(open).toHaveBeenLastCalledWith('https://jadm03.github.io/GameFeed/privacy/');
+  await chooseLanguage('Español');
+  await fireEvent.press(screen.getByLabelText(es.privacyPolicy));
+  expect(open).toHaveBeenLastCalledWith('https://jadm03.github.io/GameFeed/es/privacy/');
+  open.mockRestore();
 });
 
 test('coming back to the app re-checks an unverified account', async () => {

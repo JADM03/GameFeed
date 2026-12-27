@@ -1,11 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { useAccountDeleted } from '../auth/AuthProvider';
 import type { KeyValueStore } from '../data/catalogClient';
 import {
   applySignal, emptyProfile, hide as hideIn, isBlank, markSeen as markSeenIn, pickGenres, type Profile, type SignalKind,
 } from './profile';
-import { loadProfile, saveAskedGenres, saveProfile, wasAskedGenres } from './profileStore';
+import { clearProfile, loadProfile, saveAskedGenres, saveProfile, wasAskedGenres } from './profileStore';
 
 const SAVE_DEBOUNCE_MS = 1000;
 
@@ -86,6 +87,12 @@ export function ProfileProvider({ children, store }: { children: ReactNode; stor
     setAskGenres(false);
     saveAskedGenres(storeRef.current).catch(() => {});
   }, [update]);
+  // Whoever deletes the account starts again as somebody new.
+  useAccountDeleted(useCallback(() => {
+    update(emptyProfile);
+    setAskGenres(true);
+    clearProfile(storeRef.current).catch(() => {});
+  }, [update]));
   const value = useMemo(
     () => ({ profile, loaded, record, markSeen, hide, askGenres, chooseGenres }),
     [profile, loaded, record, markSeen, hide, askGenres, chooseGenres],

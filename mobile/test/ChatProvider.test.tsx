@@ -14,7 +14,7 @@ let mockIdentity: { status: 'none' | 'loading' | 'ready'; username: string | nul
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('../src/components/Toast', () => ({ useToast: () => ({ show: mockShow }) }));
-jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession }));
+jest.mock('../src/auth/AuthProvider', () => ({ useReadySession: () => mockSession, useAccountDeleted: () => {} }));
 const mockRequireUsername = jest.fn(async () => mockIdentity.username);
 jest.mock('../src/social/IdentityProvider', () => ({ useIdentity: () => ({ ...mockIdentity, requireUsername: mockRequireUsername }) }));
 jest.mock('../src/settings/SettingsProvider', () => ({
@@ -722,4 +722,15 @@ describe('hides', () => {
     expect(result.current.chat.hides('u2')).toBe(false);
     expect(count(remote, 'blockedUsers:')).toBe(0);
   });
+});
+
+test('gone tells an account that no longer exists from a name still being read', async () => {
+  const remote = fakeChatRemote();
+  remote.names = { u2: 'ana' };
+  const { result } = await mount(remote);
+  expect(result.current.chat.gone('u2')).toBe(false);
+  expect(result.current.chat.gone('u9')).toBe(false);
+  await settle();
+  expect(result.current.chat.gone('u2')).toBe(false);
+  expect(result.current.chat.gone('u9')).toBe(true);
 });

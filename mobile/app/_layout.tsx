@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider } from '../src/auth/AuthProvider';
 import { CartProvider } from '../src/cart/CartProvider';
 import { CommentsSheet } from '../src/components/CommentsSheet';
+import { DeleteAccountProvider } from '../src/components/DeleteAccount';
 import { SaveActionProvider } from '../src/components/FolderSheet';
 import { OfflineOverlay } from '../src/components/OfflineOverlay';
 import { ShareSheet } from '../src/components/ShareSheet';
@@ -67,15 +68,17 @@ function RegionalApp({ onAnswered }: { onAnswered(): void }) {
                           <CommentsProvider>
                             <ChatProvider>
                               <ShareSheetProvider>
-                                <StatusBar style="light" />
-                                <View style={{ flex: 1 }}>
-                                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.black } }}>
-                                    <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
-                                  </Stack>
-                                  <OfflineOverlay />
-                                  <CommentsSheet />
-                                  <ShareSheet />
-                                </View>
+                                <DeleteAccountProvider>
+                                  <StatusBar style="light" />
+                                  <View style={{ flex: 1 }}>
+                                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.black } }}>
+                                      <Stack.Screen name="saved/[folder]/[appid]" options={VIEWER_SCREEN_OPTIONS} />
+                                    </Stack>
+                                    <OfflineOverlay />
+                                    <CommentsSheet />
+                                    <ShareSheet />
+                                  </View>
+                                </DeleteAccountProvider>
                               </ShareSheetProvider>
                             </ChatProvider>
                           </CommentsProvider>

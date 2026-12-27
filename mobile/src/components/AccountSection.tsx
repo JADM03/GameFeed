@@ -9,6 +9,7 @@ import { useUsernameCheck } from '../social/useUsernameCheck';
 import { colors, white } from '../theme';
 import { ActionMenu } from './ActionMenu';
 import { Avatar } from './Avatar';
+import { useDeleteAccount } from './DeleteAccount';
 import { UsernamePrompt } from './UsernamePrompt';
 
 /** Settings → Account: the form to register or sign in, or the signed-in account with its name, email and sign-out. */
@@ -16,6 +17,7 @@ export function AccountSection() {
   const copy = useCopy();
   const auth = useAuth();
   const identity = useIdentity();
+  const deleteAccount = useDeleteAccount();
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [nameProblem, setNameProblem] = useState<UsernameProblem | 'taken' | null>(null);
@@ -145,6 +147,9 @@ export function AccountSection() {
         <Pressable style={styles.secondary} disabled={busy} onPress={() => { void signOut(); }} accessibilityRole="button">
           <Text style={styles.secondaryText}>{signingOut ? copy.savingChanges : copy.signOut}</Text>
         </Pressable>
+        <Pressable style={styles.delete} disabled={busy} onPress={deleteAccount} accessibilityRole="button">
+          <Text style={styles.deleteText}>{copy.deleteAccount}</Text>
+        </Pressable>
         <ActionMenu
           menu={unsaved ? {
             title: copy.unsavedChanges,
@@ -243,5 +248,7 @@ const styles = StyleSheet.create({
   primaryText: { color: colors.black, fontSize: 16, fontWeight: '700' },
   secondary: { borderWidth: 1, borderColor: white(0.4), borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   secondaryText: { color: colors.white, fontSize: 16, fontWeight: '600' },
+  delete: { paddingVertical: 12, alignItems: 'center' },
+  deleteText: { color: colors.error, fontSize: 16, fontWeight: '600' },
   disabled: { opacity: 0.5 },
 });

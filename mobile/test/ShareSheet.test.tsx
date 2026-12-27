@@ -39,6 +39,7 @@ beforeEach(() => {
     canChat: true,
     inbox: ['u1', 'u2', 'u3', 'u4', 'u5', 'u6'].map(summary),
     nameOf: (u: string) => names[u] ?? null,
+    gone: () => false,
     sendGame: jest.fn().mockResolvedValue(true),
   };
 });
